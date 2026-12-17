@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.postbnao.twa",
+        "sha256_cert_fingerprints": ["E6:FD:06:0F:57:8E:69:D4:68:50:45:25:5B:52:2E:8F:09:9B:10:68:0B:8E:29:1C:A7:48:07:B5:B4:89:37:B1"]
+      }
+    }]
