@@ -26,174 +26,124 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2917/2917995.png" />
   <link rel="manifest" href={`${baseUrl}manifest.json`} />
 
-  <!-- External Libraries -->
-  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script is:inline src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" />
-  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-
-  <!-- Aesthetic Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Playfair+Display:ital,wght@0,700;1,700&family=Meow+Script&family=Pacifico&family=Quicksand:wght@400;700&family=Montserrat:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- Fast loading: fonts/icons non-blocking -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&family=Playfair+Display:wght@700&family=Meow+Script&family=Pacifico&family=Quicksand:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&family=Playfair+Display:wght@700&family=Meow+Script&family=Pacifico&family=Quicksand:wght@400;700&display=swap" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  </noscript>
 
   <!-- Apne fonts (public/fonts/ folder se apne aap) -->
   {fontFaceCss && <style is:inline set:html={fontFaceCss}></style>}
 
-  <!-- Supabase JS SDK v2 -->
-  <script is:inline src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Heavy libraries sirf zarurat par load hoti hain (html2canvas, cropper) -->
+  <script is:inline>
+    window.postyLoadLib = (function () {
+      const defs = {
+        html2canvas: { js: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', ok: () => window.html2canvas },
+        cropper: { js: 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js', css: 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css', ok: () => window.Cropper }
+      };
+      const cache = {};
+      return function (name) {
+        const d = defs[name];
+        if (d.ok()) return Promise.resolve();
+        if (cache[name]) return cache[name];
+        cache[name] = new Promise((resolve, reject) => {
+          if (d.css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = d.css; document.head.appendChild(l); }
+          const sc = document.createElement('script');
+          sc.src = d.js; sc.onload = () => resolve();
+          sc.onerror = () => { delete cache[name]; reject(new Error('Library load nahi hui: ' + name)); };
+          document.head.appendChild(sc);
+        });
+        return cache[name];
+      };
+    })();
+  </script>
+
+  <!-- Supabase JS SDK v2 (defer: page render ko block nahi karta) -->
+  <script is:inline defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body class="text-gray-800">
   <slot />
 
-  <!-- Anti-Screenshot Black Shield Overlay -->
-  <div id="screenshotShield" class="fixed inset-0 bg-black/95 backdrop-blur-2xl z-[9999] hidden flex-col items-center justify-center text-white text-center p-6 select-none">
-    <div class="w-16 h-16 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center text-3xl mb-3 border border-red-500/40">
-      <i class="fas fa-shield-alt"></i>
-    </div>
-    <h2 class="text-lg font-bold">Screenshot Allowed Nahi Hai 🔒</h2>
-    <p class="text-xs text-gray-300 mt-1 max-w-xs">Security ke liye screen hide kar di gayi hai. Clean HD poster ke liye Download ya Share button use karein.</p>
-  </div>
-
-  <!-- Anti-Screenshot & Copy Protection Script -->
+  <!-- Halka image protection (right-click / drag). Screen-hide shield hata di gayi: wo Google login aur share ko rok deti thi -->
   <script is:inline>
+    document.addEventListener('contextmenu', (e) => { if (!['INPUT', 'TEXTAREA'].includes(e.target.tagName)) e.preventDefault(); });
+    document.addEventListener('dragstart', (e) => { if (e.target.tagName === 'IMG') e.preventDefault(); });
+
+    // Chhota toast message
+    window.postyToast = function (text, ms) {
+      let t = document.getElementById('postyToast');
+      if (!t) {
+        t = document.createElement('div'); t.id = 'postyToast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#064e3b;color:#fff;padding:10px 16px;border-radius:14px;font-size:12px;font-weight:700;z-index:3000;max-width:86vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .2s';
+        document.body.appendChild(t);
+      }
+      t.textContent = text; t.style.opacity = '1';
+      clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, ms || 3500);
+    };
+
+    // Purane login ke error URL me na rahein (admin page apna error khud dikhata hai)
     (function () {
-      const shield = document.getElementById('screenshotShield');
-      let shieldTimer = null;
-      let bypassBlurUntil = 0;
-
-      function showShield(autoHideMs) {
-        if (!shield || Date.now() < bypassBlurUntil) return;
-        shield.classList.remove('hidden');
-        shield.classList.add('flex');
-        if (autoHideMs) {
-          clearTimeout(shieldTimer);
-          shieldTimer = setTimeout(hideShield, autoHideMs);
-        }
+      if (location.pathname.indexOf('/admin') !== -1) return;
+      const q = new URLSearchParams(location.search);
+      if (q.get('error') || q.get('error_code')) {
+        history.replaceState({}, '', location.pathname);
+        document.addEventListener('DOMContentLoaded', () => window.postyToast('Login beech me ruk gaya. Ek baar phir "Google se Login" dabayein.', 5000));
       }
-
-      function hideShield() {
-        if (!shield) return;
-        shield.classList.add('hidden');
-        shield.classList.remove('flex');
-      }
-
-      // Photo upload ya share dabate waqt shield ko disturb na karne dein
-      document.addEventListener('click', (e) => {
-        if (e.target.closest('input[type="file"]') || e.target.closest('[onclick*="share"]')) {
-          bypassBlurUntil = Date.now() + 8000;
-        }
-      }, true);
-
-      // 1. Right-Click & Mobile Long-Press Menu Block (Input/Textarea ko chhodkar)
-      document.addEventListener('contextmenu', (e) => {
-        if (!['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
-          e.preventDefault();
-        }
-      });
-
-      // 2. Image Dragging Block
-      document.addEventListener('dragstart', (e) => {
-        if (e.target.tagName === 'IMG') e.preventDefault();
-      });
-
-      // 3. Keyboard Screenshot, Print, Save, DevTools Block
-      function handleKey(e) {
-        const key = (e.key || '').toLowerCase();
-
-        // PrintScreen button
-        if (e.key === 'PrintScreen' || e.keyCode === 44) {
-          e.preventDefault();
-          showShield(2500);
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText('Screenshot protected by postbnao.com').catch(() => {});
-          }
-          return false;
-        }
-
-        // Ctrl+S, Ctrl+P, Ctrl+U
-        if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(key)) {
-          e.preventDefault();
-          showShield(1500);
-          return false;
-        }
-
-        // Snipping Tool (Win+Shift+S / Cmd+Shift+3/4/5) ya DevTools (F12, Ctrl+Shift+I/J/C)
-        if (
-          e.key === 'F12' ||
-          ((e.ctrlKey || e.metaKey) && e.shiftKey && ['s', 'i', 'j', 'c', '3', '4', '5'].includes(key))
-        ) {
-          e.preventDefault();
-          showShield(2000);
-          return false;
-        }
-      }
-
-      window.addEventListener('keydown', handleKey);
-      window.addEventListener('keyup', handleKey);
-
-      // 4. Tab / App Switch / Windows Snipping Tool Focus Loss par Screen Hide
-      window.addEventListener('blur', () => {
-        if (!window.location.pathname.includes('/admin')) {
-          showShield();
-        }
-      });
-
-      window.addEventListener('focus', hideShield);
-
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden && !window.location.pathname.includes('/admin')) {
-          showShield();
-        } else {
-          hideShield();
-        }
-      });
     })();
   </script>
 
-  <!-- Google Sign-In (redirect ke bina, bad_oauth_state se bachne ke liye) -->
+  <!-- LOGIN MODAL: sirf Google -->
   <script is:inline src="https://accounts.google.com/gsi/client" async defer></script>
-  <div id="googleSignInModal" class="fixed inset-0 bg-black/60 z-[2000] hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl">
-      <h3 class="text-sm font-bold text-emerald-900">Google se Login Karein</h3>
-      <div id="googleBtnHolder" class="flex justify-center my-4 min-h-[44px]"></div>
-      <p id="googleLoginMsg" class="text-[11px] text-rose-600 min-h-[16px] break-words"></p>
-      <button type="button" onclick="document.getElementById('googleSignInModal').classList.add('hidden')" class="mt-2 text-xs font-bold text-gray-400">Cancel</button>
+  <div id="loginModal" class="fixed inset-0 bg-emerald-950/60 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-[28px] p-6 w-full max-w-xs shadow-2xl text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-200">
+        <i class="fas fa-user-check text-white text-xl"></i>
+      </div>
+      <h3 class="text-base font-extrabold text-emerald-900 mt-3">Posty me Login Karein</h3>
+      <p class="text-[11px] text-gray-500 mt-1">Pro Pass, saved posters aur profile sab sync rahenge.</p>
+      <div id="googleBtnHolder" class="flex justify-center mt-4 min-h-[44px]"></div>
+      <p id="loginMsg" class="text-[11px] text-rose-600 min-h-[16px] mt-2 break-words"></p>
+      <button type="button" onclick="document.getElementById('loginModal').classList.add('hidden')" class="mt-1 text-xs font-bold text-gray-400">Baad me</button>
     </div>
   </div>
   <script is:inline>
-    // 👇 Google Cloud ka Client ID yahan paste karein (…apps.googleusercontent.com). Secret nahi.
-    window.POSTY_GOOGLE_CLIENT_ID = "946718193308-lpa508aq9tod83roo9rh3ndm2ugn0prj.apps.googleusercontent.com
-";
+    // Google Cloud ka Client ID (…apps.googleusercontent.com). Khali / PASTE rehne par purana redirect button chalega.
+    window.POSTY_GOOGLE_CLIENT_ID = "946718193308-lpa508aq9tod83roo9rh3ndm2ugn0prj.apps.googleusercontent.com";
 
-    // true = naya login chal gaya, false = purana redirect login use karo
-    window.postyGoogleLogin = function (sb) {
+    window.postyLogin = function (sb) {
+      if (!sb) return false;
+      const $ = (id) => document.getElementById(id);
+      const msg = (t, ok) => { const m = $('loginMsg'); m.style.color = ok ? '#047857' : '#e11d48'; m.textContent = t || ''; };
+      const holder = $('googleBtnHolder');
       const cid = window.POSTY_GOOGLE_CLIENT_ID;
-      if (!sb || !cid || cid.startsWith('PASTE')) return false;
-      const modal = document.getElementById('googleSignInModal');
-      const msg = document.getElementById('googleLoginMsg');
-      const holder = document.getElementById('googleBtnHolder');
-      modal.classList.remove('hidden');
-      msg.textContent = '';
-      let tries = 0;
-      const start = () => {
-        if (!(window.google && google.accounts && google.accounts.id)) {
-          if (++tries > 50) { msg.textContent = 'Google script load nahi hui. Internet / ad-blocker check karein.'; return; }
-          return setTimeout(start, 200);
-        }
-        google.accounts.id.initialize({
-          client_id: cid,
-          callback: async (resp) => {
-            msg.style.color = '#047857';
-            msg.textContent = 'Login ho raha hai...';
-            const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: resp.credential });
-            if (error) { msg.style.color = '#e11d48'; msg.textContent = 'Login error: ' + error.message; }
-            else { modal.classList.add('hidden'); }
+      msg('');
+      $('loginModal').classList.remove('hidden');
+      holder.innerHTML = '';
+      if (cid && !cid.startsWith('PASTE')) {
+        let tries = 0;
+        const go = () => {
+          if (!(window.google && google.accounts && google.accounts.id)) {
+            if (++tries > 50) { msg('Google script load nahi hui. Internet ya ad-blocker check karein.'); return; }
+            return setTimeout(go, 200);
           }
-        });
-        holder.innerHTML = '';
-        google.accounts.id.renderButton(holder, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: 250 });
-      };
-      start();
+          google.accounts.id.initialize({ client_id: cid, callback: async (resp) => {
+            msg('Login ho raha hai...', true);
+            const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: resp.credential });
+            if (error) msg('Login error: ' + error.message); else $('loginModal').classList.add('hidden');
+          }});
+          google.accounts.id.renderButton(holder, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: 250 });
+        };
+        go();
+      } else {
+        holder.innerHTML = '<button type="button" class="w-full py-3 rounded-2xl border border-gray-200 text-sm font-bold text-gray-700 flex items-center justify-center gap-2"><i class="fab fa-google text-rose-500"></i> Continue with Google</button>';
+        holder.firstChild.onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + (location.pathname.indexOf('/admin') !== -1 ? '/admin/' : '/') } });
+      }
       return true;
     };
   </script>

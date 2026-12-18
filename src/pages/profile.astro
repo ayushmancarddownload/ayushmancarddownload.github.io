@@ -162,10 +162,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
             <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Brand Color</label>
             <div id="bizColors" class="flex items-center gap-2 flex-wrap"></div>
           </div>
-          <div>
-            <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Poster Layout</label>
-            <div id="bizLayouts" class="grid grid-cols-3 gap-2"></div>
-          </div>
+          <p class="text-[10px] text-gray-400 leading-snug">Poster par 8 alag styles milenge, swipe karke badlein. Logo image ke upar left ya right corner me aayega, naam aur address niche.</p>
         </div>
 
         <button id="saveBizBtn" class="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-white py-2.5 rounded-xl font-bold text-xs shadow-md active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
@@ -244,11 +241,10 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
 
     let isPro = false;
     const BIZ_COLORS = ['#065f46','#1d4ed8','#b91c1c','#7c3aed','#c2410c','#111827'];
-    const BIZ_LAYOUT_LABELS = { strip: 'Strip', card: 'Card', center: 'Center' };
 
     let userState = {
       mode: "personal",
-      business: { name: "", tagline: "", address: "", phone: "", logo: "", color: "#065f46", layout: "strip" },
+      business: { name: "", tagline: "", address: "", phone: "", logo: "", color: "#065f46" },
       name: "",
       extra: "",
       contact: "",
@@ -322,9 +318,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
         + `<input type="color" id="bizColorCustom" value="${b.color}" class="w-8 h-8 rounded-full cursor-pointer border-0 p-0 bg-transparent" title="Custom color" />`;
       colors.querySelectorAll('button').forEach((el) => el.addEventListener('click', () => { userState.business.color = el.dataset.color; renderBizPickers(); }));
       document.getElementById('bizColorCustom').addEventListener('input', (e) => { userState.business.color = e.target.value; });
-      const lay = document.getElementById('bizLayouts');
-      lay.innerHTML = Object.entries(BIZ_LAYOUT_LABELS).map(([k, v]) => `<button type="button" data-layout="${k}" class="py-2 rounded-xl text-[11px] font-bold border ${b.layout === k ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-emerald-50/50 text-emerald-700 border-emerald-100'}">${v}</button>`).join('');
-      lay.querySelectorAll('button').forEach((el) => el.addEventListener('click', () => { userState.business.layout = el.dataset.layout; renderBizPickers(); }));
+
     }
 
     function handleBizLogo(e) {
@@ -386,7 +380,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
         loginCard?.classList.add('hidden');
         deleteBtn?.classList.remove('hidden');
 
-        emailText.innerText = user.email || user.user_metadata?.full_name || 'Google User';
+        emailText.innerText = user.email || user.phone || user.user_metadata?.full_name || 'User';
         fetchPlanInfo(user.id);
 
         // Google metadata se details merge karein
@@ -447,7 +441,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
         alert("Supabase initialize nahi ho paya!");
         return;
       }
-      if (window.postyGoogleLogin && window.postyGoogleLogin(sb)) return;
+      if (window.postyLogin && window.postyLogin(sb)) return;
       const btnText = document.getElementById('googleLoginBtnText');
       if (btnText) btnText.innerText = "Connecting to Google...";
 
@@ -535,13 +529,14 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
       openCropper(userState.pic || DEFAULT_GUEST_AVATAR);
     }
 
-    function openCropper(imageSrc) {
+    async function openCropper(imageSrc) {
       const modal = document.getElementById('cropperModal');
       const image = document.getElementById('imageToCrop');
       if (image && modal) {
         image.src = imageSrc;
         modal.classList.remove('hidden');
         if (cropper) cropper.destroy();
+        await window.postyLoadLib('cropper');
         cropper = new window.Cropper(image, {
           aspectRatio: 1, viewMode: 1, dragMode: 'move', autoCropArea: 0.8,
           restore: false, guides: false, center: true, highlight: false,

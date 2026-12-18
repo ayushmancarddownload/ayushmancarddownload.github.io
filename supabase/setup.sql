@@ -107,6 +107,7 @@ as $$
   select exists (
     select 1 from public.admins
     where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+       or (coalesce(auth.jwt() ->> 'phone', '') <> '' and email = (auth.jwt() ->> 'phone'))
   );
 $$;
 
@@ -138,10 +139,10 @@ begin
   from (
     select
       au.id,
-      au.email,
+      coalesce(au.email, au.phone) as email,
       au.created_at,
       coalesce(au.raw_user_meta_data ->> 'custom_name', au.raw_user_meta_data ->> 'full_name',
-               au.raw_user_meta_data ->> 'name', split_part(au.email, '@', 1)) as name,
+               au.raw_user_meta_data ->> 'name', split_part(coalesce(au.email, au.phone), '@', 1)) as name,
       coalesce(au.raw_user_meta_data ->> 'custom_pic', au.raw_user_meta_data ->> 'avatar_url',
                au.raw_user_meta_data ->> 'picture', '') as avatar,
       coalesce(s.plan, 'free') as plan,
