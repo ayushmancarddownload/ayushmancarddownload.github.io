@@ -1,7 +1,3 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 :root {
   --pastel-green: #f0fdf4;
   --accent-green: #10b981;
@@ -13,7 +9,6 @@ body {
   background-color: var(--pastel-green);
   font-family: 'Quicksand', sans-serif;
   height: 100vh;
-  height: 100dvh;
   overflow: hidden;
   margin: 0;
   overscroll-behavior-y: contain;
@@ -88,10 +83,10 @@ img {
 
 #mainContent {
   height: 100vh;
-  height: 100dvh;
   width: 100%;
   overflow-y: scroll;
   scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }
@@ -107,10 +102,9 @@ img {
 
 .gallery-item {
   height: 100vh;
-  height: 100dvh;
   width: 100%;
   scroll-snap-align: start;
-  scroll-snap-stop: always;
+  scroll-stop: always;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -265,60 +259,3 @@ input[type=range]::-webkit-slider-thumb {
   #categoryBar { display: none !important; }
   .gallery-item { padding-top: 70px; }
 }
-
-/* ===== Business footer (Pro) — 8 styles, swipe se badalte hain ===== */
-.biz-footer { position: relative; z-index: 10; padding: 0.75rem 0.9rem 0.8rem; color: #fff; font-family: 'Poppins', sans-serif; background: var(--biz); transition: background 0.2s ease; }
-.biz-name { font-weight: 800; font-size: 1.2rem; line-height: 1.15; }
-.biz-tagline { font-size: 0.68rem; opacity: 0.92; margin-top: 2px; font-weight: 500; }
-.biz-rows { margin-top: 0.45rem; padding-top: 0.4rem; border-top: 1px solid rgba(255,255,255,0.3); display: flex; flex-direction: column; gap: 3px; font-size: 0.7rem; font-weight: 500; }
-.biz-row { display: flex; align-items: flex-start; gap: 0.4rem; }
-.biz-row i { width: 1rem; text-align: center; margin-top: 2px; flex-shrink: 0; }
-.biz-al-left { text-align: left; }
-.biz-al-center { text-align: center; }
-.biz-al-center .biz-row { justify-content: center; align-items: center; }
-.biz-al-right { text-align: right; }
-.biz-al-right .biz-row { justify-content: flex-end; }
-.bs-solid { background: var(--biz); }
-.bs-grad  { background: linear-gradient(135deg, var(--biz), var(--biz-dark)); }
-.bs-dark  { background: linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.68)); border-top: 4px solid var(--biz); }
-.bs-diag  { background: linear-gradient(120deg, var(--biz-dark), var(--biz) 60%, var(--biz)); }
-.bs-light { background: #ffffff; color: #1f2937; border-top: 4px solid var(--biz); }
-.bs-light .biz-name { color: var(--biz); }
-.bs-light .biz-rows { border-top-color: #e5e7eb; }
-.bs-light .biz-row i { color: var(--biz); }
-.bs-split { background: linear-gradient(90deg, var(--biz-dark) 30%, var(--biz) 30%); }
-.bs-fade  { background: linear-gradient(to top, var(--biz-dark), var(--biz)); }
-.bs-deep  { background: var(--biz-dark); border-top: 4px solid var(--biz); }
-/* brand color halka ho (peela, safed jaisa) to text kala */
-.biz-onlight { color: #111827; }
-.biz-onlight .biz-rows { border-top-color: rgba(0,0,0,0.25); }
-/* Logo: image ke upar left/right corner */
-.biz-top-logo { position: absolute; top: 0.5rem; width: 46px; height: 46px; object-fit: contain; background: #fff; border-radius: 0.6rem; padding: 3px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); z-index: 30; }
-.biz-top-logo.tl { left: 0.5rem; }
-.biz-top-logo.tr { right: 0.5rem; }
-#userLogoImg.biz-top-logo { width: 56px; height: 56px; top: 0.5rem; }
-
-/* ===== Fresh UI ===== */
-body { background: linear-gradient(180deg, #ecfdf5 0%, #f8fafc 100%); }
-#mainNav, #categoryBar {
-  background: rgba(255,255,255,0.78) !important;
-  -webkit-backdrop-filter: saturate(1.6) blur(14px);
-  backdrop-filter: saturate(1.6) blur(14px);
-  border-color: rgba(16,185,129,0.14) !important;
-}
-#bottom-nav {
-  left: 12px !important; right: 12px !important; bottom: 10px !important;
-  border-radius: 22px; padding: 0.5rem 0 !important;
-  background: rgba(255,255,255,0.9) !important;
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border: 1px solid rgba(16,185,129,0.15) !important;
-  box-shadow: 0 12px 32px -10px rgba(6,95,70,0.35);
-}
-.poster-capture-area { border-radius: 1.5rem 1.5rem 0 0; box-shadow: 0 22px 44px -20px rgba(6,95,70,0.45); }
-.poster-actions-area { border-top: 0; box-shadow: 0 22px 44px -24px rgba(6,95,70,0.35); }
-.gallery-item { padding-bottom: 84px; }
-.cute-card { border-radius: 1.5rem; }
-#installBanner { border-radius: 1.5rem; border: 1px solid rgba(16,185,129,0.15); }
-button { -webkit-tap-highlight-color: transparent; }
-button:active { transform: scale(0.97); }
-@media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

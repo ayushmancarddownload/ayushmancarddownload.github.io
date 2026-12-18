@@ -43,14 +43,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
         </button>
       </div>
 
-      <!-- Mode Tabs -->
-      <div class="flex mt-4 bg-white rounded-2xl p-1 border border-emerald-100 shadow-sm">
-        <button type="button" id="tabPersonal" class="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white transition">Personal</button>
-        <button type="button" id="tabBusiness" class="flex-1 py-2 rounded-xl text-xs font-bold text-emerald-700 transition">🏪 Business 👑</button>
-      </div>
-
       <!-- Profile Avatar & Details Card -->
-      <div id="personalCard" class="cute-card p-5 mt-4 border border-emerald-100">
+      <div class="cute-card p-5 mt-4 border border-emerald-100">
         
         <!-- Avatar Section -->
         <div class="flex flex-col items-center mb-4">
@@ -125,51 +119,6 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
         </button>
       </div>
 
-      <!-- Business Card (Pro) -->
-      <div id="bizCard" class="cute-card p-5 mt-4 border border-emerald-100 hidden">
-        <div id="bizProNote" class="hidden mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-center justify-between gap-2">
-          <span>👑 Business mode sirf <b>Pro Pass</b> users ke liye hai. Details save ho jayengi, poster par Pro lene ke baad dikhengi.</span>
-          <a href={`${baseUrl}?openPricing=true`} class="shrink-0 bg-amber-500 text-white px-2.5 py-1 rounded-lg font-bold">Pro Lein</a>
-        </div>
-
-        <div class="flex flex-col items-center mb-4">
-          <div class="relative cursor-pointer" onclick="document.getElementById('bizLogoInput').click()">
-            <img id="bizLogoPreview" class="w-20 h-20 rounded-2xl object-contain border-2 border-emerald-100 bg-white shadow-md p-1" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80'><rect width='80' height='80' fill='%23ecfdf5'/><text x='40' y='48' font-size='28' text-anchor='middle' fill='%2310b981'>🏪</text></svg>" alt="Logo" />
-            <div class="absolute -bottom-1 -right-1 bg-emerald-500 text-white rounded-full p-1.5 shadow-md border-2 border-white"><i class="fas fa-camera text-[10px]"></i></div>
-          </div>
-          <p class="text-[10px] text-gray-400 mt-2">Business Logo (tap karke upload)</p>
-          <input type="file" id="bizLogoInput" accept="image/*" class="hidden" />
-        </div>
-
-        <div class="space-y-3">
-          <div>
-            <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Dukaan / Business Name *</label>
-            <input type="text" id="bizNameInput" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-sm font-bold text-emerald-900 outline-none focus:ring-2 focus:ring-emerald-300" placeholder="e.g. Shree Net Cafe" />
-          </div>
-          <div>
-            <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Tagline / Services</label>
-            <input type="text" id="bizTaglineInput" class="w-full px-3.5 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-300" placeholder="Online Form • Printing • Photocopy • CSC" />
-          </div>
-          <div>
-            <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Address</label>
-            <textarea id="bizAddressInput" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-300" placeholder="Main Road, Raipur (C.G.)"></textarea>
-          </div>
-          <div>
-            <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Phone / WhatsApp</label>
-            <input type="tel" id="bizPhoneInput" class="w-full px-3.5 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-300" placeholder="Mobile No." />
-          </div>
-          <div>
-            <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Brand Color</label>
-            <div id="bizColors" class="flex items-center gap-2 flex-wrap"></div>
-          </div>
-          <p class="text-[10px] text-gray-400 leading-snug">Poster par 8 alag styles milenge, swipe karke badlein. Logo image ke upar left ya right corner me aayega, naam aur address niche.</p>
-        </div>
-
-        <button id="saveBizBtn" class="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-white py-2.5 rounded-xl font-bold text-xs shadow-md active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
-          <i class="fas fa-check"></i> <span>Business Details Save Karein</span>
-        </button>
-      </div>
-
       <!-- Referrals / Pro Upgrade Card -->
       <div id="proPassCard" class="cute-card p-4 mt-4 border border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
         <div class="flex items-center justify-between">
@@ -239,12 +188,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
     let cropper = null;
     let currentUser = null;
 
-    let isPro = false;
-    const BIZ_COLORS = ['#065f46','#1d4ed8','#b91c1c','#7c3aed','#c2410c','#111827'];
-
     let userState = {
-      mode: "personal",
-      business: { name: "", tagline: "", address: "", phone: "", logo: "", color: "#065f46" },
       name: "",
       extra: "",
       contact: "",
@@ -293,53 +237,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
       document.getElementById('cropCancelBtn')?.addEventListener('click', cancelCrop);
       document.getElementById('cropSaveBtn')?.addEventListener('click', performCrop);
       document.getElementById('profilePicInput')?.addEventListener('change', handleFileSelect);
-      document.getElementById('tabPersonal')?.addEventListener('click', () => setMode('personal'));
-      document.getElementById('tabBusiness')?.addEventListener('click', () => setMode('business'));
-      document.getElementById('saveBizBtn')?.addEventListener('click', saveUserProfile);
-      document.getElementById('bizLogoInput')?.addEventListener('change', handleBizLogo);
-      renderBizPickers();
-      setMode(userState.mode || 'personal');
     });
-
-    function setMode(mode) {
-      userState.mode = mode;
-      const biz = mode === 'business';
-      document.getElementById('personalCard')?.classList.toggle('hidden', biz);
-      document.getElementById('bizCard')?.classList.toggle('hidden', !biz);
-      document.getElementById('tabPersonal').className = 'flex-1 py-2 rounded-xl text-xs font-bold transition ' + (biz ? 'text-emerald-700' : 'bg-emerald-500 text-white');
-      document.getElementById('tabBusiness').className = 'flex-1 py-2 rounded-xl text-xs font-bold transition ' + (biz ? 'bg-emerald-500 text-white' : 'text-emerald-700');
-      document.getElementById('bizProNote')?.classList.toggle('hidden', isPro);
-    }
-
-    function renderBizPickers() {
-      const b = userState.business;
-      const colors = document.getElementById('bizColors');
-      colors.innerHTML = BIZ_COLORS.map((c) => `<button type="button" data-color="${c}" class="w-7 h-7 rounded-full border-2 ${b.color === c ? 'border-gray-800 scale-110' : 'border-white'} shadow" style="background:${c}"></button>`).join('')
-        + `<input type="color" id="bizColorCustom" value="${b.color}" class="w-8 h-8 rounded-full cursor-pointer border-0 p-0 bg-transparent" title="Custom color" />`;
-      colors.querySelectorAll('button').forEach((el) => el.addEventListener('click', () => { userState.business.color = el.dataset.color; renderBizPickers(); }));
-      document.getElementById('bizColorCustom').addEventListener('input', (e) => { userState.business.color = e.target.value; });
-
-    }
-
-    function handleBizLogo(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          const max = 320, r = Math.min(1, max / Math.max(img.width, img.height));
-          const c = document.createElement('canvas');
-          c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          userState.business.logo = c.toDataURL('image/png');
-          document.getElementById('bizLogoPreview').src = userState.business.logo;
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-      e.target.value = '';
-    }
 
     // Form me saved data bharta hai
     function loadLocalProfile() {
@@ -355,13 +253,6 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
       document.getElementById('professionInput').value = userState.extra || '';
       document.getElementById('contactInput').value = userState.contact || '';
       document.getElementById('profileAvatar').src = userState.pic || DEFAULT_GUEST_AVATAR;
-
-      const bz = userState.business || {};
-      document.getElementById('bizNameInput').value = bz.name || '';
-      document.getElementById('bizTaglineInput').value = bz.tagline || '';
-      document.getElementById('bizAddressInput').value = bz.address || '';
-      document.getElementById('bizPhoneInput').value = bz.phone || '';
-      if (bz.logo) document.getElementById('bizLogoPreview').src = bz.logo;
 
       const soc = userState.socials || {};
       document.getElementById('socialsToggle').checked = soc.visible !== undefined ? soc.visible : true;
@@ -380,7 +271,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
         loginCard?.classList.add('hidden');
         deleteBtn?.classList.remove('hidden');
 
-        emailText.innerText = user.email || user.phone || user.user_metadata?.full_name || 'User';
+        emailText.innerText = user.email || user.user_metadata?.full_name || 'Google User';
         fetchPlanInfo(user.id);
 
         // Google metadata se details merge karein
@@ -394,9 +285,6 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
         if ((!userState.pic || userState.pic === DEFAULT_GUEST_AVATAR) && googlePic) userState.pic = googlePic;
         if (!userState.extra && googleExtra) userState.extra = googleExtra;
         if (!userState.contact && googleContact) userState.contact = googleContact;
-
-        if (!userState.business?.name && meta.custom_business) userState.business = { ...userState.business, ...meta.custom_business };
-        if (meta.custom_mode && !localStorage.getItem('aestheticUser')) userState.mode = meta.custom_mode;
 
         // Form update karein
         document.getElementById('nameInput').value = userState.name || '';
@@ -422,8 +310,6 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
       const badge = document.getElementById('planBadge');
       const info = document.getElementById('subExpiryInfo');
 
-      isPro = Boolean(data && Number(data.pro_until || 0) > Date.now());
-      document.getElementById('bizProNote')?.classList.toggle('hidden', isPro);
       if (data && Number(data.pro_until || 0) > Date.now()) {
         const days = Math.ceil((Number(data.pro_until) - Date.now()) / (1000 * 60 * 60 * 24));
         badge.innerText = `PRO PASS 👑`;
@@ -441,7 +327,6 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
         alert("Supabase initialize nahi ho paya!");
         return;
       }
-      if (window.postyLogin && window.postyLogin(sb)) return;
       const btnText = document.getElementById('googleLoginBtnText');
       if (btnText) btnText.innerText = "Connecting to Google...";
 
@@ -458,19 +343,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
     }
 
     async function saveUserProfile() {
-      const bizName = document.getElementById('bizNameInput').value.trim();
-      if (userState.mode === 'business' && !bizName) {
-        alert("Kripya apni dukaan / business ka naam daalein!");
-        return;
-      }
-      userState.business = {
-        ...userState.business,
-        name: bizName,
-        tagline: document.getElementById('bizTaglineInput').value.trim(),
-        address: document.getElementById('bizAddressInput').value.trim(),
-        phone: document.getElementById('bizPhoneInput').value.trim()
-      };
-      const name = document.getElementById('nameInput').value.trim() || (userState.mode === 'business' ? bizName : '');
+      const name = document.getElementById('nameInput').value.trim();
       if (!name) {
         alert("Kripya apna naam daalein!");
         return;
@@ -499,9 +372,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
               custom_extra: userState.extra,
               custom_contact: userState.contact,
               custom_pic: userState.pic,
-              custom_socials: userState.socials,
-              custom_business: userState.business,
-              custom_mode: userState.mode
+              custom_socials: userState.socials
             }
           });
         } catch (err) {
@@ -529,14 +400,13 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
       openCropper(userState.pic || DEFAULT_GUEST_AVATAR);
     }
 
-    async function openCropper(imageSrc) {
+    function openCropper(imageSrc) {
       const modal = document.getElementById('cropperModal');
       const image = document.getElementById('imageToCrop');
       if (image && modal) {
         image.src = imageSrc;
         modal.classList.remove('hidden');
         if (cropper) cropper.destroy();
-        await window.postyLoadLib('cropper');
         cropper = new window.Cropper(image, {
           aspectRatio: 1, viewMode: 1, dragMode: 'move', autoCropArea: 0.8,
           restore: false, guides: false, center: true, highlight: false,
