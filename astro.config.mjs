@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://ayushmancarddownload.github.io',
+  site: 'https://postbnao.com',
   base: '/',
 });

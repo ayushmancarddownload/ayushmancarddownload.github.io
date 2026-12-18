@@ -1157,7 +1157,7 @@ async function triggerPendingShare() {
     await navigator.share({
       files: [file],
       title: 'Apne naam aur photo ke sath poster banayein!',
-      text: 'Banayein apna poster: https://postbnao.com/posty/'
+      text: 'Banayein apna poster: https://postbnao.com/'
     });
   } catch (err) {
     if (err?.name !== 'AbortError') alert("Share cancelled ya browser supported nahi hai.");
@@ -1175,7 +1175,7 @@ async function handleShareCanvas(canvas) {
       await navigator.share({
         files: [file],
         title: 'Apne naam aur photo ke sath poster banayein!',
-        text: 'Banayein apna poster: https://postbnao.com/posty/'
+        text: 'Banayein apna poster: https://postbnao.com/'
       });
     } catch (shareErr) {
       if (shareErr?.name === 'AbortError') return;
