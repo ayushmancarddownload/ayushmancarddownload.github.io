@@ -40,6 +40,8 @@ let user = {
   contact: "9876543210",
   pic: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix",
   logo: "",
+  mode: "personal",
+  business: { name: "", tagline: "", address: "", phone: "", logo: "", color: "#065f46", layout: "strip" },
   socials: {
     visible: true,
     insta: { val: "", visible: true },
@@ -137,6 +139,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
   }
 
+  user.business = user.business || { name: '', tagline: '', address: '', phone: '', logo: '', color: '#065f46', layout: 'strip' };
+  user.mode = user.mode || 'personal';
+
   startApp();
   initSwipeGestureDetection();
 
@@ -211,6 +216,7 @@ function handleSwipeEnd(sx, sy, ex, ey, st, card) {
 }
 
 function cycleFeedStyle(card, direction) {
+  if (card.querySelector('.biz-footer')) return;
   let currentIndex = parseInt(card.dataset.styleIndex || '0', 10);
   if (direction === 'next') {
     currentIndex = (currentIndex + 1) % SWIPE_STYLE_PRESETS.length;
@@ -260,6 +266,76 @@ function showSwipeFeedback(card, themeName) {
     badge.style.opacity = '0';
     badge.style.transform = 'translate(-50%, -50%) scale(0.95)';
   }, 650);
+}
+
+
+// ================= BUSINESS MODE (Pro only) =================
+const BIZ_LAYOUTS = ['strip', 'card', 'center'];
+function escHtml(t) {
+  return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function isBusinessActive() {
+  return user.mode === 'business' && Boolean(user.business && user.business.name) && isProUser();
+}
+function bizLogoSrc() {
+  return (isBusinessActive() && user.business.logo) ? user.business.logo : (user.logo || SITE_LOGO_URL);
+}
+function bizFooterHTML() {
+  const b = user.business || {};
+  const color = b.color || '#065f46';
+  const layout = BIZ_LAYOUTS.includes(b.layout) ? b.layout : 'strip';
+  const logo = b.logo
+    ? `<img src="${escHtml(b.logo)}" crossorigin="anonymous" class="biz-logo" alt="logo">`
+    : `<div class="biz-logo biz-logo-ph">${escHtml((b.name || 'B').charAt(0).toUpperCase())}</div>`;
+  const rows = [
+    b.address ? `<div class="biz-row"><i class="fas fa-location-dot"></i><span>${escHtml(b.address)}</span></div>` : '',
+    b.phone ? `<div class="biz-row"><i class="fas fa-phone"></i><span>${escHtml(b.phone)}</span></div>` : '',
+  ].join('');
+  return `
+    <div class="biz-footer biz-${layout}" style="--biz:${escHtml(color)}" onclick="event.stopPropagation()">
+      <div class="biz-main">
+        ${logo}
+        <div class="biz-text">
+          <div class="biz-name">${escHtml(b.name)}</div>
+          ${b.tagline ? `<div class="biz-tagline">${escHtml(b.tagline)}</div>` : ''}
+        </div>
+      </div>
+      ${rows ? `<div class="biz-rows">${rows}</div>` : ''}
+    </div>`;
+}
+function applyEditorMode() {
+  const biz = isBusinessActive();
+  document.getElementById('profileOverlay')?.classList.toggle('hidden', biz);
+  const bf = document.getElementById('bizFooter');
+  if (bf) { bf.innerHTML = biz ? bizFooterHTML() : ''; bf.classList.toggle('hidden', !biz); }
+  const logoImg = document.getElementById('userLogoImg');
+  if (logoImg) logoImg.src = bizLogoSrc();
+  const chip = document.getElementById('modeChipText');
+  if (chip) chip.innerText = biz ? 'Business' : 'Personal';
+  document.getElementById('layoutChip')?.classList.toggle('hidden', !biz);
+}
+function toggleProfileMode() {
+  requirePro(() => {
+    if (!user.business || !user.business.name) {
+      alert('Pehle Profile page par Business details (naam, logo, address, phone) bharein.');
+      const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+      window.location.href = `${base}profile/`;
+      return;
+    }
+    user.mode = user.mode === 'business' ? 'personal' : 'business';
+    localStorage.setItem('aestheticUser', JSON.stringify(user));
+    applyEditorMode();
+    loadFeed();
+  });
+}
+function cycleBizLayout() {
+  requirePro(() => {
+    const cur = BIZ_LAYOUTS.indexOf(user.business?.layout || 'strip');
+    user.business.layout = BIZ_LAYOUTS[(cur + 1) % BIZ_LAYOUTS.length];
+    localStorage.setItem('aestheticUser', JSON.stringify(user));
+    applyEditorMode();
+    loadFeed();
+  });
 }
 
 function hasProfileSetup() {
@@ -985,7 +1061,7 @@ function getPosterHTML(url, category, index) {
         <!-- Image Container (Clean, koi side watermark nahi) -->
         <div class="relative w-full h-full">
           <img src="${url}" loading="lazy" class="main-img w-full block" alt="${category}" crossorigin="anonymous">
-          <img src="${user.logo || SITE_LOGO_URL}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
+          <img src="${bizLogoSrc()}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
 
           <div class="capture-hide absolute bottom-1 right-2 z-20 pointer-events-none opacity-40 text-[8px] text-white font-bold flex items-center gap-1">
             <span>👈 Slide Style 👉</span>
@@ -993,6 +1069,7 @@ function getPosterHTML(url, category, index) {
         </div>
 
         <!-- Profile Overlay (Watermark ab isi ke andar niche hai, bina black patti ke!) -->
+        ${isBusinessActive() ? bizFooterHTML() : `
         <div class="poster-overlay-container ${defaultPreset.theme}" style="background: linear-gradient(to top, rgba(0,0,0,${FEED_OPACITY_BOTTOM}), rgba(0,0,0,${FEED_OPACITY_TOP})), url('${defaultPreset.bg}');">
           <div class="profile-group">
             <div class="profile-pic-container shrink-0">
@@ -1012,7 +1089,7 @@ function getPosterHTML(url, category, index) {
           <div class="watermark-strip absolute bottom-1 left-0 right-0 text-center pointer-events-none ${isProUser() ? 'hidden' : ''}">
             <span class="text-[8px] font-quicksand font-semibold tracking-wider opacity-75">Made with postbnao.com</span>
           </div>
-        </div>
+        </div>`}
       </div>
 
       <div class="action-bar poster-actions-area bg-white p-3 border-t border-gray-100 flex justify-between items-center mt-auto">
@@ -1251,13 +1328,14 @@ function openEditor(src) {
   }
 
   renderSocials();
+  applyEditorMode();
 
   const overlay = document.getElementById('profileOverlay');
   const currentTheme = overlay.classList.contains('theme-right') ? 'right' : overlay.classList.contains('theme-center') ? 'center' : 'left';
   setTheme(currentTheme);
 
   const logoImg = document.getElementById('userLogoImg');
-  if (logoImg) logoImg.src = user.logo || SITE_LOGO_URL;
+  if (logoImg) logoImg.src = bizLogoSrc();
 
   changeProfileBackground();
   document.getElementById('cardOpacitySlider').value = currentOpacity * 100;
@@ -1531,6 +1609,7 @@ function saveProfileText() {
 function showDownloadOptions() { togglePanel('qualityPopup'); }
 
 Object.assign(window, {
+  toggleProfileMode, cycleBizLayout,
   initManualCrop, saveUserSetup, closeModal, togglePanel,
   selectFont, setTheme, updateProfileSize, updateCardOpacity, editProfileText,
   editSocials, saveProfileText, toggleEditorSocials, toggleEditorPlatform, saveSocials,
