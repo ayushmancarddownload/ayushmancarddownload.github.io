@@ -1,783 +1,669 @@
-/**
- * Posty - Aesthetic Poster Maker (app.js)
- * Fully Fixed: Pro Pass Detection, Live Sync, Fast Gallery, and HD Export.
- */
+import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES } from '../data/posters.js';
 
-// ==========================================
-// 1. CONFIGURATION & CONSTANTS
-// ==========================================
+// === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
 const SUPABASE_URL = "https://wlxnxamlsqezpjsdyrah.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
-const DEFAULT_AVATAR = "https://api.dicebear.com/7.x/avataaars/svg?seed=Guest";
+const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
 
-// Available Themes & Biz Styles
-const BIZ_STYLES = ['bs-solid', 'bs-grad', 'bs-dark', 'bs-diag', 'bs-light', 'bs-split', 'bs-fade', 'bs-deep'];
-const BIZ_COLORS = ['#065f46', '#1d4ed8', '#b91c1c', '#7c3aed', '#c2410c', '#111827'];
+const FREE_LAUNCH_MODE = false;
 
-// ==========================================
-// 2. GLOBAL STATE
-// ==========================================
+function captureReferralParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref');
+    if (ref && ref.length > 10) {
+      localStorage.setItem('posty_ref', ref);
+    }
+  } catch (e) {}
+}
+captureReferralParam();
+
 let sb = null;
-let currentUser = null;
-let isPro = false;
-let proExpiryMs = 0;
+let currentAuthUser = null;
+let userSubscription = { plan: 'free', proUntil: 0 };
+let selectedPlanId = '90days';
+let hideWatermark = false;
 
+let cropper;
+let deferredPrompt;
+let activeEditId = null;
 let allPosters = [];
-let currentCategory = 'All';
-let currentPosterUrl = '';
-let cropperInstance = null;
-let currentCropTarget = null;
-let pendingShareBlob = null;
-let selectedPaidPlan = '90days';
-let deferredInstallPrompt = null;
+let activeCategory = 'All';
+let favoriteUrls = JSON.parse(localStorage.getItem('postyFavorites') || '[]');
+let pendingShareFile = null;
+let pendingUserAction = null;
+let didHorizontalSwipe = false;
 
-// User Profile State
-let userState = {
+let user = {
+  name: "Aesthetic Creator",
+  extra: "Poster Artist",
+  contact: "9876543210",
+  pic: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix",
+  logo: "",
   mode: "personal",
-  name: "",
-  extra: "",
-  contact: "",
-  pic: DEFAULT_AVATAR,
-  business: {
-    name: "",
-    tagline: "",
-    address: "",
-    phone: "",
-    logo: "",
-    color: "#065f46",
-    styleIndex: 0,
-    logoSide: "right"
-  },
+  business: { name: "", tagline: "", address: "", phone: "", logo: "", color: "#065f46" },
   socials: {
     visible: true,
     insta: { val: "", visible: true },
     twitter: { val: "", visible: true },
     fb: { val: "", visible: true }
-  },
-  cardTheme: "theme-left",
-  fontClass: "font-quicksand",
-  textColor: "#ffffff",
-  photoRing: "ring-white",
-  cardLayout: "classic",
-  profileSize: 80,
-  cardOpacity: 80,
-  watermark: true
+  }
 };
 
-// ==========================================
-// 3. DATE & PRO PARSING ENGINE (CRITICAL BUG FIX)
-// ==========================================
-function parseExpiryMs(val) {
-  if (!val) return 0;
-  if (typeof val === 'number') {
-    return val < 1e11 ? val * 1000 : val; // Handles seconds vs milliseconds
-  }
-  const num = Number(val);
-  if (!isNaN(num) && num > 0) {
-    return num < 1e11 ? num * 1000 : num;
-  }
-  const dt = new Date(val).getTime();
-  return isNaN(dt) ? 0 : dt;
-}
+let currentOpacity = 0.8;
+let currentBgIndex = 0;
+let currentShapeIndex = 0;
+let currentFilterIndex = 0;
 
-function checkUserProActive(val) {
-  const ms = parseExpiryMs(val);
-  return ms > Date.now();
-}
+const profileBackgrounds = [
+  "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=400",
+  "https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&q=80&w=400",
+  "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&q=80&w=400",
+  "https://images.unsplash.com/photo-1511447333015-45b65e60f6d5?auto=format&fit=crop&q=80&w=400",
+  "https://images.unsplash.com/photo-1528459801416-a9e53bbf4e17?auto=format&fit=crop&q=80&w=400",
+  "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400"
+];
 
-// ==========================================
-// 4. INITIALIZATION
-// ==========================================
-document.addEventListener('DOMContentLoaded', async () => {
-  loadLocalState();
+const SWIPE_STYLE_PRESETS = [
+  { theme: 'theme-left', font: 'font-poppins', bg: profileBackgrounds[0] },
+  { theme: 'theme-center', font: 'font-playfair', bg: profileBackgrounds[1] },
+  { theme: 'theme-right', font: 'font-pacifico', bg: profileBackgrounds[2] },
+  { theme: 'theme-left', font: 'font-quicksand', bg: profileBackgrounds[3] },
+  { theme: 'theme-center', font: 'font-meow-script', bg: profileBackgrounds[4] },
+  { theme: 'theme-right', font: 'font-poppins', bg: profileBackgrounds[5] },
+  { theme: 'theme-center', font: 'font-quicksand', bg: profileBackgrounds[0] },
+  { theme: 'theme-left', font: 'font-playfair', bg: profileBackgrounds[2] }
+];
 
-  // Initialize Supabase
-  if (window.supabase) {
-    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    initAuthListeners();
-  } else {
-    updateProUI(false);
-  }
+const profileShapes = ['rounded-full', 'rounded-none', 'rounded-2xl'];
+const filters = ['', 'grayscale(100%)', 'sepia(80%)', 'contrast(150%)', 'hue-rotate(45deg)'];
+const fonts = ['font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand'];
 
-  // Load Posters from DOM attribute
-  const galleryEl = document.getElementById('gallery');
-  if (galleryEl && galleryEl.dataset.posters) {
-    try {
-      allPosters = JSON.parse(galleryEl.dataset.posters);
-    } catch (e) {
-      allPosters = [];
-    }
-  }
-
-  renderCategoriesBar();
-  loadGallery('All');
-
-  // Check setup modal for new users
-  if (!userState.name && !localStorage.getItem('posty_setup_done')) {
-    setTimeout(() => {
-      document.getElementById('userDetailsModal')?.classList.remove('hidden');
-    }, 1200);
-  } else {
-    document.getElementById('mainNav')?.classList.remove('hidden');
-    document.getElementById('categoryBar')?.classList.remove('hidden');
-    document.getElementById('mainContent')?.classList.remove('hidden');
-  }
-
-  // PWA Install Setup
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    document.getElementById('installBanner')?.classList.remove('hidden');
-  });
-
-  document.getElementById('installBtn')?.addEventListener('click', async () => {
-    if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      const { outcome } = await deferredInstallPrompt.userChoice;
-      if (outcome === 'accepted') {
-        document.getElementById('installBanner')?.classList.add('hidden');
-      }
-      deferredInstallPrompt = null;
-    }
-  });
-
-  // Query parameter checks (e.g. ?openPricing=true)
-  const q = new URLSearchParams(window.location.search);
-  if (q.get('openPricing') === 'true') {
-    setTimeout(openPricingModal, 400);
-  }
-});
-
-// ==========================================
-// 5. AUTHENTICATION & PRO SYNC
-// ==========================================
-async function initAuthListeners() {
-  if (!sb) return;
-
-  try {
-    const { data: { session } } = await sb.auth.getSession();
-    handleSessionUpdate(session?.user || null);
-  } catch (err) {
-    handleSessionUpdate(null);
-  }
+if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")) {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   sb.auth.onAuthStateChange(async (_event, session) => {
-    handleSessionUpdate(session?.user || null);
+    currentAuthUser = session?.user || null;
+    updateAuthUI();
+
+    if (currentAuthUser) {
+      await claimPendingReferral(currentAuthUser.id);
+      await fetchUserSubscription(currentAuthUser.id);
+      await fetchReferralCount(currentAuthUser.id);
+
+      const meta = currentAuthUser.user_metadata || {};
+      const cloudName = meta.custom_name || meta.full_name || meta.name || '';
+      const cloudPic = meta.custom_pic || meta.avatar_url || meta.picture || '';
+
+      if (!localStorage.getItem('aestheticUser') && (cloudName || cloudPic)) {
+        if (cloudName) user.name = cloudName;
+        if (cloudPic) user.pic = cloudPic;
+        localStorage.setItem('aestheticUser', JSON.stringify(user));
+        startApp();
+      }
+
+      if (pendingUserAction) {
+        document.getElementById('userDetailsModal')?.classList.add('hidden');
+        const action = pendingUserAction;
+        pendingUserAction = null;
+        action();
+      }
+    } else {
+      userSubscription = { plan: 'free', proUntil: 0 };
+      updateProUI();
+    }
   });
 }
 
-async function handleSessionUpdate(user) {
-  currentUser = user;
+document.addEventListener('DOMContentLoaded', () => {
+  setupPWA();
+  checkInstamojoReturn();
 
-  const loggedOutView = document.getElementById('loggedOutView');
-  const loggedInView = document.getElementById('loggedInView');
-  const authAvatar = document.getElementById('authUserAvatar');
-  const authEmail = document.getElementById('authUserEmail');
-
-  if (user) {
-    loggedOutView?.classList.add('hidden');
-    loggedInView?.classList.remove('hidden');
-
-    if (authEmail) authEmail.textContent = user.email || 'User';
-    if (authAvatar) {
-      authAvatar.src = user.user_metadata?.custom_pic || user.user_metadata?.avatar_url || DEFAULT_AVATAR;
-    }
-
-    // Fetch live Pro Subscription from Supabase
-    await syncUserSubscription(user.id);
-
-    // Merge Google Metadata
-    const meta = user.user_metadata || {};
-    if (!userState.name && meta.full_name) userState.name = meta.full_name;
-    if ((!userState.pic || userState.pic === DEFAULT_AVATAR) && (meta.avatar_url || meta.picture)) {
-      userState.pic = meta.avatar_url || meta.picture;
-    }
-    saveLocalState();
-  } else {
-    loggedOutView?.classList.remove('hidden');
-    loggedInView?.classList.add('hidden');
-
-    // Local cached Pro check
-    const localProExpiry = parseExpiryMs(localStorage.getItem('posty_pro_until'));
-    updateProUI(localProExpiry > Date.now(), localProExpiry);
+  const saved = localStorage.getItem('aestheticUser');
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed.socials && typeof parsed.socials.insta === 'string') {
+        user = {
+          ...parsed,
+          socials: {
+            visible: true,
+            insta: { val: parsed.socials.insta, visible: true },
+            twitter: { val: parsed.socials.twitter, visible: true },
+            fb: { val: parsed.socials.fb, visible: true }
+          }
+        };
+      } else {
+        user = parsed;
+      }
+    } catch (e) {}
   }
 
-  updateProfileViews();
+  user.business = user.business || { name: '', tagline: '', address: '', phone: '', logo: '', color: '#065f46' };
+  user.mode = user.mode || 'personal';
+
+  startApp();
+  initSwipeGestureDetection();
+
+  document.getElementById('profilePicInput')?.addEventListener('change', handleFileSelect);
+  document.getElementById('updateProfilePicInput')?.addEventListener('change', handleFileSelect);
+  document.getElementById('customPosterInput')?.addEventListener('change', handleCustomPosterUpload);
+
+  initPostersData();
+  renderCategories();
+  renderCategorySheet();
+  loadFeed();
+});
+
+function initSwipeGestureDetection() {
+  const gallery = document.getElementById('gallery');
+  if (!gallery) return;
+
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let targetCard = null;
+  let isPointerDown = false;
+
+  gallery.addEventListener('touchstart', (e) => {
+    const card = e.target.closest('.poster-capture-area');
+    if (!card) return;
+    targetCard = card;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    startTime = Date.now();
+    didHorizontalSwipe = false;
+  }, { passive: true });
+
+  gallery.addEventListener('touchend', (e) => {
+    if (!targetCard) return;
+    const endX = e.changedTouches[0].clientX;
+    const endY = e.changedTouches[0].clientY;
+    handleSwipeEnd(startX, startY, endX, endY, startTime, targetCard);
+    targetCard = null;
+  }, { passive: true });
+
+  gallery.addEventListener('mousedown', (e) => {
+    const card = e.target.closest('.poster-capture-area');
+    if (!card) return;
+    targetCard = card;
+    startX = e.clientX;
+    startY = e.clientY;
+    startTime = Date.now();
+    isPointerDown = true;
+    didHorizontalSwipe = false;
+  });
+
+  gallery.addEventListener('mouseup', (e) => {
+    if (!isPointerDown || !targetCard) return;
+    isPointerDown = false;
+    handleSwipeEnd(startX, startY, e.clientX, e.clientY, startTime, targetCard);
+    targetCard = null;
+  });
 }
 
-async function syncUserSubscription(userId) {
-  if (!sb || !userId) return;
+function handleSwipeEnd(sx, sy, ex, ey, st, card) {
+  const diffX = ex - sx;
+  const diffY = ey - sy;
+  const elapsed = Date.now() - st;
+
+  if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY) && elapsed < 600) {
+    didHorizontalSwipe = true;
+    const direction = diffX < 0 ? 'next' : 'prev';
+    cycleFeedStyle(card, direction);
+    setTimeout(() => { didHorizontalSwipe = false; }, 250);
+  }
+}
+
+function cycleFeedStyle(card, direction) {
+  if (card.querySelector('.biz-footer')) {
+    let bi = parseInt(card.dataset.styleIndex || '0', 10);
+    bi = direction === 'next' ? (bi + 1) % BIZ_STYLES.length : (bi - 1 + BIZ_STYLES.length) % BIZ_STYLES.length;
+    card.dataset.styleIndex = bi;
+    applyBizStyleToCard(card, bi);
+    showSwipeFeedback(card, BIZ_STYLES[bi].align.toUpperCase());
+    return;
+  }
+  let currentIndex = parseInt(card.dataset.styleIndex || '0', 10);
+  if (direction === 'next') {
+    currentIndex = (currentIndex + 1) % SWIPE_STYLE_PRESETS.length;
+  } else {
+    currentIndex = (currentIndex - 1 + SWIPE_STYLE_PRESETS.length) % SWIPE_STYLE_PRESETS.length;
+  }
+  card.dataset.styleIndex = currentIndex;
+
+  const preset = SWIPE_STYLE_PRESETS[currentIndex];
+  const overlay = card.querySelector('.poster-overlay-container');
+  const textBlock = card.querySelector('.profile-text');
+
+  if (overlay) {
+    overlay.classList.add('swipe-animating');
+    overlay.classList.remove('theme-left', 'theme-center', 'theme-right');
+    overlay.classList.add(preset.theme);
+
+    overlay.style.background = `linear-gradient(to top, rgba(0,0,0,${FEED_OPACITY_BOTTOM}), rgba(0,0,0,${FEED_OPACITY_TOP})), url('${preset.bg}')`;
+    overlay.style.backgroundSize = 'cover';
+    overlay.style.backgroundPosition = 'center';
+
+    if (textBlock) {
+      textBlock.classList.remove('font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand');
+      textBlock.classList.add(preset.font);
+    }
+
+    setTimeout(() => {
+      overlay.classList.remove('swipe-animating');
+    }, 150);
+  }
+
+  showSwipeFeedback(card, preset.theme.replace('theme-', '').toUpperCase());
+}
+
+function showSwipeFeedback(card, themeName) {
+  let badge = card.querySelector('.swipe-feedback-badge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.className = 'swipe-feedback-badge absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/60 text-white text-[10px] font-bold px-3 py-1.5 rounded-full backdrop-blur-md pointer-events-none transition-all duration-300 opacity-0 z-40';
+    card.appendChild(badge);
+  }
+  badge.innerHTML = `<i class="fas fa-magic text-yellow-300 mr-1"></i> ${themeName} Style`;
+  badge.style.opacity = '1';
+  badge.style.transform = 'translate(-50%, -50%) scale(1.05)';
+
+  setTimeout(() => {
+    badge.style.opacity = '0';
+    badge.style.transform = 'translate(-50%, -50%) scale(0.95)';
+  }, 650);
+}
+
+
+// ================= BUSINESS MODE (Pro only) =================
+// Personal profile ki tarah 8 style: swipe karne par badalte hain. Logo image ke top left/right me, details niche.
+const BIZ_STYLES = [
+  { cls: 'bs-solid', align: 'left',   font: 'font-poppins',     logo: 'tr' },
+  { cls: 'bs-grad',  align: 'center', font: 'font-playfair',    logo: 'tl' },
+  { cls: 'bs-dark',  align: 'right',  font: 'font-quicksand',   logo: 'tr' },
+  { cls: 'bs-diag',  align: 'left',   font: 'font-pacifico',    logo: 'tl' },
+  { cls: 'bs-light', align: 'center', font: 'font-poppins',     logo: 'tr' },
+  { cls: 'bs-split', align: 'left',   font: 'font-playfair',    logo: 'tl' },
+  { cls: 'bs-fade',  align: 'center', font: 'font-meow-script', logo: 'tr' },
+  { cls: 'bs-deep',  align: 'right',  font: 'font-poppins',     logo: 'tl' },
+];
+const BIZ_ALWAYS_WHITE = ['bs-dark', 'bs-deep', 'bs-light'];
+let bizEditStyle = 0;
+let bizEditLogoSide = null;
+
+function escHtml(t) {
+  return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function bizColor() {
+  const c = user.business?.color || '';
+  return /^#[0-9a-f]{6}$/i.test(c) ? c : '#065f46';
+}
+function mixHex(h, t, p) {
+  const a = parseInt(h.slice(1), 16), b = parseInt(t.slice(1), 16);
+  const m = (s) => Math.round(((a >> s) & 255) * (1 - p) + ((b >> s) & 255) * p);
+  return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+}
+function isLightColor(h) {
+  const n = parseInt(h.slice(1), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.65;
+}
+function isBusinessActive() {
+  return user.mode === 'business' && Boolean(user.business && user.business.name) && isProUser();
+}
+function bizLogoSrc() {
+  return (isBusinessActive() && user.business.logo) ? user.business.logo : (user.logo || SITE_LOGO_URL);
+}
+function bizFooterClass(st) {
+  const light = isLightColor(bizColor()) && !BIZ_ALWAYS_WHITE.includes(st.cls);
+  return `biz-footer ${st.cls} biz-al-${st.align}${light ? ' biz-onlight' : ''}`;
+}
+function bizFooterHTML(idx = 0) {
+  const b = user.business || {};
+  const st = BIZ_STYLES[idx % BIZ_STYLES.length];
+  const color = bizColor();
+  const rows = [
+    b.address ? `<div class="biz-row"><i class="fas fa-location-dot"></i><span>${escHtml(b.address)}</span></div>` : '',
+    b.phone ? `<div class="biz-row"><i class="fas fa-phone"></i><span>${escHtml(b.phone)}</span></div>` : '',
+  ].join('');
+  return `
+    <div class="${bizFooterClass(st)}" style="--biz:${color};--biz-dark:${mixHex(color, '#000000', 0.45)}">
+      <div class="biz-name ${st.font}">${escHtml(b.name)}</div>
+      ${b.tagline ? `<div class="biz-tagline">${escHtml(b.tagline)}</div>` : ''}
+      ${rows ? `<div class="biz-rows">${rows}</div>` : ''}
+    </div>`;
+}
+function bizTopLogoHTML(idx = 0) {
+  const b = user.business || {};
+  if (!b.logo) return '';
+  const side = BIZ_STYLES[idx % BIZ_STYLES.length].logo;
+  return `<img src="${escHtml(b.logo)}" crossorigin="anonymous" class="biz-top-logo ${side}" alt="logo">`;
+}
+// Swipe par feed card ka business style badalna
+function applyBizStyleToCard(card, idx) {
+  const st = BIZ_STYLES[idx % BIZ_STYLES.length];
+  const bf = card.querySelector('.biz-footer');
+  if (bf) {
+    bf.className = bizFooterClass(st);
+    const nm = bf.querySelector('.biz-name');
+    if (nm) nm.className = `biz-name ${st.font}`;
+  }
+  const lg = card.querySelector('.biz-top-logo');
+  if (lg) { lg.classList.remove('tl', 'tr'); lg.classList.add(st.logo); }
+}
+function applyEditorMode() {
+  const biz = isBusinessActive();
+  document.getElementById('profileOverlay')?.classList.toggle('hidden', biz);
+  const bf = document.getElementById('bizFooter');
+  if (bf) { bf.innerHTML = biz ? bizFooterHTML(bizEditStyle) : ''; bf.classList.toggle('hidden', !biz); }
+  const logoImg = document.getElementById('userLogoImg');
+  if (logoImg) {
+    if (biz) {
+      const b = user.business;
+      const side = bizEditLogoSide || BIZ_STYLES[bizEditStyle % BIZ_STYLES.length].logo;
+      logoImg.classList.add('biz-top-logo');
+      logoImg.classList.toggle('hidden', !b.logo);
+      logoImg.src = b.logo || '';
+      logoImg.style.left = side === 'tl' ? '0.5rem' : 'auto';
+      logoImg.style.right = side === 'tr' ? '0.5rem' : 'auto';
+    } else {
+      logoImg.classList.remove('biz-top-logo', 'hidden');
+      logoImg.style.left = ''; logoImg.style.right = '';
+      logoImg.src = user.logo || SITE_LOGO_URL;
+    }
+  }
+  const chip = document.getElementById('modeChipText');
+  if (chip) chip.innerText = biz ? 'Business' : 'Personal';
+  document.getElementById('bizStyleChip')?.classList.toggle('hidden', !biz);
+  document.getElementById('bizLogoChip')?.classList.toggle('hidden', !biz);
+}
+function toggleProfileMode() {
+  requirePro(() => {
+    if (!user.business || !user.business.name) {
+      alert('Pehle Profile page par Business details (naam, logo, address, phone) bharein.');
+      const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+      window.location.href = `${base}profile/`;
+      return;
+    }
+    user.mode = user.mode === 'business' ? 'personal' : 'business';
+    localStorage.setItem('aestheticUser', JSON.stringify(user));
+    applyEditorMode();
+    loadFeed(true);
+  });
+}
+function cycleBizStyle() {
+  bizEditStyle = (bizEditStyle + 1) % BIZ_STYLES.length;
+  bizEditLogoSide = null;
+  applyEditorMode();
+}
+function toggleBizLogoSide() {
+  const cur = bizEditLogoSide || BIZ_STYLES[bizEditStyle % BIZ_STYLES.length].logo;
+  bizEditLogoSide = cur === 'tl' ? 'tr' : 'tl';
+  applyEditorMode();
+}
+
+function hasProfileSetup() {
+  const saved = localStorage.getItem('aestheticUser');
+  return Boolean(saved || currentAuthUser);
+}
+
+function closeUserSetupModal() {
+  pendingUserAction = null;
+  document.getElementById('userDetailsModal')?.classList.add('hidden');
+}
+
+async function claimPendingReferral(myUid) {
+  const referrerId = localStorage.getItem('posty_ref');
+  if (!referrerId || referrerId === myUid) {
+    if (referrerId === myUid) localStorage.removeItem('posty_ref');
+    return;
+  }
 
   try {
-    const { data, error } = await sb
-      .from('subscriptions')
-      .select('plan, pro_until')
-      .eq('user_id', userId)
-      .maybeSingle();
+    const { data, error } = await sb.rpc('claim_referral', {
+      referrer_uuid: referrerId
+    });
 
-    if (!error && data) {
-      proExpiryMs = parseExpiryMs(data.pro_until);
-      isPro = proExpiryMs > Date.now();
-
-      if (isPro) {
-        localStorage.setItem('posty_is_pro', 'true');
-        localStorage.setItem('posty_pro_until', String(proExpiryMs));
-        localStorage.setItem('posty_plan', data.plan || 'pro');
-      } else {
-        localStorage.removeItem('posty_is_pro');
-        localStorage.removeItem('posty_pro_until');
+    if (error) {
+      if (error.message.includes('Already referred') || error.message.includes('not found') || error.message.includes('Self referral')) {
+        localStorage.removeItem('posty_ref');
       }
+    } else if (data) {
+      if (data.success || data.error === 'Already referred') {
+        localStorage.removeItem('posty_ref');
+      }
+    }
+  } catch (e) {
+    console.error('Referral network error:', e);
+  }
+}
 
-      updateProUI(isPro, proExpiryMs, data.plan);
-    } else {
-      updateProUI(false, 0);
+async function fetchReferralCount(myUid) {
+  if (!sb || !myUid) return;
+  try {
+    const { count, error } = await sb
+      .from('referrals')
+      .select('*', { count: 'exact', head: true })
+      .eq('referrer_id', myUid);
+
+    if (error) return;
+
+    const total = count || 0;
+    const textEl = document.getElementById('refCountText');
+    const barEl = document.getElementById('refProgressBar');
+    const statusMsg = document.getElementById('refStatusMsg');
+
+    if (textEl) textEl.innerText = `${Math.min(total, 10)} / 10`;
+    if (barEl) barEl.style.width = `${Math.min(100, (total / 10) * 100)}%`;
+
+    const m1 = document.getElementById('milestone-box-1');
+    const mb1 = document.getElementById('milestone-badge-1');
+    if (total >= 2) {
+      m1?.classList.add('bg-emerald-100', 'border-emerald-500');
+      if (mb1) { mb1.innerText = '✅ UNLOCKED'; mb1.className = 'text-[8px] font-bold text-emerald-700 block mt-0.5'; }
+    }
+
+    const m2 = document.getElementById('milestone-box-2');
+    const mb2 = document.getElementById('milestone-badge-2');
+    if (total >= 5) {
+      m2?.classList.add('bg-teal-100', 'border-teal-500');
+      if (mb2) { mb2.innerText = '✅ UNLOCKED'; mb2.className = 'text-[8px] font-bold text-teal-700 block mt-0.5'; }
+    }
+
+    const m3 = document.getElementById('milestone-box-3');
+    const mb3 = document.getElementById('milestone-badge-3');
+    if (total >= 10) {
+      m3?.classList.add('bg-amber-100', 'border-amber-500');
+      if (mb3) { mb3.innerText = '✅ UNLOCKED'; mb3.className = 'text-[8px] font-bold text-amber-700 block mt-0.5'; }
+    }
+
+    if (statusMsg) {
+      if (total < 2) statusMsg.innerText = `Sirf ${2 - total} dost aur invite karein -> 7 Din Pro Free!`;
+      else if (total < 5) statusMsg.innerText = `Sirf ${5 - total} dost aur invite karein -> 30 Din Pro Free!`;
+      else if (total < 10) statusMsg.innerText = `Sirf ${10 - total} dost aur invite karein -> 90 Din Pro Free!`;
+      else statusMsg.innerText = `🎉 Mubarak ho! Saare 3 Free Pro Milestones Unlock Ho Gaye!`;
     }
   } catch (err) {
-    console.warn("Subscription check failed:", err);
+    console.error('Fetch referral count error:', err);
   }
 }
 
-function updateProUI(active, expiryMs = 0, planName = 'Free') {
-  isPro = Boolean(active);
+async function shareReferralOnWhatsApp() {
+  if (!currentAuthUser) {
+    await loginWithGoogle();
+    return;
+  }
+  const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`;
+  const refLink = `${window.location.origin}${baseUrl}?ref=${currentAuthUser.id}`;
+  const msg = `Apni photo aur naam wala Good Morning, Bhakti & Festival Poster 5 second me FREE banayein! 👇✨\n\n${refLink}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+}
 
-  // Navbar Badges
-  const proBadge = document.getElementById('navProBadge');
-  const proText = document.getElementById('navProText');
-  const proDot = document.getElementById('navUserProDot');
-  const authPlanStatus = document.getElementById('authPlanStatus');
+async function fetchUserSubscription(userId) {
+  if (!sb || !userId) return;
+  const { data } = await sb
+    .from('subscriptions')
+    .select('plan, pro_until')
+    .eq('user_id', userId)
+    .maybeSingle();
 
-  if (isPro) {
-    if (proBadge) {
-      proBadge.className = "bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shadow-sm flex items-center gap-1.5 cursor-pointer";
-    }
-    if (proText) proText.textContent = "Pro Active ✨";
-    if (proDot) proDot.classList.remove('hidden');
-    if (authPlanStatus) {
-      const days = Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24));
-      authPlanStatus.textContent = `Pro Pass (${days} Din Bache Hain)`;
-      authPlanStatus.className = "text-[10px] font-bold text-emerald-600";
-    }
-
-    // Hide Pro Crown locks on Editor Modal
-    document.querySelectorAll('.pro-lock-badge').forEach(badge => {
-      badge.style.display = 'none';
-    });
+  if (data) {
+    userSubscription = { plan: data.plan || 'free', proUntil: Number(data.pro_until || 0) };
   } else {
-    if (proBadge) {
-      proBadge.className = "bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shadow-sm flex items-center gap-1.5 cursor-pointer";
-    }
-    if (proText) proText.textContent = "Get Pro";
-    if (proDot) proDot.classList.add('hidden');
-    if (authPlanStatus) {
-      authPlanStatus.textContent = "Free Plan";
-      authPlanStatus.className = "text-[10px] font-bold text-amber-600";
-    }
-
-    document.querySelectorAll('.pro-lock-badge').forEach(badge => {
-      badge.style.display = '';
-    });
+    userSubscription = { plan: 'free', proUntil: 0 };
   }
+  updateProUI();
 }
 
-// ==========================================
-// 6. REQUIRE PRO GATEKEEPER
-// ==========================================
+function isProUser() {
+  if (FREE_LAUNCH_MODE) return true;
+  return Boolean(currentAuthUser && userSubscription.proUntil > Date.now());
+}
+
 function requirePro(callback) {
-  // Check if Pro is active
-  if (isPro || checkUserProActive(localStorage.getItem('posty_pro_until'))) {
-    if (typeof callback === 'function') callback();
+  if (isProUser()) {
+    callback();
   } else {
-    if (window.postyToast) {
-      window.postyToast("👑 Yeh feature Pro Pass me unlocked hai!", 2500);
-    }
     openPricingModal();
   }
 }
 
-// ==========================================
-// 7. LOCAL STORAGE HANDLERS
-// ==========================================
-function loadLocalState() {
-  const saved = localStorage.getItem('aestheticUser');
-  if (saved) {
-    try {
-      userState = { ...userState, ...JSON.parse(saved) };
-    } catch (e) {}
-  }
-  const cachedPro = localStorage.getItem('posty_pro_until');
-  if (checkUserProActive(cachedPro)) {
-    isPro = true;
-    proExpiryMs = parseExpiryMs(cachedPro);
-  }
-}
-
-function saveLocalState() {
-  localStorage.setItem('aestheticUser', JSON.stringify(userState));
-}
-
-// ==========================================
-// 8. GALLERY RENDERING & FILTERING
-// ==========================================
-function renderCategoriesBar() {
-  const bar = document.getElementById('categoryBar');
-  if (!bar) return;
-
-  const categories = ['All', 'Favorites', ...new Set(allPosters.map(p => p.category).filter(Boolean))];
-
-  bar.innerHTML = categories.map(cat => `
-    <button onclick="filterCategory('${cat}')" id="cat-btn-${cat}" class="px-3.5 py-1 rounded-full text-xs font-bold transition-all whitespace-nowrap ${currentCategory === cat ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white text-emerald-700 border border-emerald-100 hover:bg-emerald-50'}">
-      ${cat === 'Favorites' ? '❤️ ' : ''}${cat}
-    </button>
-  `).join('');
-}
-
-function filterCategory(cat) {
-  currentCategory = cat;
-  renderCategoriesBar();
-  loadGallery(cat);
-  closeCategorySheet();
-}
-
-function loadGallery(cat) {
-  const gallery = document.getElementById('gallery');
-  const loader = document.getElementById('loadingGallery');
-  if (!gallery) return;
-
-  if (loader) loader.classList.add('hidden');
-
-  let list = allPosters;
-  if (cat === 'Favorites') {
-    const favs = JSON.parse(localStorage.getItem('postyFavorites') || '[]');
-    list = allPosters.filter(p => favs.includes(p.url));
-  } else if (cat !== 'All') {
-    list = allPosters.filter(p => p.category === cat);
-  }
-
-  if (list.length === 0) {
-    gallery.innerHTML = `
-      <div class="h-[70vh] flex flex-col items-center justify-center text-center p-6 text-emerald-800">
-        <i class="far fa-folder-open text-4xl mb-2 text-emerald-300"></i>
-        <p class="font-bold text-sm">Koi Poster Nahi Mila</p>
-        <button onclick="filterCategory('All')" class="mt-3 px-4 py-1.5 bg-emerald-500 text-white rounded-full text-xs font-bold shadow">Sabhi Posters Dekhein</button>
-      </div>
-    `;
+async function loginWithGoogle() {
+  if (!sb) {
+    alert("Pehle app.js me apna SUPABASE_URL aur SUPABASE_ANON_KEY daalein!");
     return;
   }
+  if (window.postyLogin && window.postyLogin(sb)) return;
+  const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`;
 
-  gallery.innerHTML = list.map(poster => createPosterCardHTML(poster)).join('');
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${window.location.origin}${baseUrl}` }
+  });
+  if (error) alert("Google Login error: " + error.message);
 }
 
-function createPosterCardHTML(poster) {
-  const isFav = (JSON.parse(localStorage.getItem('postyFavorites') || '[]')).includes(poster.url);
-  const isBiz = userState.mode === 'business';
-
-  return `
-    <div class="gallery-item">
-      <div class="poster-capture-area shadow-2xl relative" onclick="openEditor('${poster.url}')">
-        <img src="${poster.url}" class="main-img" alt="Poster" loading="lazy" />
-        
-        <!-- Live Personalized Preview Overlay -->
-        <div class="poster-overlay-container ${userState.cardTheme}" style="background: linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0.65));">
-          <div class="profile-group">
-            <div class="profile-pic-container">
-              <img src="${userState.pic || DEFAULT_AVATAR}" class="w-12 h-12 rounded-full ${userState.photoRing} object-cover" />
-            </div>
-            <div class="profile-text">
-              <h3 class="modal-profile-name font-bold text-sm text-white drop-shadow">${isBiz ? (userState.business.name || 'Apna Business') : (userState.name || 'Aapka Naam')}</h3>
-              <p class="text-[10px] text-white/90">${isBiz ? (userState.business.tagline || 'Services') : (userState.extra || 'Web Developer')}</p>
-            </div>
-          </div>
-          <div class="social-group">
-            <p class="text-[9px] text-white/90 font-medium">${userState.contact || ''}</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Action Area below poster -->
-      <div class="poster-actions-area">
-        <div class="flex items-center gap-3">
-          <button onclick="event.stopPropagation(); toggleFavorite('${poster.url}', this)" class="w-8 h-8 rounded-full flex items-center justify-center text-sm ${isFav ? 'text-rose-500' : 'text-gray-400'} hover:bg-rose-50 transition">
-            <i class="${isFav ? 'fas' : 'far'} fa-heart"></i>
-          </button>
-          <button onclick="event.stopPropagation(); openEditor('${poster.url}')" class="text-xs font-extrabold text-emerald-700 hover:text-emerald-900 flex items-center gap-1">
-            <i class="fas fa-magic text-emerald-500"></i> Customize
-          </button>
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="event.stopPropagation(); directQuickShare('${poster.url}')" class="w-8 h-8 rounded-full bg-emerald-50 text-[#25D366] flex items-center justify-center hover:scale-105 active:scale-95 transition" title="Share on WhatsApp">
-            <i class="fab fa-whatsapp text-base"></i>
-          </button>
-          <button onclick="event.stopPropagation(); openEditor('${poster.url}')" class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm active:scale-95 transition">
-            Download
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
+async function logoutGoogle() {
+  if (sb) {
+    await sb.auth.signOut();
+    currentAuthUser = null;
+    userSubscription = { plan: 'free', proUntil: 0 };
+    updateAuthUI();
+    updateProUI();
+  }
 }
 
-function toggleFavorite(url, btn) {
-  let favs = JSON.parse(localStorage.getItem('postyFavorites') || '[]');
-  if (favs.includes(url)) {
-    favs = favs.filter(u => u !== url);
-    btn.innerHTML = '<i class="far fa-heart"></i>';
-    btn.className = btn.className.replace('text-rose-500', 'text-gray-400');
+function updateAuthUI() {
+  const loggedOut = document.getElementById('loggedOutView');
+  const loggedIn = document.getElementById('loggedInView');
+  const setupBtn = document.getElementById('setupGoogleBtn');
+
+  if (currentAuthUser) {
+    const meta = currentAuthUser.user_metadata || {};
+    loggedOut?.classList.add('hidden');
+    loggedIn?.classList.remove('hidden');
+    const avatar = document.getElementById('authUserAvatar');
+    const email = document.getElementById('authUserEmail');
+    if (avatar) avatar.src = meta.avatar_url || meta.picture || user.pic;
+    if (email) email.innerText = currentAuthUser.email || currentAuthUser.phone || meta.full_name || meta.name || "Google User";
+    if (setupBtn) setupBtn.innerHTML = `<i class="fas fa-check-circle text-emerald-500"></i> Logged in as ${meta.full_name || meta.name || currentAuthUser.email || currentAuthUser.phone}`;
   } else {
-    favs.push(url);
-    btn.innerHTML = '<i class="fas fa-heart"></i>';
-    btn.className = btn.className.replace('text-gray-400', 'text-rose-500');
+    loggedOut?.classList.remove('hidden');
+    loggedIn?.classList.add('hidden');
   }
-  localStorage.setItem('postyFavorites', JSON.stringify(favs));
 }
 
-// ==========================================
-// 9. POSTER EDITOR & CUSTOMIZATION
-// ==========================================
-function openEditor(posterUrl) {
-  currentPosterUrl = posterUrl;
-  const modal = document.getElementById('modal');
-  const modalImg = document.getElementById('modalImage');
-  const floatingBtns = document.getElementById('floatingButtonsContainer');
+function updateProUI() {
+  const badge = document.getElementById('navProBadge');
+  const badgeText = document.getElementById('navProText');
+  const planStatus = document.getElementById('authPlanStatus');
 
-  if (modalImg) modalImg.src = posterUrl;
-  if (modal) modal.classList.remove('hidden');
-  if (floatingBtns) floatingBtns.classList.remove('hidden');
-
-  updateEditorOverlay();
-}
-
-function closeModal() {
-  document.getElementById('modal')?.classList.add('hidden');
-  document.getElementById('floatingButtonsContainer')?.classList.add('hidden');
-  closeAllPanels();
-}
-
-function updateEditorOverlay() {
-  const isBiz = userState.mode === 'business';
-  const nameEl = document.getElementById('modalProfileName');
-  const extraEl = document.getElementById('modalProfileExtra');
-  const contactEl = document.getElementById('modalProfileContact');
-  const picEl = document.getElementById('modalProfilePic');
-  const cardEl = document.getElementById('profileOverlay');
-  const watermarkEl = document.getElementById('editorWatermark');
-  const modeText = document.getElementById('modeChipText');
-
-  if (modeText) modeText.textContent = isBiz ? 'Business' : 'Personal';
-
-  if (isBiz) {
-    if (nameEl) nameEl.textContent = userState.business.name || 'Business Name';
-    if (extraEl) extraEl.textContent = userState.business.tagline || 'Our Services';
-    if (contactEl) contactEl.textContent = userState.business.phone || userState.contact || '';
-    if (picEl) picEl.src = userState.business.logo || userState.pic || DEFAULT_AVATAR;
+  const proActive = isProUser();
+  if (proActive) {
+    const daysLeft = Math.max(1, Math.ceil((userSubscription.proUntil - Date.now()) / (1000 * 60 * 60 * 24)));
+    if (badgeText) badgeText.innerText = `PRO (${daysLeft}d)`;
+    if (badge) badge.className = "bg-emerald-600 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm flex items-center gap-1";
+    if (planStatus) planStatus.innerText = `PRO ACTIVE • ${daysLeft} Days Left 👑`;
+    document.querySelectorAll('.pro-lock-badge').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.watermark-strip').forEach(el => el.classList.add('hidden'));
   } else {
-    if (nameEl) nameEl.textContent = userState.name || 'Your Name';
-    if (extraEl) extraEl.textContent = userState.extra || 'Graphic Designer';
-    if (contactEl) contactEl.textContent = userState.contact || '9876543210';
-    if (picEl) picEl.src = userState.pic || DEFAULT_AVATAR;
-  }
-
-  // Ring & Styles
-  if (picEl) {
-    picEl.className = `w-16 h-16 rounded-full ${userState.photoRing} shadow-xl object-cover`;
-    picEl.style.width = `${userState.profileSize}px`;
-    picEl.style.height = `${userState.profileSize}px`;
-  }
-
-  // Theme & Layout
-  if (cardEl) {
-    cardEl.className = `poster-overlay-container ${userState.cardTheme} ${userState.cardLayout !== 'classic' ? 'card-style-' + userState.cardLayout : ''} ${userState.fontClass}`;
-    cardEl.style.color = userState.textColor;
-    const alpha = (userState.cardOpacity || 80) / 100;
-    cardEl.style.background = `linear-gradient(to top, rgba(0,0,0,${alpha}), rgba(0,0,0,${alpha * 0.75}))`;
-  }
-
-  // Watermark
-  if (watermarkEl) {
-    watermarkEl.style.display = (userState.watermark && !isPro) ? 'block' : 'none';
-  }
-
-  renderSocialsInEditor();
-}
-
-function renderSocialsInEditor() {
-  const container = document.getElementById('socialsContainer');
-  if (!container) return;
-
-  const soc = userState.socials || {};
-  if (!soc.visible) {
-    container.innerHTML = '';
-    return;
-  }
-
-  let html = '';
-  if (soc.insta?.visible && soc.insta?.val) {
-    html += `<div class="flex items-center gap-1"><i class="fab fa-instagram text-[10px]"></i><span>${soc.insta.val}</span></div>`;
-  }
-  if (soc.twitter?.visible && soc.twitter?.val) {
-    html += `<div class="flex items-center gap-1"><i class="fab fa-twitter text-[10px]"></i><span>${soc.twitter.val}</span></div>`;
-  }
-  if (soc.fb?.visible && soc.fb?.val) {
-    html += `<div class="flex items-center gap-1"><i class="fab fa-facebook-f text-[10px]"></i><span>${soc.fb.val}</span></div>`;
-  }
-
-  container.innerHTML = html;
-}
-
-// ==========================================
-// 10. EDITOR ACTION BUTTONS
-// ==========================================
-function togglePanel(id) {
-  const panel = document.getElementById(id);
-  if (!panel) return;
-  const isHidden = panel.classList.contains('hidden');
-  closeAllPanels();
-  if (isHidden) panel.classList.remove('hidden');
-}
-
-function closeAllPanels() {
-  [
-    'fontListPanel', 'alignmentPanel', 'proStylePanel', 'adjustmentsPanel',
-    'quoteEditPanel', 'textEditPanel', 'socialsEditPanel', 'qualityPopup'
-  ].forEach(id => document.getElementById(id)?.classList.add('hidden'));
-}
-
-function selectFont(cls) {
-  userState.fontClass = cls;
-  updateEditorOverlay();
-  saveLocalState();
-}
-
-function selectCustomFont(family) {
-  const card = document.getElementById('profileOverlay');
-  if (card) card.style.fontFamily = `"${family}", sans-serif`;
-}
-
-function setTheme(theme) {
-  userState.cardTheme = `theme-${theme}`;
-  updateEditorOverlay();
-  saveLocalState();
-}
-
-function setTextColor(color) {
-  userState.textColor = color;
-  updateEditorOverlay();
-  saveLocalState();
-}
-
-function setPhotoRing(ring) {
-  userState.photoRing = ring;
-  updateEditorOverlay();
-  saveLocalState();
-}
-
-function setCardLayout(layout) {
-  userState.cardLayout = layout;
-  updateEditorOverlay();
-  saveLocalState();
-}
-
-function updateProfileSize(val) {
-  userState.profileSize = Number(val);
-  const disp = document.getElementById('sizeValueDisplay');
-  if (disp) disp.textContent = `${val}px`;
-  updateEditorOverlay();
-  saveLocalState();
-}
-
-function updateCardOpacity(val) {
-  userState.cardOpacity = Number(val);
-  const disp = document.getElementById('opacityValueDisplay');
-  if (disp) disp.textContent = `${val}%`;
-  updateEditorOverlay();
-  saveLocalState();
-}
-
-function toggleWatermark() {
-  userState.watermark = !userState.watermark;
-  updateEditorOverlay();
-  saveLocalState();
-  if (window.postyToast) {
-    window.postyToast(userState.watermark ? "Watermark Enabled" : "Watermark Removed! ✨", 2000);
+    if (badgeText) badgeText.innerText = "Get Pro";
+    if (badge) badge.className = "bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm hover:scale-105 transition flex items-center gap-1";
+    if (planStatus) planStatus.innerText = "Free Plan (Upgrade to Pro)";
+    document.querySelectorAll('.pro-lock-badge').forEach(el => el.classList.remove('hidden'));
+    document.querySelectorAll('.watermark-strip').forEach(el => el.classList.remove('hidden'));
+    hideWatermark = false;
+    document.getElementById('editorWatermark')?.classList.remove('hidden');
   }
 }
 
-function toggleProfileMode() {
-  userState.mode = userState.mode === 'business' ? 'personal' : 'business';
-  updateEditorOverlay();
-  saveLocalState();
+// ===== Payment ke liye mobile number =====
+const PAY_PHONE_KEY = 'postyPayPhone';
+
+function cleanIndianPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d;
 }
 
-function cycleBizStyle() {
-  const b = userState.business;
-  b.styleIndex = ((b.styleIndex || 0) + 1) % BIZ_STYLES.length;
-  updateEditorOverlay();
-  saveLocalState();
+function isValidIndianPhone(d) {
+  return /^[6-9]\d{9}$/.test(d) && !/^(\d)\1{9}$/.test(d) && d !== '9876543210';
 }
 
-function toggleBizLogoSide() {
-  const b = userState.business;
-  b.logoSide = b.logoSide === 'left' ? 'right' : 'left';
-  updateEditorOverlay();
-  saveLocalState();
+function setPayPhoneState(state) {
+  const wrap = document.getElementById('payPhoneWrap');
+  const err = document.getElementById('payPhoneError');
+  const ok = document.getElementById('payPhoneOk');
+  if (!wrap) return;
+  wrap.classList.remove('border-gray-200', 'border-rose-500', 'border-emerald-400');
+  wrap.classList.add(state === 'error' ? 'border-rose-500' : state === 'ok' ? 'border-emerald-400' : 'border-gray-200');
+  err?.classList.toggle('hidden', state !== 'error');
+  ok?.classList.toggle('hidden', state !== 'ok');
 }
 
-// Quote Helpers
-function openQuotePanel() {
-  const qBox = document.getElementById('quoteInput');
-  const text = document.getElementById('posterQuoteText')?.textContent || '';
-  if (qBox) qBox.value = text;
-  togglePanel('quoteEditPanel');
-}
-
-function savePosterQuote() {
-  const text = document.getElementById('quoteInput')?.value.trim();
-  const box = document.getElementById('posterQuoteBox');
-  const p = document.getElementById('posterQuoteText');
-  if (text) {
-    if (p) p.textContent = text;
-    if (box) box.classList.remove('hidden');
+function onPayPhoneInput(input) {
+  const d = cleanIndianPhone(input.value);
+  if (isValidIndianPhone(d)) {
+    setPayPhoneState('ok');
+    try { localStorage.setItem(PAY_PHONE_KEY, d); } catch (e) {}
   } else {
-    removePosterQuote();
-  }
-  closeAllPanels();
-}
-
-function removePosterQuote() {
-  document.getElementById('posterQuoteBox')?.classList.add('hidden');
-  closeAllPanels();
-}
-
-// Text Editing inside Editor
-let currentEditingId = null;
-function editProfileText(elementId) {
-  currentEditingId = elementId;
-  const currentVal = document.getElementById(elementId)?.textContent || '';
-  const input = document.getElementById('textEditInput');
-  if (input) input.value = currentVal;
-  togglePanel('textEditPanel');
-}
-
-function saveProfileText() {
-  const val = document.getElementById('textEditInput')?.value.trim();
-  if (currentEditingId && val) {
-    if (currentEditingId === 'modalProfileName') {
-      if (userState.mode === 'business') userState.business.name = val;
-      else userState.name = val;
-    } else if (currentEditingId === 'modalProfileExtra') {
-      if (userState.mode === 'business') userState.business.tagline = val;
-      else userState.extra = val;
-    } else if (currentEditingId === 'modalProfileContact') {
-      userState.contact = val;
-    }
-    updateEditorOverlay();
-    saveLocalState();
-  }
-  closeAllPanels();
-}
-
-// ==========================================
-// 11. EXPORT & HD DOWNLOAD ENGINE
-// ==========================================
-function showDownloadOptions() {
-  togglePanel('qualityPopup');
-}
-
-async function downloadPoster(scale = 2, btn = null) {
-  const capture = document.getElementById('captureArea');
-  if (!capture) return;
-
-  const oldHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Generating...';
-    btn.disabled = true;
-  }
-
-  try {
-    await window.postyLoadLib('html2canvas');
-
-    // Hide interface items during capture
-    document.querySelectorAll('.capture-hide').forEach(el => el.style.display = 'none');
-
-    const canvas = await window.html2canvas(capture, {
-      scale: scale,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: null
-    });
-
-    // Restore hidden items
-    document.querySelectorAll('.capture-hide').forEach(el => el.style.display = '');
-
-    const link = document.createElement('a');
-    link.download = `posty-poster-${Date.now()}.png`;
-    link.href = canvas.toDataURL('image/png', 0.95);
-    link.click();
-
-    closeAllPanels();
-    if (window.postyToast) window.postyToast("Poster Saved to Gallery! ✨", 3000);
-  } catch (err) {
-    alert("Export failed: " + err.message);
-  } finally {
-    if (btn) {
-      btn.innerHTML = oldHtml;
-      btn.disabled = false;
-    }
+    setPayPhoneState(d.length >= 10 ? 'error' : 'idle');
   }
 }
 
-// ==========================================
-// 12. WHATSAPP SHARING
-// ==========================================
-async function sharePoster(btn) {
-  const capture = document.getElementById('captureArea');
-  if (!capture) return;
-
-  const oldHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i>';
-    btn.disabled = true;
-  }
-
-  try {
-    await window.postyLoadLib('html2canvas');
-    document.querySelectorAll('.capture-hide').forEach(el => el.style.display = 'none');
-
-    const canvas = await window.html2canvas(capture, { scale: 2, useCORS: true, backgroundColor: null });
-    document.querySelectorAll('.capture-hide').forEach(el => el.style.display = '');
-
-    canvas.toBlob(async (blob) => {
-      if (blob && navigator.canShare && navigator.canShare({ files: [new File([blob], 'poster.png', { type: 'image/png' })] })) {
-        const file = new File([blob], 'poster.png', { type: 'image/png' });
-        await navigator.share({
-          files: [file],
-          title: 'Posty Poster',
-          text: 'Made with postbnao.com ✨'
-        });
-      } else {
-        // Fallback: Open WhatsApp with website link
-        const text = encodeURIComponent("Check out my poster made on https://postbnao.com");
-        window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-      }
-    }, 'image/png');
-  } catch (e) {
-    console.warn("Share failed:", e);
-  } finally {
-    if (btn) {
-      btn.innerHTML = oldHtml;
-      btn.disabled = false;
-    }
-  }
+function prefillPayPhone() {
+  const input = document.getElementById('payPhoneInput');
+  if (!input || input.value) return;
+  let saved = '';
+  try { saved = localStorage.getItem(PAY_PHONE_KEY) || ''; } catch (e) {}
+  const fromProfile = cleanIndianPhone(user.contact);
+  const best = isValidIndianPhone(saved) ? saved : (isValidIndianPhone(fromProfile) ? fromProfile : '');
+  if (best) { input.value = best; setPayPhoneState('ok'); }
 }
 
-function directQuickShare(url) {
-  const text = encodeURIComponent(`Maine ye poster banaya hai: ${window.location.origin}`);
-  window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+function askForPayPhone() {
+  const input = document.getElementById('payPhoneInput');
+  setPayPhoneState('error');
+  if (!input) return;
+  input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const wrap = document.getElementById('payPhoneWrap');
+  wrap?.animate(
+    [{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }],
+    { duration: 300, iterations: 2 }
+  );
+  setTimeout(() => input.focus(), 250);
 }
 
-// ==========================================
-// 13. PRICING & PAYMENT MODAL
-// ==========================================
 function openPricingModal() {
+  prefillPayPhone();
+  updateAuthUI();
+  updateProUI();
+  if (currentAuthUser) fetchReferralCount(currentAuthUser.id);
   document.getElementById('pricingModal')?.classList.remove('hidden');
 }
 
@@ -785,189 +671,1066 @@ function closePricingModal() {
   document.getElementById('pricingModal')?.classList.add('hidden');
 }
 
-function selectPlan(plan) {
-  selectedPaidPlan = plan;
+function selectPlan(planId) {
+  selectedPlanId = planId;
   const c30 = document.getElementById('plan-card-30days');
   const c90 = document.getElementById('plan-card-90days');
   const btnText = document.getElementById('payBtnText');
 
-  if (plan === '30days') {
-    if (c30) c30.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-amber-500 bg-amber-50/60 shadow-md relative";
-    if (c90) c90.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-gray-200 bg-gray-50/50 relative";
-    if (btnText) btnText.textContent = "Instant Buy: Monthly Pass — ₹49";
+  if (planId === '30days') {
+    c30.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md";
+    c90.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-gray-200 bg-gray-50/50 transition relative";
+    if (btnText) btnText.innerText = "Instant Buy: 30 Days Pass — ₹49";
   } else {
-    if (c90) c90.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-amber-500 bg-amber-50/60 shadow-md relative";
-    if (c30) c30.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-gray-200 bg-gray-50/50 relative";
-    if (btnText) btnText.textContent = "Instant Buy: 90 Days Pass — ₹99";
+    c90.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md";
+    c30.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-gray-200 bg-gray-50/50 transition relative";
+    if (btnText) btnText.innerText = "Instant Buy: 90 Days Pass — ₹99";
   }
 }
 
-function onPayPhoneInput(input) {
-  const val = input.value.replace(/\D/g, '').slice(0, 10);
-  input.value = val;
-  const ok = /^[6-9]\d{9}$/.test(val);
-  document.getElementById('payPhoneOk')?.classList.toggle('hidden', !ok);
-  document.getElementById('payPhoneError')?.classList.toggle('hidden', ok || val.length === 0);
-}
+async function startInstamojoPayment() {
+  // Pehle mobile number check — galat ho to wahi box khol ke maango
+  const phoneInput = document.getElementById('payPhoneInput');
+  const phone = cleanIndianPhone(phoneInput?.value);
+  if (!isValidIndianPhone(phone)) {
+    askForPayPhone();
+    return;
+  }
+  try { localStorage.setItem(PAY_PHONE_KEY, phone); } catch (e) {}
 
-function startInstamojoPayment() {
-  const phone = document.getElementById('payPhoneInput')?.value.trim();
-  if (!/^[6-9]\d{9}$/.test(phone)) {
-    document.getElementById('payPhoneError')?.classList.remove('hidden');
-    alert("Kripya sahi 10-digit mobile number daalein!");
+  if (!currentAuthUser) {
+    await loginWithGoogle();
     return;
   }
 
-  // Generate UPI Payment Link or Payment Gateway
-  const amount = selectedPaidPlan === '30days' ? '49' : '99';
-  const upiId = "postbnao@upi"; // Replace with your UPI ID if needed
-  const upiUrl = `upi://pay?pa=${upiId}&pn=PostyPro&am=${amount}&cu=INR&tn=${encodeURIComponent('Posty Pro ' + selectedPaidPlan)}`;
+  const btn = document.getElementById('payNowBtn');
+  const oldBtnHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Redirecting to Instamojo...';
 
-  if (/Android|iPhone/i.test(navigator.userAgent)) {
-    window.location.href = upiUrl;
-  } else {
-    alert(`Please pay ₹${amount} via UPI to: ${upiId}\nPhone: ${phone}\nAur screenshot support ko bhejein.`);
+  try {
+    const meta = currentAuthUser.user_metadata || {};
+    const res = await fetch(`${FUNCTIONS_URL}/create-instamojo-payment`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      },
+      body: JSON.stringify({
+        planId: selectedPlanId,
+        uid: currentAuthUser.id,
+        name: meta.full_name || meta.name || user.name,
+        email: currentAuthUser.email || "",
+        phone
+      })
+    });
+
+    const data = await res.json();
+    if (!data.paymentUrl) {
+      const errMsg = data.error || data.message || JSON.stringify(data);
+      throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+    }
+    window.location.href = data.paymentUrl;
+  } catch (err) {
+    btn.innerHTML = oldBtnHtml;
+    btn.disabled = false;
+    selectPlan(selectedPlanId);
+    if (/phone/i.test(err.message)) {
+      askForPayPhone();
+      return;
+    }
+    alert("Payment start nahi ho paya: " + err.message);
   }
 }
 
-function shareReferralOnWhatsApp() {
-  const refCode = currentUser?.id ? currentUser.id.slice(0, 8) : 'FREEPRO';
-  const url = `${window.location.origin}/?ref=${refCode}`;
-  const text = encodeURIComponent(`Bhai, is link se Posty par free poster banao aur bina watermark ke download karo: ${url}`);
-  window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-}
+async function checkInstamojoReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const paymentId = params.get('payment_id');
+  const paymentRequestId = params.get('payment_request_id');
+  const paymentStatus = params.get('payment_status');
 
-// ==========================================
-// 14. CATEGORY BOTTOM SHEET
-// ==========================================
-function openCategorySheet() {
-  const cloud = document.getElementById('categoryCloud');
-  const sheet = document.getElementById('categorySheet');
-  const backdrop = document.getElementById('categorySheetBackdrop');
+  if (!paymentId || !paymentRequestId) return;
+  window.history.replaceState({}, document.title, window.location.pathname);
 
-  if (cloud) {
-    const cats = ['All', 'Favorites', ...new Set(allPosters.map(p => p.category).filter(Boolean))];
-    cloud.innerHTML = cats.map(c => `
-      <button onclick="filterCategory('${c}')" class="px-4 py-2 rounded-2xl text-xs font-bold border border-emerald-100 ${currentCategory === c ? 'bg-emerald-500 text-white shadow' : 'bg-emerald-50 text-emerald-800'}">
-        ${c}
-      </button>
-    `).join('');
-  }
-
-  backdrop?.classList.remove('opacity-0', 'pointer-events-none');
-  sheet?.classList.remove('translate-y-full');
-}
-
-function closeCategorySheet() {
-  const sheet = document.getElementById('categorySheet');
-  const backdrop = document.getElementById('categorySheetBackdrop');
-  backdrop?.classList.add('opacity-0', 'pointer-events-none');
-  sheet?.classList.add('translate-y-full');
-}
-
-// ==========================================
-// 15. SETUP MODAL HANDLERS
-// ==========================================
-function saveUserSetup() {
-  const name = document.getElementById('userNameInput')?.value.trim();
-  if (!name) {
-    alert("Kripya apna naam bharein!");
+  if (paymentStatus !== 'Credit') {
+    alert("Payment complete nahi hua (Status: " + (paymentStatus || 'Failed') + ").");
     return;
   }
-  userState.name = name;
-  userState.extra = document.getElementById('professionInput')?.value.trim() || 'Poster Artist';
-  userState.contact = document.getElementById('mobileInput')?.value.trim() || '';
 
-  const pic = document.getElementById('previewProfilePic')?.src;
-  if (pic) userState.pic = pic;
-
-  userState.socials = {
-    visible: document.getElementById('setupSocialsToggle')?.checked !== false,
-    insta: { val: document.getElementById('instaInput')?.value.trim(), visible: true },
-    twitter: { val: document.getElementById('twitterInput')?.value.trim(), visible: true },
-    fb: { val: document.getElementById('fbInput')?.value.trim(), visible: true }
-  };
-
-  saveLocalState();
-  localStorage.setItem('posty_setup_done', 'true');
-
-  document.getElementById('userDetailsModal')?.classList.add('hidden');
-  document.getElementById('mainNav')?.classList.remove('hidden');
-  document.getElementById('categoryBar')?.classList.remove('hidden');
-  document.getElementById('mainContent')?.classList.remove('hidden');
-
-  loadGallery(currentCategory);
+  try {
+    const res = await fetch(`${FUNCTIONS_URL}/verify-instamojo`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      },
+      body: JSON.stringify({ payment_id: paymentId, payment_request_id: paymentRequestId })
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (sb && !currentAuthUser) {
+        const { data: sessionData } = await sb.auth.getSession();
+        currentAuthUser = sessionData?.session?.user || null;
+      }
+      if (currentAuthUser) await fetchUserSubscription(currentAuthUser.id);
+      alert("🎉 Badhai ho! Aapka Posty Pro Pass activate ho gaya hai!");
+    } else {
+      alert("Payment verification failed: " + (data.error || ""));
+    }
+  } catch (err) {
+    console.error("Verify error:", err);
+  }
 }
 
-function closeUserSetupModal() {
-  document.getElementById('userDetailsModal')?.classList.add('hidden');
-  document.getElementById('mainNav')?.classList.remove('hidden');
-  document.getElementById('categoryBar')?.classList.remove('hidden');
-  document.getElementById('mainContent')?.classList.remove('hidden');
+function toggleWatermark() {
+  hideWatermark = !hideWatermark;
+  const wm = document.getElementById('editorWatermark');
+  if (wm) wm.classList.toggle('hidden', hideWatermark);
 }
 
-function updateProfileViews() {
-  const navPic = document.getElementById('navUserPic');
-  if (navPic) navPic.src = userState.pic || DEFAULT_AVATAR;
-}
+function setupPWA() {
+  const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`;
 
-// Login Modal
-async function loginWithGoogle() {
-  if (!sb) return;
-  if (window.postyLogin && window.postyLogin(sb)) return;
-  await sb.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: window.location.origin }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register(`${baseUrl}sw.js`).catch(() => {});
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    checkDisplayMode();
+  });
+
+  checkDisplayMode();
+
+  document.getElementById('installBtn')?.addEventListener('click', async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBanner')?.classList.add('hidden');
+    } else {
+      alert('To install: Tap Share/Menu icon in browser -> Add to Home Screen');
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    document.getElementById('installBanner')?.classList.add('hidden');
   });
 }
 
-async function logoutGoogle() {
-  if (sb) await sb.auth.signOut();
-  localStorage.removeItem('aestheticUser');
-  localStorage.removeItem('posty_is_pro');
-  localStorage.removeItem('posty_pro_until');
-  window.location.reload();
+function checkDisplayMode() {
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const banner = document.getElementById('installBanner');
+  if (!banner) return;
+  if (isStandalone) {
+    banner.classList.add('hidden');
+  } else {
+    banner.classList.remove('hidden');
+    banner.classList.add('flex');
+  }
 }
 
-// ==========================================
-// 16. EXPOSE FUNCTIONS TO WINDOW
-// ==========================================
-window.filterCategory = filterCategory;
-window.openEditor = openEditor;
-window.closeModal = closeModal;
-window.togglePanel = togglePanel;
-window.selectFont = selectFont;
-window.selectCustomFont = selectCustomFont;
-window.setTheme = setTheme;
-window.setTextColor = setTextColor;
-window.setPhotoRing = setPhotoRing;
-window.setCardLayout = setCardLayout;
-window.updateProfileSize = updateProfileSize;
-window.updateCardOpacity = updateCardOpacity;
-window.toggleWatermark = toggleWatermark;
-window.toggleProfileMode = toggleProfileMode;
-window.cycleBizStyle = cycleBizStyle;
-window.toggleBizLogoSide = toggleBizLogoSide;
-window.openQuotePanel = openQuotePanel;
-window.savePosterQuote = savePosterQuote;
-window.removePosterQuote = removePosterQuote;
-window.editProfileText = editProfileText;
-window.saveProfileText = saveProfileText;
-window.requirePro = requirePro;
-window.showDownloadOptions = showDownloadOptions;
-window.downloadPoster = downloadPoster;
-window.sharePoster = sharePoster;
-window.directQuickShare = directQuickShare;
-window.openPricingModal = openPricingModal;
-window.closePricingModal = closePricingModal;
-window.selectPlan = selectPlan;
-window.onPayPhoneInput = onPayPhoneInput;
-window.startInstamojoPayment = startInstamojoPayment;
-window.shareReferralOnWhatsApp = shareReferralOnWhatsApp;
-window.openCategorySheet = openCategorySheet;
-window.closeCategorySheet = closeCategorySheet;
-window.saveUserSetup = saveUserSetup;
-window.closeUserSetupModal = closeUserSetupModal;
-window.loginWithGoogle = loginWithGoogle;
-window.logoutGoogle = logoutGoogle;
-window.toggleFavorite = toggleFavorite;
+window.addEventListener('popstate', () => {
+  const modal = document.getElementById('modal');
+  if (modal && !modal.classList.contains('hidden')) hideModalUI();
+});
+
+function hideModalUI() {
+  document.getElementById('modal')?.classList.add('hidden');
+  document.getElementById('floatingButtonsContainer')?.classList.add('hidden');
+  document.getElementById('bottom-nav')?.classList.remove('hidden');
+  ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'socialsEditPanel', 'cropperModal', 'shareReadyModal'].forEach(p => {
+    document.getElementById(p)?.classList.add('hidden');
+  });
+}
+
+function handleFileSelect(event) {
+  const file = event.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (e) => updateAppImage(e.target.result);
+    reader.readAsDataURL(file);
+  }
+  event.target.value = '';
+}
+
+function handleCustomPosterUpload(event) {
+  const file = event.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (e) => openEditor(e.target.result);
+    reader.readAsDataURL(file);
+  }
+  event.target.value = '';
+}
+
+function updateAppImage(src) {
+  user.pic = src;
+  ['modalProfilePic', 'previewProfilePic', 'navUserPic'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.src = src;
+  });
+  localStorage.setItem('aestheticUser', JSON.stringify(user));
+}
+
+function initManualCrop() { openCropper(user.pic); }
+
+async function openCropper(imageSrc) {
+  const modal = document.getElementById('cropperModal');
+  const image = document.getElementById('imageToCrop');
+  if (image && modal) {
+    image.src = imageSrc;
+    modal.classList.remove('hidden');
+    if (cropper) cropper.destroy();
+    await window.postyLoadLib('cropper');
+    cropper = new window.Cropper(image, {
+      aspectRatio: 1, viewMode: 1, dragMode: 'move', autoCropArea: 0.8,
+      restore: false, guides: false, center: true, highlight: false,
+      cropBoxMovable: false, cropBoxResizable: false, toggleDragModeOnDblclick: false,
+      ready() { if (this.cropper) this.cropper.reset(); }
+    });
+  }
+}
+
+function cancelCrop() {
+  const image = document.getElementById('imageToCrop');
+  if (image && image.src) updateAppImage(image.src);
+  document.getElementById('cropperModal')?.classList.add('hidden');
+  if (cropper) { cropper.destroy(); cropper = null; }
+}
+
+function performCrop() {
+  if (!cropper) return;
+  const canvas = cropper.getCroppedCanvas({ width: 300, height: 300 });
+  updateAppImage(canvas.toDataURL('image/png'));
+  document.getElementById('cropperModal')?.classList.add('hidden');
+  cropper.destroy();
+  cropper = null;
+}
+
+function saveUserSetup() {
+  const nameInput = document.getElementById('userNameInput');
+  if (!nameInput || !nameInput.value.trim()) {
+    alert("Kripya apna naam bharein!");
+    return;
+  }
+
+  user.name = nameInput.value.trim();
+  user.extra = document.getElementById('professionInput').value.trim() || "Digital Creator";
+  user.contact = document.getElementById('mobileInput').value.trim() || "";
+
+  const preview = document.getElementById('previewProfilePic');
+  if (!user.pic && preview) user.pic = preview.src;
+
+  const setupToggle = document.getElementById('setupSocialsToggle');
+  const isSocialsVisible = setupToggle ? setupToggle.checked : true;
+
+  user.socials = {
+    visible: isSocialsVisible,
+    insta: { val: document.getElementById('instaInput').value.trim(), visible: user.socials?.insta?.visible ?? true },
+    twitter: { val: document.getElementById('twitterInput').value.trim(), visible: user.socials?.twitter?.visible ?? true },
+    fb: { val: document.getElementById('fbInput').value.trim(), visible: user.socials?.fb?.visible ?? true }
+  };
+
+  localStorage.setItem('aestheticUser', JSON.stringify(user));
+  document.getElementById('userDetailsModal')?.classList.add('hidden');
+  startApp();
+  loadFeed();
+
+  if (pendingUserAction) {
+    const action = pendingUserAction;
+    pendingUserAction = null;
+    action();
+  }
+}
+
+function startApp() {
+  setTimeout(() => { window.postyLoadLib && window.postyLoadLib('html2canvas').catch(() => {}); }, 4000);
+  document.getElementById('mainNav')?.classList.remove('hidden');
+  document.getElementById('categoryBar')?.classList.remove('hidden');
+  document.getElementById('mainContent')?.classList.remove('hidden');
+  const navName = document.getElementById('navUserName');
+  if (navName) navName.innerText = user.name;
+  const navPic = document.getElementById('navUserPic');
+  if (navPic) navPic.src = user.pic;
+}
+
+function initPostersData() {
+  const gallery = document.getElementById('gallery');
+  if (!gallery) return;
+  const raw = JSON.parse(gallery.dataset.posters || '[]');
+
+  if (raw.length > 0) {
+    allPosters = raw.map(item => typeof item === 'string' ? { url: item, category: 'Trending' } : item);
+  } else if (MY_GALLERY_IMAGES.length > 0) {
+    allPosters = MY_GALLERY_IMAGES.map(url => ({ url, category: 'Trending' }));
+  } else {
+    allPosters = Array.from({ length: 15 }, (_, i) => ({
+      url: `https://picsum.photos/id/${i + 60}/600/800`,
+      category: i % 2 === 0 ? 'Motivation' : 'Trending'
+    }));
+  }
+}
+
+function escapeAttr(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+}
+
+function renderCategories() {
+  const bar = document.getElementById('categoryBar');
+  if (!bar) return;
+  const cats = ['All', ...new Set(allPosters.map(p => p.category)), 'Favorites'];
+
+  bar.innerHTML = cats.map(cat => {
+    const isActive = cat === activeCategory;
+    const classes = isActive
+      ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-200'
+      : 'bg-white/90 text-emerald-800 border border-emerald-100 hover:bg-emerald-50';
+    return `<button data-cat="${escapeAttr(cat)}" onclick="filterCategory(this.dataset.cat)" class="shrink-0 px-3.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition ${classes}">${cat === 'Favorites' ? '❤️ Saved' : cat}</button>`;
+  }).join('');
+}
+
+// Bottom sheet me "cloud" style category list (sab ek hi size)
+function renderCategorySheet() {
+  const cloud = document.getElementById('categoryCloud');
+  if (!cloud) return;
+
+  const cats = [...new Set(allPosters.map(p => p.category))].sort((a, b) => a.localeCompare(b));
+  const tints = [
+    'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'bg-teal-50 text-teal-700 border-teal-200',
+    'bg-amber-50 text-amber-700 border-amber-200',
+    'bg-rose-50 text-rose-700 border-rose-200',
+    'bg-sky-50 text-sky-700 border-sky-200',
+    'bg-violet-50 text-violet-700 border-violet-200'
+  ];
+
+  const pill = (cat, label, colors) => {
+    const active = cat === activeCategory ? 'ring-2 ring-emerald-500 ring-offset-2' : '';
+    return `<button data-cat="${escapeAttr(cat)}" onclick="pickCategoryFromSheet(this.dataset.cat)" class="rounded-full border text-sm font-bold px-4 py-2 transition active:scale-95 hover:-translate-y-0.5 ${colors} ${active}">${label}</button>`;
+  };
+
+  cloud.innerHTML =
+    pill('All', '✨ All', 'bg-emerald-500 text-white border-emerald-500') +
+    cats.map((cat, i) => pill(cat, cat, tints[i % tints.length])).join('') +
+    pill('Favorites', '❤️ Saved', 'bg-white text-rose-500 border-rose-200');
+}
+
+function openCategorySheet() {
+  renderCategorySheet();
+  document.getElementById('categorySheet')?.classList.remove('translate-y-full');
+  const bd = document.getElementById('categorySheetBackdrop');
+  bd?.classList.remove('opacity-0', 'pointer-events-none');
+}
+
+function closeCategorySheet() {
+  document.getElementById('categorySheet')?.classList.add('translate-y-full');
+  const bd = document.getElementById('categorySheetBackdrop');
+  bd?.classList.add('opacity-0', 'pointer-events-none');
+}
+
+function pickCategoryFromSheet(cat) {
+  closeCategorySheet();
+  filterCategory(cat);
+}
+
+
+function filterCategory(cat) {
+  activeCategory = cat;
+  renderCategories();
+  loadFeed();
+  document.getElementById('mainContent')?.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleFavorite(url, btn) {
+  if (favoriteUrls.includes(url)) {
+    favoriteUrls = favoriteUrls.filter(u => u !== url);
+    btn.innerHTML = '<i class="far fa-heart"></i>';
+    btn.classList.remove('text-rose-500', 'bg-rose-50');
+    btn.classList.add('text-emerald-600', 'bg-emerald-50');
+  } else {
+    favoriteUrls.push(url);
+    btn.innerHTML = '<i class="fas fa-heart"></i>';
+    btn.classList.remove('text-emerald-600', 'bg-emerald-50');
+    btn.classList.add('text-rose-500', 'bg-rose-50');
+  }
+  localStorage.setItem('postyFavorites', JSON.stringify(favoriteUrls));
+  if (activeCategory === 'Favorites') loadFeed();
+}
+
+// ---- Fast feed: 6-6 posters ke chunk me render, order stable (har baar shuffle nahi) ----
+const FEED_CHUNK = 6;
+let feedList = [];
+let feedRendered = 0;
+let feedKey = '';
+let feedObserver = null;
+
+function appendFeedChunk() {
+  const gallery = document.getElementById('gallery');
+  if (!gallery || feedRendered >= feedList.length) return;
+  const end = Math.min(feedRendered + FEED_CHUNK, feedList.length);
+  const frag = document.createDocumentFragment();
+  for (let i = feedRendered; i < end; i++) {
+    const item = feedList[i];
+    const div = document.createElement('div');
+    div.className = 'gallery-item';
+    div.id = `feed-item-${i}`;
+    div.innerHTML = getPosterHTML(item.url, item.category, i);
+    frag.appendChild(div);
+  }
+  gallery.appendChild(frag);
+  feedRendered = end;
+  if (feedRendered < feedList.length && feedObserver) {
+    const trigger = gallery.children[Math.max(0, feedRendered - 2)];
+    if (trigger) feedObserver.observe(trigger);
+  }
+}
+
+function loadFeed(keepPosition = false) {
+  const gallery = document.getElementById('gallery');
+  if (!gallery) return;
+  const scroller = document.getElementById('mainContent');
+  const prevTop = keepPosition && scroller ? scroller.scrollTop : 0;
+  const prevCount = keepPosition ? feedRendered : 0;
+
+  let filtered = allPosters;
+  if (activeCategory === 'Favorites') {
+    filtered = allPosters.filter(p => favoriteUrls.includes(p.url));
+  } else if (activeCategory !== 'All') {
+    filtered = allPosters.filter(p => p.category === activeCategory);
+  }
+
+  if (filtered.length === 0) {
+    gallery.innerHTML = `
+      <div class="h-screen flex flex-col items-center justify-center text-center px-6">
+        <i class="far fa-heart text-4xl text-emerald-300 mb-3"></i>
+        <p class="text-emerald-700 font-bold text-sm">Abhi koi poster saved nahi hai!</p>
+        <button onclick="filterCategory('All')" class="mt-3 bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold">All Posters Dekhein</button>
+      </div>`;
+    document.getElementById('loadingGallery')?.classList.add('hidden');
+    feedList = []; feedRendered = 0;
+    return;
+  }
+
+  // Order sirf category badalne / pehli baar par shuffle hota hai
+  const key = `${activeCategory}|${filtered.length}`;
+  if (key !== feedKey || !keepPosition) {
+    feedKey = key;
+    feedList = [...filtered].sort(() => Math.random() - 0.5);
+  }
+
+  if (feedObserver) feedObserver.disconnect();
+  feedObserver = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) { feedObserver.unobserve(en.target); appendFeedChunk(); }
+    });
+  }, { root: scroller, rootMargin: '1200px 0px' });
+
+  gallery.innerHTML = '';
+  feedRendered = 0;
+  const target = Math.max(FEED_CHUNK, prevCount);
+  while (feedRendered < Math.min(target, feedList.length)) appendFeedChunk();
+
+  document.getElementById('loadingGallery')?.classList.add('hidden');
+  if (keepPosition && scroller) scroller.scrollTop = prevTop;
+  else if (scroller) scroller.scrollTop = 0;
+}
+
+function getPosterHTML(url, category, index) {
+  let socialsHTML = '';
+  if (user.socials.visible) {
+    const anyVisible = user.socials.insta.visible || user.socials.twitter.visible || user.socials.fb.visible;
+    if (anyVisible) {
+      socialsHTML += `<p class="text-[8px] font-bold opacity-80 uppercase tracking-widest mb-0.5 flex items-center gap-1">Follow Me</p><div class="social-inner-block flex flex-col gap-0.5 text-[9px] font-medium opacity-90">`;
+      if (user.socials.insta.visible) {
+        socialsHTML += `<div class="info-row"><i class="fab fa-instagram fw-icon ${!user.socials.insta.val ? 'opacity-60' : ''}"></i> ${user.socials.insta.val ? `<span>${escHtml(user.socials.insta.val)}</span>` : ''}</div>`;
+      }
+      if (user.socials.twitter.visible) {
+        socialsHTML += `<div class="info-row"><i class="fab fa-twitter fw-icon ${!user.socials.twitter.val ? 'opacity-60' : ''}"></i> ${user.socials.twitter.val ? `<span>${escHtml(user.socials.twitter.val)}</span>` : ''}</div>`;
+      }
+      if (user.socials.fb.visible) {
+        socialsHTML += `<div class="info-row"><i class="fab fa-facebook-f fw-icon ${!user.socials.fb.val ? 'opacity-60' : ''}"></i> ${user.socials.fb.val ? `<span>${escHtml(user.socials.fb.val)}</span>` : ''}</div>`;
+      }
+      socialsHTML += `</div>`;
+    }
+  }
+
+  const isFav = favoriteUrls.includes(url);
+  const defaultPreset = SWIPE_STYLE_PRESETS[index % SWIPE_STYLE_PRESETS.length];
+
+  return `
+    <div class="poster-card-wrapper relative" data-url="${escapeAttr(url)}">
+      <div id="print-area-${index}" data-style-index="${index % SWIPE_STYLE_PRESETS.length}" class="poster-capture-area relative w-full" onclick="openEditor(this.closest('[data-url]').dataset.url)">
+        
+        <!-- Image Container (Clean, koi side watermark nahi) -->
+        <div class="relative w-full h-full">
+          <img src="${escapeAttr(url)}" loading="${index < 2 ? 'eager' : 'lazy'}" decoding="async" class="main-img w-full block" alt="${escHtml(category)}" crossorigin="anonymous">
+          ${isBusinessActive() ? bizTopLogoHTML(index % BIZ_STYLES.length) : `<img src="${escHtml(user.logo || SITE_LOGO_URL)}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">`}
+
+          <div class="capture-hide absolute bottom-1 right-2 z-20 pointer-events-none opacity-40 text-[8px] text-white font-bold flex items-center gap-1">
+            <span>👈 Slide Style 👉</span>
+          </div>
+        </div>
+
+        <!-- Profile Overlay (Watermark ab isi ke andar niche hai, bina black patti ke!) -->
+        ${isBusinessActive() ? bizFooterHTML(index % BIZ_STYLES.length) : `
+        <div class="poster-overlay-container ${defaultPreset.theme}" style="background: linear-gradient(to top, rgba(0,0,0,${FEED_OPACITY_BOTTOM}), rgba(0,0,0,${FEED_OPACITY_TOP})), url('${defaultPreset.bg}');">
+          <div class="profile-group">
+            <div class="profile-pic-container shrink-0">
+              <img src="${escHtml(user.pic)}" crossorigin="anonymous" class="w-14 h-14 rounded-full border-2 border-white/60 shadow-lg object-cover bg-white">
+            </div>
+            <div class="profile-text flex flex-col justify-center ${defaultPreset.font}">
+              <h3 class="modal-profile-name font-bold text-lg leading-none drop-shadow-md mb-1">${escHtml(user.name)}</h3>
+              <div class="details-block">
+                <div class="info-row"><i class="fas fa-briefcase fw-icon"></i> ${escHtml(user.extra)}</div>
+                <div class="info-row"><i class="fab fa-whatsapp fw-icon"></i> ${escHtml(user.contact)}</div>
+              </div>
+            </div>
+          </div>
+          <div class="social-group">${socialsHTML}</div>
+
+          <!-- Profile ke andar hi niche chhota clean text -->
+          <div class="watermark-strip absolute bottom-1 left-0 right-0 text-center pointer-events-none ${isProUser() ? 'hidden' : ''}">
+            <span class="text-[8px] font-quicksand font-semibold tracking-wider opacity-75">Made with postbnao.com</span>
+          </div>
+        </div>`}
+      </div>
+
+      <div class="action-bar poster-actions-area bg-white p-3 border-t border-gray-100 flex justify-between items-center mt-auto">
+        <div class="flex items-center gap-1.5 text-emerald-600 text-xs font-bold italic cursor-pointer hover:underline" onclick="openEditor(this.closest('[data-url]').dataset.url)">
+          <i class="fas fa-magic"></i> Tap to Edit
+        </div>
+        <div class="flex gap-2">
+          <button onclick="toggleFavorite(this.closest('[data-url]').dataset.url, this)" class="${isFav ? 'text-rose-500 bg-rose-50' : 'text-emerald-600 bg-emerald-50'} p-2 rounded-full transition shadow-sm w-9 h-9 flex items-center justify-center">
+            <i class="${isFav ? 'fas' : 'far'} fa-heart"></i>
+          </button>
+          <button onclick="shareFeedItem('print-area-${index}', this)" class="bg-[#25D366] text-white p-2 rounded-full hover:scale-105 transition shadow-sm w-9 h-9 flex items-center justify-center">
+            <i class="fab fa-whatsapp"></i>
+          </button>
+          <button onclick="requirePro(() => downloadFeedItem('print-area-${index}', this))" class="relative bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-2 rounded-full hover:scale-105 transition shadow-md w-9 h-9 flex items-center justify-center">
+            <i class="fas fa-download"></i>
+            <span class="pro-lock-badge absolute -top-1 -right-1 text-[8px]">👑</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function downloadFeedItem(containerId, btn) {
+  const captureTarget = document.getElementById(containerId);
+  const originalIcon = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i>';
+  btn.disabled = true;
+  try {
+    const canvas = await capturePoster(captureTarget, {
+      scale: 3, useCORS: true, allowTaint: false, backgroundColor: null,
+      ignoreElements: (el) => el.classList?.contains('capture-hide'),
+      onclone: (clonedDoc) => {
+        const el = clonedDoc.getElementById(containerId);
+        if (el) { el.style.borderRadius = '0'; el.style.border = 'none'; el.style.boxShadow = 'none'; }
+      }
+    });
+    const link = document.createElement('a');
+    link.download = `postbnao-${Date.now()}.png`;
+    link.href = canvas.toDataURL('image/png', 1.0);
+    link.click();
+  } catch (err) {
+    alert("Could not download image. Try opening editor.");
+  } finally {
+    btn.innerHTML = originalIcon;
+    btn.disabled = false;
+  }
+}
+
+function openShareReadyModal(file) {
+  pendingShareFile = file;
+  document.getElementById('shareReadyModal')?.classList.remove('hidden');
+}
+
+function closeShareReadyModal() {
+  pendingShareFile = null;
+  document.getElementById('shareReadyModal')?.classList.add('hidden');
+}
+
+async function triggerPendingShare() {
+  if (!pendingShareFile) return;
+  const file = pendingShareFile;
+  closeShareReadyModal();
+  try {
+    await navigator.share({
+      files: [file],
+      title: 'Apne naam aur photo ke sath poster banayein!',
+      text: 'Banayein apna poster: https://postbnao.com/'
+    });
+  } catch (err) {
+    if (err?.name !== 'AbortError') alert("Share cancelled ya browser supported nahi hai.");
+  }
+}
+
+async function handleShareCanvas(canvas) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('Image generate nahi ho payi');
+
+  const file = new File([blob], 'postbnao-poster.png', { type: 'image/png' });
+
+  if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+    try {
+      await navigator.share({
+        files: [file],
+        title: 'Apne naam aur photo ke sath poster banayein!',
+        text: 'Banayein apna poster: https://postbnao.com/'
+      });
+    } catch (shareErr) {
+      if (shareErr?.name === 'AbortError') return;
+      if (shareErr?.name === 'NotAllowedError') {
+        openShareReadyModal(file);
+        return;
+      }
+      throw shareErr;
+    }
+  } else {
+    const link = document.createElement('a');
+    link.download = `postbnao-${Date.now()}.png`;
+    link.href = canvas.toDataURL('image/png', 1.0);
+    link.click();
+    alert("Is browser par direct share support nahi hai, image download ho gayi hai!");
+  }
+}
+
+async function shareFeedItem(containerId, btn) {
+  if (!hasProfileSetup()) {
+    pendingUserAction = () => shareFeedItem(containerId, btn);
+    document.getElementById('userDetailsModal')?.classList.remove('hidden');
+    return;
+  }
+
+  const captureTarget = document.getElementById(containerId);
+  if (!captureTarget) return;
+
+  const originalIcon = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i>';
+    btn.disabled = true;
+    btn.classList.add('opacity-75', 'cursor-wait');
+  }
+
+  try {
+    const canvas = await capturePoster(captureTarget, {
+      scale: 1.5,
+      useCORS: true,
+      allowTaint: false,
+      imageTimeout: 5000,
+      backgroundColor: null,
+      ignoreElements: (el) =>
+        (el.classList?.contains('gallery-item') && !el.contains(captureTarget)) ||
+        el.classList?.contains('capture-hide') ||
+        el.classList?.contains('swipe-feedback-badge') ||
+        ['modal', 'pricingModal', 'userDetailsModal', 'shareReadyModal'].includes(el.id),
+      onclone: (clonedDoc) => {
+        const el = clonedDoc.getElementById(containerId);
+        if (el) {
+          el.style.borderRadius = '0';
+          el.style.border = 'none';
+          el.style.boxShadow = 'none';
+        }
+      }
+    });
+
+    await handleShareCanvas(canvas);
+  } catch (err) {
+    console.error('Share error:', err);
+    alert("Share karne me samasya aayi. Kripya Download button try karein.");
+  } finally {
+    if (btn) {
+      btn.innerHTML = originalIcon;
+      btn.disabled = false;
+      btn.classList.remove('opacity-75', 'cursor-wait');
+    }
+  }
+}
+
+async function sharePoster(btn) {
+  const captureArea = document.getElementById('captureArea');
+  if (!captureArea) return;
+
+  const originalIcon = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.innerHTML = '<i class="fas fa-spinner animate-spin text-xs"></i>';
+    btn.disabled = true;
+    btn.classList.add('opacity-75', 'cursor-wait');
+  }
+
+  try {
+    const canvas = await capturePoster(captureArea, {
+      scale: 1.5,
+      useCORS: true,
+      allowTaint: false,
+      imageTimeout: 5000,
+      backgroundColor: null,
+      ignoreElements: (el) =>
+        el.id === 'mainContent' ||
+        el.classList?.contains('capture-hide') ||
+        ['pricingModal', 'userDetailsModal', 'shareReadyModal'].includes(el.id),
+      onclone: (clonedDoc) => {
+        clonedDoc.querySelectorAll('.capture-hide').forEach(el => el.style.display = 'none');
+        const captureDiv = clonedDoc.getElementById('captureArea');
+        if (captureDiv) {
+          captureDiv.style.border = 'none';
+          captureDiv.style.boxShadow = 'none';
+          captureDiv.style.borderRadius = '0';
+        }
+      }
+    });
+
+    await handleShareCanvas(canvas);
+  } catch (err) {
+    console.error('Share error:', err);
+    alert("Share karne me samasya aayi. Kripya Download button try karein.");
+  } finally {
+    if (btn) {
+      btn.innerHTML = originalIcon;
+      btn.disabled = false;
+      btn.classList.remove('opacity-75', 'cursor-wait');
+    }
+  }
+}
+
+function adjustNameSize() {
+  const nameEl = document.getElementById('modalProfileName');
+  if (!nameEl) return;
+  nameEl.style.fontSize = '20px';
+  let currentSize = 20;
+  while (nameEl.scrollWidth > nameEl.offsetWidth && currentSize > 10) {
+    currentSize -= 0.5;
+    nameEl.style.fontSize = `${currentSize}px`;
+  }
+}
+
+function openEditor(src) {
+  if (didHorizontalSwipe) {
+    didHorizontalSwipe = false;
+    return;
+  }
+
+  if (!hasProfileSetup()) {
+    pendingUserAction = () => openEditor(src);
+    document.getElementById('userDetailsModal')?.classList.remove('hidden');
+    return;
+  }
+
+  const modal = document.getElementById('modal');
+  document.getElementById('modalImage').src = src;
+  document.getElementById('modalProfileName').innerText = user.name;
+  document.getElementById('modalProfileExtra').innerText = user.extra;
+  document.getElementById('modalProfileContact').innerText = user.contact;
+  document.getElementById('modalProfilePic').src = user.pic;
+  document.getElementById('posterQuoteBox')?.classList.add('hidden');
+  if (!isProUser()) {
+    hideWatermark = false;
+    document.getElementById('editorWatermark')?.classList.remove('hidden');
+  }
+
+  renderSocials();
+  applyEditorMode();
+
+  const overlay = document.getElementById('profileOverlay');
+  const currentTheme = overlay.classList.contains('theme-right') ? 'right' : overlay.classList.contains('theme-center') ? 'center' : 'left';
+  setTheme(currentTheme);
+
+  const logoImg = document.getElementById('userLogoImg');
+  if (logoImg) logoImg.src = bizLogoSrc();
+
+  changeProfileBackground();
+  document.getElementById('cardOpacitySlider').value = currentOpacity * 100;
+  document.getElementById('opacityValueDisplay').innerText = Math.round(currentOpacity * 100) + '%';
+
+  document.getElementById('installBanner')?.classList.add('hidden');
+  modal.classList.remove('hidden');
+  document.getElementById('floatingButtonsContainer').classList.remove('hidden');
+  document.getElementById('bottom-nav').classList.add('hidden');
+  setTimeout(adjustNameSize, 50);
+  window.history.pushState({ editorOpen: true }, "");
+}
+
+function setTextColor(color) {
+  const overlay = document.getElementById('profileOverlay');
+  if (overlay) overlay.style.color = color;
+}
+
+function setPhotoRing(ringClass) {
+  const pic = document.getElementById('modalProfilePic');
+  if (!pic) return;
+  pic.classList.remove('ring-white', 'ring-gold', 'ring-emerald', 'ring-pink', 'ring-none');
+  pic.classList.add(ringClass);
+}
+
+function setCardLayout(layout) {
+  const overlay = document.getElementById('profileOverlay');
+  if (!overlay) return;
+  overlay.classList.remove('card-style-overlay', 'card-style-pill', 'card-style-glass');
+  if (layout === 'overlay') overlay.classList.add('card-style-overlay');
+  if (layout === 'pill') overlay.classList.add('card-style-pill');
+  if (layout === 'glass') overlay.classList.add('card-style-glass');
+}
+
+function openQuotePanel() {
+  const currentQuote = document.getElementById('posterQuoteText')?.innerText || '';
+  document.getElementById('quoteInput').value = currentQuote;
+  togglePanel('quoteEditPanel');
+}
+
+function savePosterQuote() {
+  const val = document.getElementById('quoteInput').value.trim();
+  const box = document.getElementById('posterQuoteBox');
+  const textEl = document.getElementById('posterQuoteText');
+  if (val) {
+    textEl.innerText = val;
+    box.classList.remove('hidden');
+  } else {
+    box.classList.add('hidden');
+  }
+  document.getElementById('quoteEditPanel')?.classList.add('hidden');
+}
+
+function removePosterQuote() {
+  document.getElementById('posterQuoteText').innerText = '';
+  document.getElementById('posterQuoteBox')?.classList.add('hidden');
+  document.getElementById('quoteEditPanel')?.classList.add('hidden');
+}
+
+function renderSocials() {
+  const socialsContainer = document.getElementById('socialsContainer');
+  const mainSection = document.querySelector('#profileOverlay .social-media-section');
+  if (!mainSection) return;
+
+  const anyVisible = user.socials.insta.visible || user.socials.twitter.visible || user.socials.fb.visible;
+  if (!user.socials.visible || !anyVisible) {
+    mainSection.classList.add('hidden');
+    mainSection.style.display = 'none';
+  } else {
+    mainSection.classList.remove('hidden');
+    mainSection.style.display = '';
+  }
+
+  let itemsHTML = `<div class="social-inner-block flex flex-col gap-0.5 text-[9px] font-medium opacity-90">`;
+  [
+    { icon: 'fab fa-instagram', data: user.socials?.insta },
+    { icon: 'fab fa-twitter', data: user.socials?.twitter },
+    { icon: 'fab fa-facebook-f', data: user.socials?.fb }
+  ].forEach(p => {
+    if (!p.data?.visible) return;
+    itemsHTML += p.data.val
+      ? `<div class="info-row"><i class="${p.icon} fw-icon"></i> <span>${p.data.val}</span></div>`
+      : `<div class="info-row"><i class="${p.icon} opacity-60 fw-icon"></i></div>`;
+  });
+  itemsHTML += `</div>`;
+  socialsContainer.innerHTML = itemsHTML;
+}
+
+function editSocials() {
+  document.getElementById('editInstaInput').value = user.socials?.insta?.val || '';
+  document.getElementById('editTwitterInput').value = user.socials?.twitter?.val || '';
+  document.getElementById('editFbInput').value = user.socials?.fb?.val || '';
+  updateToggleButton('editorSocialsToggle', user.socials.visible);
+  updateToggleButton('btn-insta', user.socials.insta.visible);
+  updateToggleButton('btn-twitter', user.socials.twitter.visible);
+  updateToggleButton('btn-fb', user.socials.fb.visible);
+
+  ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel'].forEach(p => document.getElementById(p)?.classList.add('hidden'));
+  document.getElementById('socialsEditPanel')?.classList.remove('hidden');
+}
+
+function updateToggleButton(btnId, isVisible) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  const icon = btn.querySelector('i');
+  if (isVisible) {
+    icon.className = 'fas fa-eye';
+    btn.classList.remove('text-red-400', 'border-red-100', 'bg-red-50');
+    if (btnId !== 'editorSocialsToggle') btn.classList.add('text-emerald-400');
+  } else {
+    icon.className = 'fas fa-eye-slash';
+    if (btnId !== 'editorSocialsToggle') {
+      btn.classList.add('text-red-400', 'border-red-100', 'bg-red-50');
+      btn.classList.remove('text-emerald-400');
+    }
+  }
+}
+
+function toggleEditorSocials() {
+  user.socials.visible = !user.socials.visible;
+  updateToggleButton('editorSocialsToggle', user.socials.visible);
+  renderSocials();
+}
+
+function toggleEditorPlatform(platform) {
+  user.socials[platform].visible = !user.socials[platform].visible;
+  updateToggleButton(`btn-${platform}`, user.socials[platform].visible);
+  renderSocials();
+}
+
+function saveSocials() {
+  user.socials.insta.val = document.getElementById('editInstaInput').value;
+  user.socials.twitter.val = document.getElementById('editTwitterInput').value;
+  user.socials.fb.val = document.getElementById('editFbInput').value;
+  localStorage.setItem('aestheticUser', JSON.stringify(user));
+  renderSocials();
+  document.getElementById('socialsEditPanel')?.classList.add('hidden');
+}
+
+function closeModal() {
+  if (window.history.state?.editorOpen) window.history.back();
+  else hideModalUI();
+}
+
+function togglePanel(id) {
+  const panel = document.getElementById(id);
+  const panels = ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'socialsEditPanel'];
+  if (panel && panel.classList.contains('hidden')) {
+    panels.forEach(p => document.getElementById(p)?.classList.add('hidden'));
+    panel.classList.remove('hidden');
+  } else {
+    panel?.classList.add('hidden');
+  }
+}
+
+function selectFont(fontClass) {
+  const target = document.querySelector('#modal .profile-text');
+  if (!target) return;
+  target.classList.remove('font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand');
+  target.style.fontFamily = '';
+  target.classList.add(fontClass);
+  setTimeout(adjustNameSize, 50);
+}
+
+// public/fonts/ folder wale fonts ke liye
+async function selectCustomFont(family) {
+  const target = document.querySelector('#modal .profile-text');
+  if (!target || !family) return;
+  target.classList.remove('font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand');
+  target.style.fontFamily = `"${family}", 'Quicksand', sans-serif`;
+  try { await document.fonts.load(`16px "${family}"`, 'नमस्ते Aa'); } catch (e) {}
+  setTimeout(adjustNameSize, 50);
+}
+
+// Download/share se pehle sab fonts load hone ka wait, taaki poster me sahi font aaye
+async function capturePoster(el, options) {
+  try { if (document.fonts?.ready) await document.fonts.ready; } catch (e) {}
+  await window.postyLoadLib('html2canvas');
+  return window.html2canvas(el, options);
+}
+
+function setTheme(alignment) {
+  const overlay = document.getElementById('profileOverlay');
+  overlay.classList.remove('theme-left', 'theme-right', 'theme-center');
+  overlay.classList.add('theme-' + alignment);
+  setTimeout(adjustNameSize, 50);
+}
+
+function updateProfileSize(val) {
+  const pic = document.getElementById('modalProfilePic');
+  pic.style.width = val + 'px';
+  pic.style.height = val + 'px';
+  document.getElementById('sizeValueDisplay').innerText = val + 'px';
+}
+
+function updateCardOpacity(val) {
+  currentOpacity = val / 100;
+  document.getElementById('opacityValueDisplay').innerText = val + '%';
+  const overlay = document.getElementById('profileOverlay');
+  overlay.style.background = `linear-gradient(to top, rgba(0,0,0,${currentOpacity}), rgba(0,0,0,${currentOpacity * 0.6})), url('${profileBackgrounds[currentBgIndex]}')`;
+  overlay.style.backgroundSize = 'cover';
+  overlay.style.backgroundPosition = 'center';
+}
+
+function changeProfileShape() {
+  currentShapeIndex = (currentShapeIndex + 1) % profileShapes.length;
+  const pic = document.getElementById('modalProfilePic');
+  pic.classList.remove('rounded-full', 'rounded-none', 'rounded-2xl');
+  pic.classList.add(profileShapes[currentShapeIndex]);
+}
+
+function applyFilter() {
+  currentFilterIndex = (currentFilterIndex + 1) % filters.length;
+  document.getElementById('modalImage').style.filter = filters[currentFilterIndex];
+}
+
+function changeProfileBackground() {
+  currentBgIndex = (currentBgIndex + 1) % profileBackgrounds.length;
+  const overlay = document.getElementById('profileOverlay');
+  overlay.style.background = `linear-gradient(to top, rgba(0,0,0,${currentOpacity}), rgba(0,0,0,${currentOpacity * 0.6})), url('${profileBackgrounds[currentBgIndex]}')`;
+  overlay.style.backgroundSize = 'cover';
+  overlay.style.backgroundPosition = 'center';
+}
+
+async function downloadPoster(scale, btn) {
+  const originalText = btn.innerHTML;
+  const originalClass = btn.className;
+  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Saving...';
+  btn.classList.add('opacity-75', 'cursor-wait');
+  btn.disabled = true;
+
+  try {
+    const canvas = await capturePoster(document.getElementById('captureArea'), {
+      scale, useCORS: true, allowTaint: false, backgroundColor: null,
+      onclone: (clonedDoc) => {
+        clonedDoc.querySelectorAll('.capture-hide').forEach(el => el.style.display = 'none');
+        const captureDiv = clonedDoc.getElementById('captureArea');
+        if (captureDiv) { captureDiv.style.border = 'none'; captureDiv.style.boxShadow = 'none'; captureDiv.style.borderRadius = '0'; }
+      }
+    });
+    const link = document.createElement('a');
+    link.download = `postbnao-${Date.now()}.png`;
+    link.href = canvas.toDataURL('image/png', 1.0);
+    link.click();
+
+    btn.innerHTML = '<i class="fas fa-check"></i> Saved!';
+    setTimeout(() => {
+      togglePanel('qualityPopup');
+      btn.innerHTML = originalText;
+      btn.className = originalClass;
+      btn.disabled = false;
+    }, 1000);
+  } catch (err) {
+    btn.innerHTML = '<i class="fas fa-times"></i> Error';
+    setTimeout(() => { btn.innerHTML = originalText; btn.className = originalClass; btn.disabled = false; }, 2000);
+  }
+}
+
+function editProfileText(id) {
+  activeEditId = id;
+  const input = document.getElementById('textEditInput');
+  input.value = document.getElementById(id).innerText;
+  document.getElementById('textEditPanel').classList.remove('hidden');
+  input.focus();
+}
+
+function saveProfileText() {
+  if (activeEditId) document.getElementById(activeEditId).innerText = document.getElementById('textEditInput').value;
+  document.getElementById('textEditPanel').classList.add('hidden');
+  if (activeEditId === 'modalProfileName') adjustNameSize();
+}
+
+function showDownloadOptions() { togglePanel('qualityPopup'); }
+
+Object.assign(window, {
+  toggleProfileMode, cycleBizStyle, toggleBizLogoSide,
+  initManualCrop, saveUserSetup, closeModal, togglePanel,
+  selectFont, setTheme, updateProfileSize, updateCardOpacity, editProfileText,
+  editSocials, saveProfileText, toggleEditorSocials, toggleEditorPlatform, saveSocials,
+  cancelCrop, performCrop, showDownloadOptions, sharePoster, changeProfileShape,
+  applyFilter, changeProfileBackground, downloadPoster, openEditor,
+  shareFeedItem, downloadFeedItem, filterCategory, toggleFavorite,
+  setTextColor, setPhotoRing, setCardLayout, openQuotePanel, savePosterQuote, removePosterQuote,
+  isProUser, requirePro, loginWithGoogle, logoutGoogle, openPricingModal,
+  closePricingModal, selectPlan, startInstamojoPayment, toggleWatermark, shareReferralOnWhatsApp,
+  triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
+  selectCustomFont, openCategorySheet, closeCategorySheet, pickCategoryFromSheet,
+  onPayPhoneInput
+});

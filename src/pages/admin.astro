@@ -5,123 +5,113 @@ const categories = getCategories();
 ---
 
 <Layout title="Posty Admin Dashboard 👑">
-  <div class="min-h-screen bg-slate-950 text-slate-100 font-quicksand p-4 sm:p-8 antialiased">
-    <div class="max-w-6xl mx-auto space-y-6">
+  <div class="min-h-screen bg-slate-900 text-white font-quicksand p-4 sm:p-8">
+    <div class="max-w-6xl mx-auto">
       
       <!-- Top Header -->
       <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-slate-800">
         <div>
-          <div class="flex items-center gap-2.5">
-            <span class="bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg shadow-orange-500/20">Super Admin</span>
-            <h1 class="text-2xl font-black text-white tracking-tight">Posty Control Center 👑</h1>
+          <div class="flex items-center gap-2">
+            <span class="bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">Super Admin</span>
+            <h1 class="text-2xl font-extrabold text-white">Posty Control Center 👑</h1>
           </div>
-          <p class="text-xs text-slate-400 mt-1">Manage users, instant Pro pass activation (+30d, +90d, +1yr), and user deletion.</p>
+          <p class="text-xs text-slate-400 mt-1">Manage users, subscriptions, and instant Pro plan activations.</p>
         </div>
-        <div class="flex items-center gap-2.5">
-          <a href="../" class="bg-slate-900 hover:bg-slate-800 text-slate-300 px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 border border-slate-800 active:scale-95">
-            <i class="fas fa-arrow-left text-emerald-400"></i> Main Site
+        <div class="flex items-center gap-3">
+          <a href="../" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-slate-700">
+            <i class="fas fa-arrow-left"></i> Main Site
           </a>
-          <button id="adminAuthBtn" onclick="handleAdminAuth()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-lg shadow-emerald-500/20 active:scale-95 cursor-pointer">
+          <button id="adminAuthBtn" onclick="handleAdminAuth()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-lg">
             Login as Admin
           </button>
         </div>
       </header>
 
-      <!-- Access Denied Screen -->
-      <div id="unauthorizedScreen" class="py-20 text-center bg-slate-900/50 rounded-3xl border border-slate-800 p-8 shadow-2xl">
-        <div class="w-16 h-16 bg-slate-800/80 border border-slate-700 rounded-3xl flex items-center justify-center mx-auto mb-4 text-amber-400 text-2xl shadow-xl">
+      <!-- Access Denied / Login Screen (Agar admin login na ho) -->
+      <div id="unauthorizedScreen" class="py-20 text-center">
+        <div class="w-16 h-16 bg-slate-800 border border-slate-700 rounded-3xl flex items-center justify-center mx-auto mb-4 text-amber-400 text-2xl shadow-xl">
           <i class="fas fa-lock"></i>
         </div>
         <h2 class="text-lg font-bold text-white mb-1">Admin Access Required</h2>
-        <p class="text-xs text-slate-400 max-w-sm mx-auto mb-5">Sirf wahi account dashboard access kar sakta hai jo Supabase ki <b class="text-emerald-400">admins</b> table me listed hai.</p>
-        <p id="adminAuthNote" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 max-w-md mx-auto mb-5"></p>
-        <button onclick="loginWithGoogleAdmin()" class="bg-white hover:bg-slate-100 text-slate-900 font-bold px-6 py-3 rounded-2xl text-xs shadow-xl inline-flex items-center gap-2.5 transition active:scale-95 cursor-pointer">
+        <p class="text-xs text-slate-400 max-w-sm mx-auto mb-6">Jo email Supabase ki <b class="text-emerald-400">admins</b> table me hai, usse Google sign in karein.</p>
+        <p id="adminAuthNote" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 max-w-sm mx-auto mb-4"></p>
+        <button onclick="loginWithGoogleAdmin()" class="bg-white hover:bg-slate-100 text-slate-900 font-bold px-6 py-3 rounded-2xl text-xs shadow-xl inline-flex items-center gap-2 transition active:scale-95">
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-4 h-4" /> Sign in with Google
         </button>
       </div>
 
-      <!-- Admin Main Content -->
-      <main id="adminMainContent" class="hidden space-y-6">
+      <!-- Admin Main Content (Login hone par dikhega) -->
+      <main id="adminMainContent" class="hidden mt-6 space-y-6">
         
         <!-- Stats Cards -->
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4.5 shadow-xl">
-            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Users</p>
-            <h3 id="statTotalUsers" class="text-3xl font-black text-white mt-1">0</h3>
-            <span class="text-[10px] text-emerald-400 font-semibold mt-1 inline-flex items-center gap-1">
-              <i class="fas fa-users text-[9px]"></i> Registered Accounts
-            </span>
+          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 shadow-lg">
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Users</p>
+            <h3 id="statTotalUsers" class="text-3xl font-extrabold text-white mt-1">0</h3>
+            <span class="text-[10px] text-emerald-400 mt-1 inline-block">Registered via Google</span>
           </div>
 
-          <div class="bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-transparent border border-amber-500/30 rounded-2xl p-4.5 shadow-xl">
-            <p class="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-              <i class="fas fa-crown text-xs"></i> Active Pro Users
+          <div class="bg-gradient-to-br from-amber-500/10 to-orange-500/10 border border-amber-500/30 rounded-2xl p-4 shadow-lg">
+            <p class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
+              Active Pro Users 👑
             </p>
-            <h3 id="statActivePro" class="text-3xl font-black text-amber-300 mt-1">0</h3>
-            <span class="text-[10px] text-amber-300/80 font-semibold mt-1 inline-block">Pro Pass Holders</span>
+            <h3 id="statActivePro" class="text-3xl font-extrabold text-amber-300 mt-1">0</h3>
+            <span class="text-[10px] text-amber-400/80 mt-1 inline-block">Paying / Rewarded Members</span>
           </div>
 
-          <div class="col-span-2 sm:col-span-1 bg-slate-900/90 border border-slate-800 rounded-2xl p-4.5 shadow-xl">
-            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Free Users</p>
-            <h3 id="statFreeUsers" class="text-3xl font-black text-slate-300 mt-1">0</h3>
-            <span class="text-[10px] text-slate-500 font-semibold mt-1 inline-block">Free tier accounts</span>
+          <div class="col-span-2 sm:col-span-1 bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 shadow-lg">
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Free Users</p>
+            <h3 id="statFreeUsers" class="text-3xl font-extrabold text-slate-300 mt-1">0</h3>
+            <span class="text-[10px] text-slate-500 mt-1 inline-block">Ready to upgrade</span>
           </div>
         </div>
 
-        <!-- Categories Overview -->
-        <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 shadow-xl">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <h2 class="text-xs font-extrabold text-white flex items-center gap-2">
-              <i class="fas fa-folder-open text-emerald-400"></i> Active Poster Categories ({categories.length})
-            </h2>
-            <span class="text-[10px] text-slate-400 font-mono">public/posters/</span>
+        <!-- Categories list -->
+        <section class="bg-slate-800/60 border border-slate-800 rounded-2xl shadow-2xl">
+          <div class="flex items-center justify-between gap-3 p-4 border-b border-slate-800">
+            <div>
+              <h2 class="text-sm font-extrabold text-white flex items-center gap-2"><i class="fas fa-th-large text-emerald-400"></i> Categories</h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">Site par dikhne wali sabhi categories (<code>public/posters/</code> ke folders).</p>
+            </div>
+            <span class="text-[10px] font-bold text-slate-400 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-full whitespace-nowrap">{categories.length} total</span>
           </div>
-          <div class="flex flex-wrap gap-1.5">
-            {categories.map((c) => (
-              <span class="bg-slate-800/90 border border-slate-700/80 text-slate-300 text-[11px] font-semibold px-2.5 py-1 rounded-lg">
-                {c.name}
-              </span>
-            ))}
-          </div>
+          {categories.length === 0 ? (
+            <p class="p-6 text-center text-xs text-slate-500">Koi category nahi mili. <code>public/posters/</code> me folder banakar posters daalein.</p>
+          ) : (
+            <div class="p-4 flex flex-wrap gap-2">
+              {categories.map((c) => (
+                <span class="bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-full">{c.name}</span>
+              ))}
+            </div>
+          )}
         </section>
 
-        <!-- Search, Filter & Controls -->
-        <div class="flex flex-col sm:flex-row justify-between items-center gap-3 bg-slate-900/70 p-3 rounded-2xl border border-slate-800">
-          <div class="flex items-center gap-2 w-full sm:w-auto">
-            <div class="relative flex-1 sm:w-80">
-              <i class="fas fa-search absolute left-3.5 top-3 text-slate-500 text-xs"></i>
-              <input type="text" id="userSearchInput" oninput="filterUsersList()" placeholder="Search by name, email or ID..." class="w-full bg-slate-950 border border-slate-800 pl-9 pr-3 py-2 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 transition" />
-            </div>
-            <!-- Filter Pills -->
-            <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-[10px] font-bold">
-              <button onclick="setUserFilter('all')" id="filterBtnAll" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-white">All</button>
-              <button onclick="setUserFilter('pro')" id="filterBtnPro" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white">Pro</button>
-              <button onclick="setUserFilter('free')" id="filterBtnFree" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white">Free</button>
-            </div>
+        <!-- Search & Filter Bar -->
+        <div class="flex flex-col sm:flex-row justify-between items-center gap-3 bg-slate-800/50 p-3 rounded-2xl border border-slate-800">
+          <div class="relative w-full sm:w-80">
+            <i class="fas fa-search absolute left-3 top-3 text-slate-500 text-xs"></i>
+            <input type="text" id="userSearchInput" oninput="filterUsersList()" placeholder="Search user email or name..." class="w-full bg-slate-900 border border-slate-700 pl-9 pr-3 py-2 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 transition" />
           </div>
-
-          <button onclick="fetchAdminData()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 border border-slate-700 cursor-pointer active:scale-95">
+          <button onclick="fetchAdminData()" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border border-slate-700">
             <i class="fas fa-sync-alt" id="refreshIcon"></i> Refresh Data
           </button>
         </div>
 
         <!-- Users Table -->
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+        <div class="bg-slate-800/60 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
-              <thead class="bg-slate-950/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-800 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
                 <tr>
-                  <th class="py-3.5 px-4 font-bold">User Details</th>
-                  <th class="py-3.5 px-4 font-bold">Status</th>
-                  <th class="py-3.5 px-4 font-bold">Plan & Validity</th>
-                  <th class="py-3.5 px-4 font-bold text-right">Quick Pro & Delete Actions</th>
+                  <th class="py-3 px-4">User</th>
+                  <th class="py-3 px-4">Current Status</th>
+                  <th class="py-3 px-4">Plan / Validity</th>
+                  <th class="py-3 px-4 text-right">Quick Pro Actions</th>
                 </tr>
               </thead>
-              <tbody id="usersTableBody" class="divide-y divide-slate-800/60 font-medium">
+              <tbody id="usersTableBody" class="divide-y divide-slate-800">
                 <tr>
-                  <td colspan="4" class="text-center py-12 text-slate-500">
-                    <i class="fas fa-spinner animate-spin text-base mr-2"></i> Loading users...
-                  </td>
+                  <td colspan="4" class="text-center py-10 text-slate-500">Loading users...</td>
                 </tr>
               </tbody>
             </table>
@@ -134,15 +124,23 @@ const categories = getCategories();
 
   <script is:inline>
     const SUPABASE_URL = "https://wlxnxamlsqezpjsdyrah.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
+    const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK"; // main app wali chalti hui key
+    const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
+    let isAdminUser = false;
 
     let sb = null;
     let adminSession = null;
     let allUsersData = [];
-    let currentFilter = 'all';
-    let isAdminUser = false;
 
     document.addEventListener('DOMContentLoaded', () => {
+      const qs = new URLSearchParams(window.location.search + '&' + window.location.hash.replace(/^#/, ''));
+      if (qs.get('error')) {
+        const code = qs.get('error_code') || qs.get('error');
+        showAuthNote(code === 'bad_oauth_state'
+          ? 'Login beech me expire ho gaya. Ek baar phir "Sign in with Google" dabayein aur jaldi account chunein.'
+          : 'Login error: ' + (qs.get('error_description') || code));
+        history.replaceState({}, document.title, window.location.pathname);
+      }
       if (window.supabase) {
         sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         sb.auth.onAuthStateChange((_event, session) => {
@@ -160,8 +158,9 @@ const categories = getCategories();
 
       isAdminUser = false;
       if (user) {
+        // Admin kaun hai ye Supabase ki "admins" table batati hai
         const { data, error } = await sb.rpc('is_admin');
-        if (error) showAuthNote('Admin check error: ' + error.message);
+        if (error) showAuthNote('Admin check nahi ho paya: ' + error.message + ' — kya supabase/admin_setup.sql Run kiya?');
         isAdminUser = data === true;
       }
 
@@ -170,16 +169,14 @@ const categories = getCategories();
         unauthorized.classList.add('hidden');
         mainContent.classList.remove('hidden');
         authBtn.innerText = "Logout Admin";
-        authBtn.className = "bg-rose-500 hover:bg-rose-600 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-lg cursor-pointer";
+        authBtn.className = "bg-rose-500 hover:bg-rose-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-lg";
         fetchAdminData();
       } else {
-        if (user && !document.getElementById('adminAuthNote')?.textContent) {
-          showAuthNote(`Logged in as "${user.email}", par ye Supabase 'admins' table me registered nahi hai.`);
-        }
+        if (user && !document.getElementById('adminAuthNote')?.textContent) showAuthNote('Abhi ' + user.email + ' se login hai, par ye admins table me nahi hai. Supabase me admins table me ye email add karein, ya admin email se sign in karein.');
         unauthorized.classList.remove('hidden');
         mainContent.classList.add('hidden');
         authBtn.innerText = "Login as Admin";
-        authBtn.className = "bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-lg cursor-pointer";
+        authBtn.className = "bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-lg";
       }
     }
 
@@ -194,6 +191,7 @@ const categories = getCategories();
 
     async function loginWithGoogleAdmin() {
       if (!sb) return;
+      // Koi dusra email pehle se login ho to pehle use hatao
       if (adminSession?.user) {
         try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
       }
@@ -201,7 +199,9 @@ const categories = getCategories();
       await sb.auth.signInWithOAuth({
         provider: 'google',
         options: {
+          // Saaf URL (purane ?error=... ke bina)
           redirectTo: window.location.origin + window.location.pathname,
+          // Google har baar account chunne ka option dikhaye
           queryParams: { prompt: 'select_account' }
         }
       });
@@ -217,7 +217,7 @@ const categories = getCategories();
     async function fetchAdminData() {
       if (!adminSession) return;
       const refIcon = document.getElementById('refreshIcon');
-      refIcon?.classList.add('animate-spin');
+      refIcon.classList.add('animate-spin');
 
       try {
         const { data, error } = await sb.rpc('admin_get_users');
@@ -225,115 +225,84 @@ const categories = getCategories();
 
         allUsersData = data.users || [];
 
-        const total = Number(data.stats?.totalUsers || allUsersData.length || 0);
-        const activePro = Number(data.stats?.activePro || allUsersData.filter(u => u.isPro).length || 0);
+        document.getElementById('statTotalUsers').innerText = data.stats.totalUsers;
+        document.getElementById('statActivePro').innerText = data.stats.activePro;
+        document.getElementById('statFreeUsers').innerText = data.stats.totalUsers - data.stats.activePro;
 
-        document.getElementById('statTotalUsers').innerText = total;
-        document.getElementById('statActivePro').innerText = activePro;
-        document.getElementById('statFreeUsers').innerText = Math.max(0, total - activePro);
-
-        filterUsersList();
+        renderUsersTable(allUsersData);
       } catch (err) {
-        alert("Admin data load nahi ho saka: " + err.message + "\n\nKya aapne Supabase SQL Editor me setup script run kiya?");
+        const hint = /admin_get_users|function/i.test(err.message)
+          ? "\n\nSupabase SQL Editor me zip ki supabase/admin_setup.sql file ek baar Run karein."
+          : '';
+        alert("Admin data load nahi ho paya: " + err.message + hint);
       } finally {
-        refIcon?.classList.remove('animate-spin');
+        refIcon.classList.remove('animate-spin');
       }
-    }
-
-    function setUserFilter(filter) {
-      currentFilter = filter;
-      ['all', 'pro', 'free'].forEach(f => {
-        const btn = document.getElementById('filterBtn' + f.charAt(0).toUpperCase() + f.slice(1));
-        if (btn) {
-          btn.className = (f === filter)
-            ? 'px-2.5 py-1 rounded-lg bg-emerald-500 text-white font-bold'
-            : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white font-bold';
-        }
-      });
-      filterUsersList();
-    }
-
-    function filterUsersList() {
-      const q = (document.getElementById('userSearchInput')?.value || '').toLowerCase().trim();
-      let list = allUsersData;
-
-      if (currentFilter === 'pro') list = list.filter(u => u.isPro);
-      if (currentFilter === 'free') list = list.filter(u => !u.isPro);
-
-      if (q) {
-        list = list.filter(u => 
-          (u.email || '').toLowerCase().includes(q) ||
-          (u.name || '').toLowerCase().includes(q) ||
-          (u.id || '').toLowerCase().includes(q)
-        );
-      }
-
-      renderUsersTable(list);
     }
 
     function renderUsersTable(users) {
       const tbody = document.getElementById('usersTableBody');
-      if (!tbody) return;
-
       if (users.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-12 text-slate-500 font-semibold">Koi user nahi mila</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-slate-500">Koi user nahi mila</td></tr>`;
         return;
       }
 
       tbody.innerHTML = users.map(u => {
-        const isPro = Boolean(u.isPro);
-        const statusBadge = isPro
-          ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-full font-black text-[10px] inline-flex items-center gap-1 shadow-sm"><i class="fas fa-crown text-[9px]"></i> PRO PASS</span>`
-          : `<span class="bg-slate-800 text-slate-400 px-2.5 py-1 rounded-full font-bold text-[10px] border border-slate-700">FREE</span>`;
+        const statusBadge = u.isPro
+          ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-full font-bold text-[10px] inline-flex items-center gap-1"><i class="fas fa-crown"></i> PRO PASS</span>`
+          : `<span class="bg-slate-700/60 text-slate-400 px-2.5 py-1 rounded-full font-bold text-[10px]">FREE</span>`;
 
-        const expiryText = isPro
-          ? `<span class="text-emerald-400 font-bold flex items-center gap-1"><i class="fas fa-clock text-[9px]"></i> ${u.daysLeft} din bache hain</span>`
-          : `<span class="text-slate-500">Expired / Free</span>`;
-
-        const avatarSrc = u.avatar && u.avatar.trim() !== ''
-          ? u.avatar
-          : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(u.id)}`;
+        const expiryText = u.isPro
+          ? `<span class="text-emerald-400 font-bold">${u.daysLeft} din bache hain</span>`
+          : `<span class="text-slate-500">Expired / Inactive</span>`;
 
         return `
-          <tr class="hover:bg-slate-900/60 transition group">
+          <tr class="hover:bg-slate-800/40 transition">
             <td class="py-3 px-4">
-              <div class="flex items-center gap-3">
-                <img src="${avatarSrc}" class="w-9 h-9 rounded-full border border-slate-700 object-cover bg-slate-800 shrink-0" onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${u.id}'" />
-                <div class="min-w-0">
-                  <p class="font-bold text-white text-xs truncate">${u.name}</p>
-                  <p class="text-[11px] text-slate-400 font-mono truncate">${u.email}</p>
-                  <p class="text-[9px] text-slate-600 font-mono truncate select-all cursor-pointer hover:text-slate-400" title="Click to copy ID" onclick="navigator.clipboard.writeText('${u.id}'); alert('User ID copied: ${u.id}')">ID: ${u.id}</p>
+              <div class="flex items-center gap-2.5">
+                <img src="${u.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + u.id}" class="w-8 h-8 rounded-full border border-slate-700 object-cover bg-slate-800" />
+                <div>
+                  <p class="font-bold text-white text-xs leading-none">${u.name}</p>
+                  <p class="text-[11px] text-slate-400 font-mono mt-0.5">${u.email}</p>
                 </div>
               </div>
             </td>
             <td class="py-3 px-4">${statusBadge}</td>
             <td class="py-3 px-4">
-              <p class="text-[11px] text-slate-300 font-semibold capitalize">${u.plan || 'Free'}</p>
+              <p class="text-[11px] text-slate-300 font-medium">${u.plan}</p>
               <p class="text-[10px] mt-0.5">${expiryText}</p>
             </td>
             <td class="py-3 px-4 text-right">
-              <div class="inline-flex gap-1.5 flex-wrap justify-end items-center">
-                <button onclick="setProDays('${u.id}', 30, 'admin_30days', this)" class="bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 hover:border-emerald-500 transition cursor-pointer active:scale-95" title="Give 30 Days Pro">
+              <div class="inline-flex gap-1.5 flex-wrap justify-end">
+                <button onclick="setProDays('${u.id}', 30, 'admin_30days', this)" class="bg-slate-800 hover:bg-emerald-600 text-emerald-400 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 hover:border-emerald-500 transition">
                   +30 Din
                 </button>
-                <button onclick="setProDays('${u.id}', 90, 'admin_90days', this)" class="bg-slate-800 hover:bg-amber-600 text-amber-300 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 hover:border-amber-500 transition cursor-pointer active:scale-95" title="Give 90 Days Pro">
+                <button onclick="setProDays('${u.id}', 90, 'admin_90days', this)" class="bg-slate-800 hover:bg-amber-600 text-amber-400 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 hover:border-amber-500 transition">
                   +90 Din
                 </button>
-                <button onclick="setProDays('${u.id}', 365, 'admin_1year', this)" class="bg-slate-800 hover:bg-indigo-600 text-indigo-300 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 hover:border-indigo-500 transition cursor-pointer active:scale-95" title="Give 1 Year Pro">
+                <button onclick="setProDays('${u.id}', 365, 'admin_1year', this)" class="bg-slate-800 hover:bg-indigo-600 text-indigo-400 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 hover:border-indigo-500 transition">
                   +1 Saal
                 </button>
-                <button onclick="setProDays('${u.id}', 0, 'free', this)" class="bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 px-2 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 transition cursor-pointer" title="Remove Pro Access">
+                <button onclick="setProDays('${u.id}', 0, 'free', this)" class="bg-slate-800 hover:bg-rose-600 text-rose-400 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 hover:border-rose-500 transition" title="Pro Hatao">
                   <i class="fas fa-ban"></i>
-                </button>
-                <!-- DELETE USER BUTTON -->
-                <button onclick="deleteUser('${u.id}', '${u.email}', this)" class="bg-rose-950/60 hover:bg-rose-600 text-rose-300 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-rose-800/80 transition cursor-pointer active:scale-95 ml-1" title="Delete User Permanently">
-                  <i class="fas fa-trash-alt"></i> Delete
                 </button>
               </div>
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function filterUsersList() {
+      const q = document.getElementById('userSearchInput').value.toLowerCase().trim();
+      if (!q) {
+        renderUsersTable(allUsersData);
+        return;
+      }
+      const filtered = allUsersData.filter(u => 
+        u.email.toLowerCase().includes(q) || u.name.toLowerCase().includes(q) || u.id.includes(q)
+      );
+      renderUsersTable(filtered);
     }
 
     async function setProDays(userId, days, planName, btn) {
@@ -343,10 +312,10 @@ const categories = getCategories();
       btn.disabled = true;
 
       try {
-        const { data, error } = await sb.rpc('admin_set_pro', { target_user: userId, days, plan_name: planName });
+        const { error } = await sb.rpc('admin_set_pro', { target_user: userId, days, plan_name: planName });
         if (error) throw new Error(error.message);
 
-        // Instant refresh
+        // Instant Table Update
         await fetchAdminData();
       } catch (err) {
         alert("Action failed: " + err.message);
@@ -356,39 +325,8 @@ const categories = getCategories();
       }
     }
 
-    // NEW: Delete User Completely
-    async function deleteUser(userId, userEmail, btn) {
-      if (!adminSession) return;
-      const confirm1 = confirm(`⚠️ Kya aap sach me user ko delete karna chahte hain?\n\nEmail: ${userEmail}\nID: ${userId}\n\nYeh user database aur auth se hamesha ke liye delete ho jayega!`);
-      if (!confirm1) return;
-
-      const oldHtml = btn.innerHTML;
-      btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i>';
-      btn.disabled = true;
-
-      try {
-        const { data, error } = await sb.rpc('admin_delete_user', { target_user: userId });
-        if (error) throw new Error(error.message);
-
-        alert(`✅ User (${userEmail}) safaltapoorvak delete ho gaya.`);
-        await fetchAdminData();
-      } catch (err) {
-        alert("Delete user failed: " + err.message);
-      } finally {
-        btn.innerHTML = oldHtml;
-        btn.disabled = false;
-      }
-    }
-
-    window.handleAdminAuth = handleAdminAuth;
-    window.loginWithGoogleAdmin = loginWithGoogleAdmin;
-    window.fetchAdminData = fetchAdminData;
-    window.setUserFilter = setUserFilter;
-    window.filterUsersList = filterUsersList;
-    window.setProDays = setProDays;
-    window.deleteUser = deleteUser;
   </script>
-  
+  <!-- Admin page par scroll chalu (global CSS main app ke liye scroll band karta hai) -->
   <style is:global>
     html, body {
       height: auto !important;
