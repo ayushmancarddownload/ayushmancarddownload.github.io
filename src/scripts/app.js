@@ -89,6 +89,7 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
     if (currentAuthUser) {
       await claimPendingReferral(currentAuthUser.id);
       await fetchUserSubscription(currentAuthUser.id);
+      startSubscriptionRefresh(currentAuthUser.id);
       await fetchReferralCount(currentAuthUser.id);
 
       const meta = currentAuthUser.user_metadata || {};
@@ -109,6 +110,8 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
         action();
       }
     } else {
+      if (subscriptionRefreshTimer) clearInterval(subscriptionRefreshTimer);
+      subscriptionRefreshTimer = null;
       userSubscription = { plan: 'free', proUntil: 0 };
       updateProUI();
     }
@@ -503,19 +506,44 @@ async function shareReferralOnWhatsApp() {
 
 async function fetchUserSubscription(userId) {
   if (!sb || !userId) return;
-  const { data } = await sb
+  const { data, error } = await sb
     .from('subscriptions')
     .select('plan, pro_until')
     .eq('user_id', userId)
     .maybeSingle();
 
-  if (data) {
-    userSubscription = { plan: data.plan || 'free', proUntil: Number(data.pro_until || 0) };
-  } else {
-    userSubscription = { plan: 'free', proUntil: 0 };
+  if (error) {
+    console.error('Subscription refresh failed:', error);
+    return; // Keep the last known state rather than incorrectly downgrading a Pro user.
   }
+
+  userSubscription = data
+    ? { plan: data.plan || 'free', proUntil: Number(data.pro_until || 0) }
+    : { plan: 'free', proUntil: 0 };
   updateProUI();
 }
+
+// Admin activations can happen while a user is already signed in. Refresh on
+// tab return and periodically so the account reflects the latest database row.
+let subscriptionRefreshTimer = null;
+function startSubscriptionRefresh(userId) {
+  if (subscriptionRefreshTimer) clearInterval(subscriptionRefreshTimer);
+  if (!userId) return;
+  subscriptionRefreshTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && currentAuthUser?.id === userId) {
+      fetchUserSubscription(userId);
+    }
+  }, 30000);
+}
+
+window.addEventListener('focus', () => {
+  if (currentAuthUser?.id) fetchUserSubscription(currentAuthUser.id);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentAuthUser?.id) {
+    fetchUserSubscription(currentAuthUser.id);
+  }
+});
 
 function isProUser() {
   if (FREE_LAUNCH_MODE) return true;

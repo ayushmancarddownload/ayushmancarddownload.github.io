@@ -101,12 +101,14 @@ begin
     new_plan := 'free';
   end if;
 
-  update public.subscriptions set plan = new_plan, pro_until = new_until where user_id = target_user;
-  if not found then
-    insert into public.subscriptions (user_id, plan, pro_until) values (target_user, new_plan, new_until);
-  end if;
+  insert into public.subscriptions (user_id, plan, pro_until, updated_at)
+  values (target_user, new_plan, new_until, now())
+  on conflict (user_id) do update
+    set plan = excluded.plan,
+        pro_until = excluded.pro_until,
+        updated_at = now();
 
-  return json_build_object('success', true, 'proUntil', new_until);
+  return json_build_object('success', true, 'proUntil', new_until, 'plan', new_plan);
 end;
 $$;
 
