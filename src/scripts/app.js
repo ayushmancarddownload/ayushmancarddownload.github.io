@@ -471,6 +471,7 @@ async function loginWithGoogle() {
     alert("Pehle app.js me apna SUPABASE_URL aur SUPABASE_ANON_KEY daalein!");
     return;
   }
+  if (window.postyGoogleLogin && window.postyGoogleLogin(sb)) return;
   const baseUrl = import.meta.env.BASE_URL.endsWith('/')
     ? import.meta.env.BASE_URL
     : `${import.meta.env.BASE_URL}/`;

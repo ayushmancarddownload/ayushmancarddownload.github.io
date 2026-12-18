@@ -149,5 +149,53 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       });
     })();
   </script>
+
+  <!-- Google Sign-In (redirect ke bina, bad_oauth_state se bachne ke liye) -->
+  <script is:inline src="https://accounts.google.com/gsi/client" async defer></script>
+  <div id="googleSignInModal" class="fixed inset-0 bg-black/60 z-[2000] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl">
+      <h3 class="text-sm font-bold text-emerald-900">Google se Login Karein</h3>
+      <div id="googleBtnHolder" class="flex justify-center my-4 min-h-[44px]"></div>
+      <p id="googleLoginMsg" class="text-[11px] text-rose-600 min-h-[16px] break-words"></p>
+      <button type="button" onclick="document.getElementById('googleSignInModal').classList.add('hidden')" class="mt-2 text-xs font-bold text-gray-400">Cancel</button>
+    </div>
+  </div>
+  <script is:inline>
+    // 👇 Google Cloud ka Client ID yahan paste karein (…apps.googleusercontent.com). Secret nahi.
+    window.POSTY_GOOGLE_CLIENT_ID = "946718193308-lpa508aq9tod83roo9rh3ndm2ugn0prj.apps.googleusercontent.com
+";
+
+    // true = naya login chal gaya, false = purana redirect login use karo
+    window.postyGoogleLogin = function (sb) {
+      const cid = window.POSTY_GOOGLE_CLIENT_ID;
+      if (!sb || !cid || cid.startsWith('PASTE')) return false;
+      const modal = document.getElementById('googleSignInModal');
+      const msg = document.getElementById('googleLoginMsg');
+      const holder = document.getElementById('googleBtnHolder');
+      modal.classList.remove('hidden');
+      msg.textContent = '';
+      let tries = 0;
+      const start = () => {
+        if (!(window.google && google.accounts && google.accounts.id)) {
+          if (++tries > 50) { msg.textContent = 'Google script load nahi hui. Internet / ad-blocker check karein.'; return; }
+          return setTimeout(start, 200);
+        }
+        google.accounts.id.initialize({
+          client_id: cid,
+          callback: async (resp) => {
+            msg.style.color = '#047857';
+            msg.textContent = 'Login ho raha hai...';
+            const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: resp.credential });
+            if (error) { msg.style.color = '#e11d48'; msg.textContent = 'Login error: ' + error.message; }
+            else { modal.classList.add('hidden'); }
+          }
+        });
+        holder.innerHTML = '';
+        google.accounts.id.renderButton(holder, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: 250 });
+      };
+      start();
+      return true;
+    };
+  </script>
 </body>
 </html>

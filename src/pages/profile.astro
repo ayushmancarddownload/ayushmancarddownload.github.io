@@ -447,6 +447,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_Tvq6grbkSIsG1Doh7Y7Txw_t_cFm7BK";
         alert("Supabase initialize nahi ho paya!");
         return;
       }
+      if (window.postyGoogleLogin && window.postyGoogleLogin(sb)) return;
       const btnText = document.getElementById('googleLoginBtnText');
       if (btnText) btnText.innerText = "Connecting to Google...";
 
