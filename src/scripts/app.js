@@ -82,14 +82,18 @@ const fonts = ['font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifi
 if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")) {
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  sb.auth.onAuthStateChange(async (_event, session) => {
+  // IMPORTANT: supabase-js ke onAuthStateChange callback ke andar seedha `await sb.from/rpc` karne se
+  // auth-lock deadlock ho jata hai aur subscription (Pro) kabhi load nahi hoti. Isliye kaam setTimeout me.
+  sb.auth.onAuthStateChange((_event, session) => {
     currentAuthUser = session?.user || null;
     updateAuthUI();
+    setTimeout(() => handleAuthChange(), 0);
+  });
 
+  async function handleAuthChange() {
     if (currentAuthUser) {
       await claimPendingReferral(currentAuthUser.id);
       await fetchUserSubscription(currentAuthUser.id);
-      startSubscriptionRefresh(currentAuthUser.id);
       await fetchReferralCount(currentAuthUser.id);
 
       const meta = currentAuthUser.user_metadata || {};
@@ -110,12 +114,18 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
         action();
       }
     } else {
-      if (subscriptionRefreshTimer) clearInterval(subscriptionRefreshTimer);
-      subscriptionRefreshTimer = null;
       userSubscription = { plan: 'free', proUntil: 0 };
       updateProUI();
     }
-  });
+  }
+
+  // Admin ne Pro activate kiya ho to user ko relogin/refresh ke bina dikhe:
+  // tab wapas khulne par, internet aane par, aur har 60 sec me subscription dobara check hoti hai.
+  const refreshSub = () => { if (currentAuthUser) fetchUserSubscription(currentAuthUser.id); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSub(); });
+  window.addEventListener('focus', refreshSub);
+  window.addEventListener('online', refreshSub);
+  setInterval(() => { if (document.visibilityState === 'visible') refreshSub(); }, 60000);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -506,44 +516,32 @@ async function shareReferralOnWhatsApp() {
 
 async function fetchUserSubscription(userId) {
   if (!sb || !userId) return;
-  const { data, error } = await sb
-    .from('subscriptions')
-    .select('plan, pro_until')
-    .eq('user_id', userId)
-    .maybeSingle();
+  let data = null, error = null;
+  // 2 baar try (network/lock ki wajah se pehli try fail ho sakti hai)
+  for (let i = 0; i < 2; i++) {
+    const res = await sb
+      .from('subscriptions')
+      .select('plan, pro_until')
+      .eq('user_id', userId)
+      .maybeSingle();
+    data = res.data; error = res.error;
+    if (!error) break;
+    await new Promise(r => setTimeout(r, 800));
+  }
 
   if (error) {
-    console.error('Subscription refresh failed:', error);
-    return; // Keep the last known state rather than incorrectly downgrading a Pro user.
+    // Error aaye to purani Pro state ko "free" mat banao
+    console.error('Subscription fetch error:', error.message);
+    return;
   }
 
-  userSubscription = data
-    ? { plan: data.plan || 'free', proUntil: Number(data.pro_until || 0) }
-    : { plan: 'free', proUntil: 0 };
+  if (data) {
+    userSubscription = { plan: data.plan || 'free', proUntil: Number(data.pro_until || 0) };
+  } else {
+    userSubscription = { plan: 'free', proUntil: 0 };
+  }
   updateProUI();
 }
-
-// Admin activations can happen while a user is already signed in. Refresh on
-// tab return and periodically so the account reflects the latest database row.
-let subscriptionRefreshTimer = null;
-function startSubscriptionRefresh(userId) {
-  if (subscriptionRefreshTimer) clearInterval(subscriptionRefreshTimer);
-  if (!userId) return;
-  subscriptionRefreshTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && currentAuthUser?.id === userId) {
-      fetchUserSubscription(userId);
-    }
-  }, 30000);
-}
-
-window.addEventListener('focus', () => {
-  if (currentAuthUser?.id) fetchUserSubscription(currentAuthUser.id);
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && currentAuthUser?.id) {
-    fetchUserSubscription(currentAuthUser.id);
-  }
-});
 
 function isProUser() {
   if (FREE_LAUNCH_MODE) return true;
