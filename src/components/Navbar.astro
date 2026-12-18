@@ -4,28 +4,29 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   : `${import.meta.env.BASE_URL}/`;
 ---
 
-<nav id="mainNav" class="fixed top-0 left-0 right-0 bg-emerald-50/90 backdrop-blur-md z-40 px-4 py-2.5 flex justify-between items-center border-b border-emerald-100 shadow-sm hidden">
+<nav id="mainNav" class="fixed top-0 left-0 right-0 bg-white/80 backdrop-blur-md z-40 px-4 py-2.5 flex justify-between items-center border-b border-emerald-100 shadow-sm hidden transition-all duration-300">
   <div class="flex items-center gap-2 cursor-pointer" onclick="filterCategory('All')">
     <div class="bg-gradient-to-tr from-emerald-500 to-teal-500 p-2 rounded-xl rotate-3 shadow-sm">
       <i class="fab fa-pinterest text-white text-lg"></i>
     </div>
-    <span class="text-xl font-bold tracking-tight italic text-emerald-600">Posty<span class="text-teal-500">.</span></span>
+    <span class="text-xl font-black tracking-tight italic text-emerald-600">Posty<span class="text-teal-500">.</span></span>
   </div>
 
-  <div class="flex items-center gap-2">
-    <!-- Pro Pass Button -->
-    <button id="navProBadge" onclick="openPricingModal()" class="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm hover:scale-105 transition flex items-center gap-1">
-      <i class="fas fa-crown text-yellow-200"></i> <span id="navProText">Get Pro</span>
+  <div class="flex items-center gap-2.5">
+    <!-- Pro Pass Badge: changes color & text if user has active Pro -->
+    <button id="navProBadge" onclick="openPricingModal()" class="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shadow-sm hover:scale-105 active:scale-95 transition flex items-center gap-1.5 cursor-pointer">
+      <i class="fas fa-crown text-yellow-200 text-xs"></i> <span id="navProText">Get Pro</span>
     </button>
 
-    <!-- Custom Upload (Pro Locked) -->
-    <button onclick="requirePro(() => document.getElementById('customPosterInput').click())" class="bg-emerald-500 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm hover:bg-emerald-600 transition flex items-center gap-1">
-      <i class="fas fa-plus"></i> <span class="hidden sm:inline">Apni Photo</span>
+    <!-- Custom Upload -->
+    <button onclick="requirePro(() => document.getElementById('customPosterInput').click())" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm transition flex items-center gap-1 cursor-pointer">
+      <i class="fas fa-plus text-xs"></i> <span class="hidden sm:inline">Apni Photo</span>
     </button>
 
     <!-- Top Profile Avatar Link -->
-    <a href={`${baseUrl}profile/`} title="Open Profile Page">
-      <img id="navUserPic" class="w-9 h-9 rounded-full object-cover border-2 border-emerald-200 cursor-pointer hover:scale-110 transition z-10" src="" />
+    <a href={`${baseUrl}profile/`} title="Open Profile Page" class="relative">
+      <img id="navUserPic" class="w-9 h-9 rounded-full object-cover border-2 border-emerald-200 cursor-pointer hover:scale-105 transition shadow-sm bg-white" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Guest" />
+      <span id="navUserProDot" class="hidden absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-amber-400 border-2 border-white rounded-full flex items-center justify-center text-[7px] text-amber-900 font-black">👑</span>
     </a>
   </div>
 </nav>
@@ -33,26 +34,25 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
 <input type="file" id="customPosterInput" accept="image/*" class="hidden" />
 
 <!-- Bottom Navigation for Mobile -->
-<nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 bg-emerald-50/95 backdrop-blur-md border-t border-emerald-100 flex justify-around items-center py-3 z-40 md:hidden">
-  <button onclick="filterCategory('All')" class="flex flex-col items-center text-emerald-600">
-    <i class="fas fa-home text-lg"></i><span class="text-[9px] font-bold">Home</span>
+<nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-emerald-100 flex justify-around items-center py-2.5 z-40 md:hidden shadow-lg">
+  <button onclick="filterCategory('All')" class="flex flex-col items-center text-emerald-600 active:scale-90 transition">
+    <i class="fas fa-home text-lg"></i><span class="text-[9px] font-bold mt-0.5">Home</span>
   </button>
-  <button onclick="filterCategory('Favorites')" class="flex flex-col items-center text-emerald-400">
-    <i class="fas fa-heart text-lg"></i><span class="text-[9px] font-bold">Saved</span>
+  <button onclick="filterCategory('Favorites')" class="flex flex-col items-center text-emerald-400 active:scale-90 transition">
+    <i class="fas fa-heart text-lg"></i><span class="text-[9px] font-bold mt-0.5">Saved</span>
   </button>
-  <button onclick="requirePro(() => document.getElementById('customPosterInput').click())" class="flex flex-col items-center text-amber-500">
-    <i class="fas fa-plus-circle text-xl"></i><span class="text-[9px] font-bold">Create 👑</span>
+  <button onclick="requirePro(() => document.getElementById('customPosterInput').click())" class="flex flex-col items-center text-amber-500 active:scale-90 transition">
+    <i class="fas fa-plus-circle text-xl"></i><span class="text-[9px] font-bold mt-0.5">Create 👑</span>
   </button>
-  <button onclick="openPricingModal()" class="flex flex-col items-center text-amber-600">
-    <i class="fas fa-crown text-lg"></i><span class="text-[9px] font-bold">Pro Pass</span>
+  <button onclick="openPricingModal()" class="flex flex-col items-center text-amber-600 active:scale-90 transition">
+    <i class="fas fa-crown text-lg"></i><span class="text-[9px] font-bold mt-0.5">Pro Pass</span>
   </button>
-  <!-- Bottom Nav Category Button (Profile ki jagah) -->
-  <button onclick="openCategorySheet()" class="flex flex-col items-center text-emerald-500">
-    <i class="fas fa-th-large text-lg"></i><span class="text-[9px] font-bold">Category</span>
+  <button onclick="openCategorySheet()" class="flex flex-col items-center text-emerald-500 active:scale-90 transition">
+    <i class="fas fa-th-large text-lg"></i><span class="text-[9px] font-bold mt-0.5">Category</span>
   </button>
 </nav>
 
-<!-- Category Bottom Sheet (neeche se upar khulta hai) -->
+<!-- Category Bottom Sheet -->
 <div id="categorySheetBackdrop" onclick="closeCategorySheet()" class="fixed inset-0 bg-emerald-950/40 backdrop-blur-sm z-[60] opacity-0 pointer-events-none transition-opacity duration-300"></div>
 <div id="categorySheet" role="dialog" aria-label="Categories" class="fixed left-0 right-0 bottom-0 z-[61] bg-white rounded-t-[28px] shadow-2xl translate-y-full transition-transform duration-300 ease-out max-h-[75vh] flex flex-col">
   <div class="pt-3 pb-2 flex justify-center cursor-pointer" onclick="closeCategorySheet()">
@@ -63,7 +63,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       <h3 class="text-base font-extrabold text-emerald-800">Categories</h3>
       <p class="text-[11px] text-emerald-500">Jo pasand ho uspe tap karo</p>
     </div>
-    <button onclick="closeCategorySheet()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center" aria-label="Close">
+    <button onclick="closeCategorySheet()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center cursor-pointer" aria-label="Close">
       <i class="fas fa-times text-sm"></i>
     </button>
   </div>
