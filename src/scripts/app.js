@@ -568,16 +568,14 @@ function selectPlan(planId) {
   const c30 = document.getElementById('plan-card-30days');
   const c90 = document.getElementById('plan-card-90days');
   const btnText = document.getElementById('payBtnText');
+  const on = "cursor-pointer rounded-2xl p-3 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md";
+  const off = "cursor-pointer rounded-2xl p-3 border-2 border-gray-200 bg-gray-50/50 transition relative";
 
-  if (planId === '30days') {
-    c30.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md";
-    c90.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-gray-200 bg-gray-50/50 transition relative";
-    if (btnText) btnText.innerText = "Instant Buy: 30 Days Pass — ₹49";
-  } else {
-    c90.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md";
-    c30.className = "cursor-pointer rounded-2xl p-3.5 border-2 border-gray-200 bg-gray-50/50 transition relative";
-    if (btnText) btnText.innerText = "Instant Buy: 90 Days Pass — ₹99";
-  }
+  if (c30) c30.className = planId === '30days' ? on : off;
+  if (c90) c90.className = planId === '30days' ? off : on;
+  if (btnText) btnText.innerText = planId === '30days'
+    ? "Instant Buy: 30 Days Pass — ₹49"
+    : "Instant Buy: 90 Days Pass — ₹99";
 }
 
 async function startInstamojoPayment() {
@@ -1580,4 +1578,17 @@ Object.assign(window, {
   triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
   selectCustomFont, openCategorySheet, closeCategorySheet, pickCategoryFromSheet,
   onPayPhoneInput
+});
+
+// Profile page se aaye links: ?openPricing=true  /  ?cat=Favorites
+document.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const cat = params.get('cat');
+  const wantPricing = params.get('openPricing') === 'true';
+  if (!cat && !wantPricing) return;
+  setTimeout(() => {
+    if (cat) filterCategory(cat);
+    if (wantPricing) openPricingModal();
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }, 350);
 });

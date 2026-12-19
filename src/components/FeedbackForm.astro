@@ -1,0 +1,78 @@
+---
+const { type = 'feedback', withRating = false, buttonText = 'Send Karein', placeholder = 'Apna message likhein...', requireEmail = false } = Astro.props;
+---
+<form id="msgForm" data-type={type} data-require-email={requireEmail ? '1' : '0'} class="space-y-3 not-doc">
+  {withRating && (
+    <div>
+      <label class="block text-xs font-bold text-emerald-800 mb-1">Aapko Posty kaisa laga?</label>
+      <div id="stars" class="flex gap-1.5 text-2xl text-gray-300" role="radiogroup" aria-label="Rating">
+        {[1,2,3,4,5].map((n) => <button type="button" data-v={n} aria-label={`${n} star`} class="star transition active:scale-90"><i class="fas fa-star"></i></button>)}
+      </div>
+    </div>
+  )}
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+    <input id="fName" type="text" maxlength="80" placeholder="Aapka naam (optional)" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-sm outline-none focus:ring-2 focus:ring-emerald-300" />
+    <input id="fEmail" type="email" maxlength="120" placeholder={requireEmail ? 'Email (zaroori)' : 'Email (optional)'} class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-sm outline-none focus:ring-2 focus:ring-emerald-300" />
+  </div>
+  <textarea id="fMsg" rows="5" maxlength="2000" placeholder={placeholder} class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-sm outline-none focus:ring-2 focus:ring-emerald-300 resize-none"></textarea>
+  <input id="fHp" type="text" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
+  <p id="fStatus" class="hidden text-xs font-bold rounded-xl px-3 py-2"></p>
+  <button id="fBtn" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-200 active:scale-95 transition">{buttonText}</button>
+</form>
+
+<script is:inline>
+  (function () {
+    const SUPABASE_URL = "https://kdctpbmwqfmfrmtfvzqq.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6";
+    const form = document.getElementById('msgForm');
+    if (!form) return;
+    const type = form.dataset.type;
+    const needEmail = form.dataset.requireEmail === '1';
+    let rating = 0;
+
+    const stars = document.querySelectorAll('#stars .star');
+    stars.forEach((b) => b.addEventListener('click', () => {
+      rating = Number(b.dataset.v);
+      stars.forEach((s) => s.parentElement && (s.style.color = Number(s.dataset.v) <= rating ? '#f59e0b' : '#d1d5db'));
+    }));
+
+    function show(msg, ok) {
+      const el = document.getElementById('fStatus');
+      el.textContent = msg;
+      el.className = 'text-xs font-bold rounded-xl px-3 py-2 ' + (ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-600 border border-rose-200');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (document.getElementById('fHp').value) return; // bot
+      const name = document.getElementById('fName').value.trim();
+      const email = document.getElementById('fEmail').value.trim();
+      const message = document.getElementById('fMsg').value.trim();
+
+      if (message.length < 5) return show('Message thoda aur detail me likhein (kam se kam 5 akshar).', false);
+      if (needEmail && !/^\S+@\S+\.\S+$/.test(email)) return show('Reply ke liye sahi email daalein.', false);
+      if (email && !/^\S+@\S+\.\S+$/.test(email)) return show('Email sahi nahi lag raha.', false);
+      const last = Number(localStorage.getItem('postyLastMsg') || 0);
+      if (Date.now() - last < 30000) return show('Thodi der baad dobara try karein.', false);
+      if (!window.supabase) return show('Network problem, dobara try karein.', false);
+
+      const btn = document.getElementById('fBtn');
+      btn.disabled = true; btn.style.opacity = '0.7';
+      try {
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const { error } = await sb.from('feedback').insert({
+          type, name: name || null, email: email || null, message,
+          rating: rating || null, page: location.pathname
+        });
+        if (error) throw error;
+        localStorage.setItem('postyLastMsg', String(Date.now()));
+        form.reset(); rating = 0;
+        stars.forEach((s) => (s.style.color = '#d1d5db'));
+        show('✅ Shukriya! Aapka message hum tak pahunch gaya.', true);
+      } catch (err) {
+        show('Send nahi ho paya. Kripya email ya WhatsApp par likhein.', false);
+      }
+      btn.disabled = false; btn.style.opacity = '1';
+    });
+  })();
+</script>

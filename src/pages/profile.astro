@@ -1,165 +1,257 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { BRAND_NAME, SITE_DOMAIN } from '../config.js';
 
 const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
+
+const tint = {
+  rose: 'bg-rose-50 text-rose-500',
+  amber: 'bg-amber-50 text-amber-500',
+  emerald: 'bg-emerald-50 text-emerald-600',
+  sky: 'bg-sky-50 text-sky-600',
+  violet: 'bg-violet-50 text-violet-600',
+  teal: 'bg-teal-50 text-teal-600',
+  gray: 'bg-gray-100 text-gray-500',
+};
+
+const groups = [
+  {
+    title: 'Account',
+    items: [
+      { icon: 'fa-heart', color: 'rose', label: 'Saved Posters', sub: 'Aapke pasandida posters', href: `${baseUrl}?cat=Favorites` },
+      { icon: 'fa-crown', color: 'amber', label: 'Posty Pro Pass', sub: 'Free Account', subId: 'proRowSub', href: `${baseUrl}?openPricing=true` },
+      { icon: 'fa-gift', color: 'emerald', label: 'Refer & Earn', sub: 'Dost invite karo, free Pro pao', action: 'openReferral()' },
+    ],
+  },
+  {
+    title: 'Help & Info',
+    items: [
+      { icon: 'fa-tag', color: 'amber', label: 'Pricing', href: `${baseUrl}pricing/` },
+      { icon: 'fa-info-circle', color: 'sky', label: 'About Us', href: `${baseUrl}about/` },
+      { icon: 'fa-question-circle', color: 'violet', label: 'Help & FAQ', href: `${baseUrl}help/` },
+      { icon: 'fa-headset', color: 'teal', label: 'Contact Us', href: `${baseUrl}contact/` },
+      { icon: 'fa-comment-dots', color: 'emerald', label: 'Send Feedback', href: `${baseUrl}feedback/` },
+    ],
+  },
+  {
+    title: 'Legal',
+    items: [
+      { icon: 'fa-shield-alt', color: 'gray', label: 'Privacy Policy', href: `${baseUrl}privacy-policy/` },
+      { icon: 'fa-file-contract', color: 'gray', label: 'Terms & Conditions', href: `${baseUrl}terms/` },
+      { icon: 'fa-undo-alt', color: 'gray', label: 'Refund Policy', href: `${baseUrl}refund-policy/` },
+    ],
+  },
+];
 ---
 
 <Layout title="My Profile - Posty ✨">
   <style is:global>
-    body {
-      overflow-y: auto !important;
-      height: auto !important;
-      min-height: 100vh !important;
-      overscroll-behavior-y: auto !important;
-    }
+    body { overflow-y: auto !important; height: auto !important; min-height: 100vh !important; overscroll-behavior-y: auto !important; }
+    .sheet { transition: transform .3s cubic-bezier(.22,1,.36,1); }
+    .sheet-backdrop { transition: opacity .3s ease; }
   </style>
 
-  <div class="min-h-screen bg-[#f0fdf4] text-gray-800 font-quicksand pb-36">
-    <div class="max-w-md mx-auto p-4 sm:p-6">
-      
-      <!-- Top Navigation -->
-      <header class="flex items-center justify-between pb-4 border-b border-emerald-100">
-        <a href={baseUrl} class="w-9 h-9 rounded-full bg-white border border-emerald-100 shadow-sm flex items-center justify-center text-emerald-600 hover:scale-105 active:scale-95 transition">
+  <div class="min-h-screen bg-[#f0fdf4] text-gray-800 font-quicksand pb-12">
+    <div class="max-w-md mx-auto">
+
+      <!-- Top bar -->
+      <header class="sticky top-0 z-30 bg-emerald-50/90 backdrop-blur-md border-b border-emerald-100 px-4 py-3 flex items-center gap-3">
+        <a href={baseUrl} aria-label="Back" class="w-9 h-9 rounded-full bg-white border border-emerald-100 shadow-sm flex items-center justify-center text-emerald-600 active:scale-95 transition">
           <i class="fas fa-arrow-left text-sm"></i>
         </a>
-        <h1 class="text-base font-extrabold text-emerald-900">My Profile ✨</h1>
-        <button id="saveTopBtn" class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-md shadow-emerald-200 hover:scale-105 active:scale-95 transition">
-          Save
-        </button>
+        <h1 class="text-base font-extrabold text-emerald-900">Profile</h1>
       </header>
 
-      <!-- GOOGLE SIGN IN CARD (Sirf bina login wale users ke liye cloud sync prompt) -->
-      <div id="loginPromptCard" class="cute-card p-5 mt-4 border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 text-center shadow-sm">
-        <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-2 shadow-sm border border-emerald-100">
-          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-6 h-6" alt="Google" />
-        </div>
-        <h2 class="text-sm font-bold text-emerald-950">Google Account se Jodein</h2>
-        <p class="text-[11px] text-emerald-700/80 mb-3 mt-0.5">Apna naam, photo aur Mobile No cloud par save rakhne ke liye sign in karein.</p>
-        <button id="googleLoginBtn" type="button" class="w-full py-2.5 px-4 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl shadow-sm flex items-center justify-center gap-2 text-xs font-bold text-gray-700 active:scale-95 transition cursor-pointer">
-          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-4 h-4" alt="G" />
-          <span id="googleLoginBtnText">Continue with Google</span>
-        </button>
-      </div>
-
-      <!-- Profile Avatar & Details Card -->
-      <div class="cute-card p-5 mt-4 border border-emerald-100">
-        
-        <!-- Avatar Section -->
-        <div class="flex flex-col items-center mb-4">
-          <div class="relative cursor-pointer group" onclick="document.getElementById('profilePicInput').click()" title="Photo Badlein">
-            <img id="profileAvatar" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow-md bg-white" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Guest" alt="Avatar" />
-            <div class="absolute bottom-0 right-0 bg-emerald-500 text-white rounded-full p-1.5 shadow-md border-2 border-white">
-              <i class="fas fa-camera text-[10px]"></i>
-            </div>
-            <button type="button" id="cropTriggerBtn" class="absolute bottom-0 -left-1 bg-white text-emerald-600 shadow-md rounded-full w-7 h-7 flex items-center justify-center border border-emerald-100 hover:bg-emerald-50 transition" title="Adjust / Crop Photo">
-              <i class="fas fa-crop text-xs"></i>
-            </button>
-          </div>
-          <input type="file" id="profilePicInput" accept="image/*" class="hidden" />
-
-          <!-- Email & Plan Status -->
-          <div class="text-center mt-2">
-            <span id="planBadge" class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full mb-1">
-              Free Plan
-            </span>
-            <p id="userEmailText" class="text-xs text-gray-400 font-mono">Guest Mode (Device Saved)</p>
-          </div>
-        </div>
-
-        <!-- Form Fields -->
-        <div class="space-y-3">
-          <div>
-            <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Your Name</label>
-            <input type="text" id="nameInput" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-sm font-bold text-emerald-900 outline-none focus:ring-2 focus:ring-emerald-300 transition" placeholder="Aapka Naam" oninput="this.value = this.value.replace(/\b\w/g, c => c.toUpperCase())" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Profession / Kaam</label>
-              <input type="text" id="professionInput" class="w-full px-3 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-300 transition" placeholder="e.g. Graphic Designer" />
-            </div>
-            <div>
-              <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">WhatsApp / Mobile</label>
-              <input type="tel" id="contactInput" class="w-full px-3 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-300 transition" placeholder="Mobile No." />
-            </div>
-          </div>
-
-          <!-- Follow Me Toggle -->
-          <div class="flex items-center justify-between p-2.5 bg-emerald-50/40 rounded-xl border border-emerald-100/60 mt-1">
-            <label class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-              <i class="fas fa-users text-emerald-500"></i> Posters par 'Follow Me' dikhayein
-            </label>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="socialsToggle" class="sr-only peer" checked />
-              <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
-            </label>
-          </div>
-
-          <!-- Social Handles -->
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <div class="relative">
-              <i class="fab fa-instagram absolute left-3 top-3 text-emerald-400 text-xs"></i>
-              <input type="text" id="instaInput" class="w-full pl-8 pr-2 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none" placeholder="@insta" />
-            </div>
-            <div class="relative">
-              <i class="fab fa-twitter absolute left-3 top-3 text-emerald-400 text-xs"></i>
-              <input type="text" id="twitterInput" class="w-full pl-8 pr-2 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none" placeholder="@twitter" />
-            </div>
-            <div class="col-span-2 relative">
-              <i class="fab fa-facebook-f absolute left-3 top-3 text-emerald-400 text-xs"></i>
-              <input type="text" id="fbInput" class="w-full pl-8 pr-2 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none" placeholder="Facebook ID / Page" />
-            </div>
-          </div>
-        </div>
-
-        <button id="saveCardBtn" class="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-white py-2.5 rounded-xl font-bold text-xs shadow-md shadow-emerald-200 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
-          <i class="fas fa-check"></i> <span>Profile Changes Save Karein</span>
-        </button>
-      </div>
-
-      <!-- Referrals / Pro Upgrade Card -->
-      <div id="proPassCard" class="cute-card p-4 mt-4 border border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-sm">
-              <i class="fas fa-crown"></i>
-            </div>
-            <div>
-              <h3 class="text-xs font-bold text-emerald-950">Posty Pro Pass</h3>
-              <p id="subExpiryInfo" class="text-[10px] text-gray-500">Free Account</p>
-            </div>
-          </div>
-          <a href={`${baseUrl}?openPricing=true`} class="bg-gradient-to-r from-amber-500 to-rose-500 text-white px-3 py-1.5 rounded-xl text-[11px] font-bold shadow-sm hover:scale-105 active:scale-95 transition">
-            View Pass
-          </a>
-        </div>
-      </div>
-
-      <!-- Account Settings (Clear & Logout Actions) -->
-      <div id="accountSettingsCard" class="cute-card p-4 mt-4 border border-red-100 space-y-3 mb-10">
-        <h4 class="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-1">Account Settings</h4>
-        
-        <!-- Logout Button -->
-        <button id="logoutBtn" type="button" class="w-full py-3 px-3.5 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl text-xs font-bold flex items-center justify-between border border-gray-200 active:scale-95 transition cursor-pointer">
-          <span class="flex items-center gap-2">
-            <i class="fas fa-sign-out-alt text-gray-400"></i> Data Clear / Logout Karein
+      <!-- Hero: photo, name, details, edit -->
+      <section class="px-4 pt-6 pb-5 text-center">
+        <div class="relative w-32 h-32 mx-auto cursor-pointer" onclick="document.getElementById('profilePicInput').click()" title="Photo badlein">
+          <img id="profileAvatar" class="w-32 h-32 rounded-full object-cover border-4 border-white shadow-lg bg-white" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Guest" alt="Profile photo" />
+          <span class="absolute bottom-1 right-1 w-9 h-9 bg-emerald-500 text-white rounded-full flex items-center justify-center shadow-md border-2 border-white">
+            <i class="fas fa-camera text-sm"></i>
           </span>
-          <i class="fas fa-chevron-right text-[10px] text-gray-400"></i>
-        </button>
+        </div>
+        <input type="file" id="profilePicInput" accept="image/*" class="hidden" />
 
-        <!-- Delete Account Button (Sirf Google Logged In user ke liye) -->
-        <button id="deleteBtn" type="button" class="w-full py-3 px-3.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold flex items-center justify-between border border-red-200 active:scale-95 transition cursor-pointer hidden">
-          <span class="flex items-center gap-2">
-            <i class="fas fa-trash-alt text-red-500"></i> Permanent Account Delete Karein
-          </span>
-          <span class="text-[9px] bg-red-200 text-red-800 font-extrabold px-2 py-0.5 rounded-full">Permanent</span>
+        <h2 id="hdrName" class="text-2xl font-extrabold text-emerald-950 mt-4">Guest User</h2>
+        <p id="hdrExtra" class="text-sm text-emerald-700 font-semibold mt-0.5">Apna profile set karein</p>
+        <p id="hdrContactWrap" class="hidden text-sm text-gray-500 mt-1"><i class="fab fa-whatsapp text-[#25D366] mr-1"></i><span id="hdrContact"></span></p>
+        <p id="userEmailText" class="text-xs text-gray-400 mt-1 break-all">Guest Mode (Device Saved)</p>
+
+        <span id="planBadge" class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full mt-2">Free Plan</span>
+
+        <div class="mt-4">
+          <button id="editProfileBtn" type="button" onclick="openEdit()" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-bold shadow-md shadow-emerald-200 active:scale-95 transition">
+            <i class="fas fa-pen text-xs"></i> Edit Profile
+          </button>
+        </div>
+      </section>
+
+      <!-- Guest login prompt -->
+      <div id="loginPromptCard" class="mx-4 mb-4 p-3.5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 flex items-center gap-3">
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-bold text-emerald-950">Google se login karein</p>
+          <p class="text-[11px] text-emerald-700/80">Profile aur Pro Pass sabhi devices par sync honge.</p>
+        </div>
+        <button id="googleLoginBtn" type="button" class="bg-white border border-gray-200 px-3 py-2 rounded-xl shadow-sm flex items-center gap-1.5 text-[11px] font-bold text-gray-700 active:scale-95 transition shrink-0">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-3.5 h-3.5" alt="G" />
+          <span id="googleLoginBtnText">Sign in</span>
         </button>
       </div>
 
+      <!-- Menu groups -->
+      {groups.map((g) => (
+        <section class="mx-4 mb-4">
+          <h3 class="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-2 mb-1.5">{g.title}</h3>
+          <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm divide-y divide-emerald-50 overflow-hidden">
+            {g.items.map((item) => {
+              const Tag = item.href ? 'a' : 'button';
+              const attrs = item.href ? { href: item.href } : { type: 'button', onclick: item.action };
+              return (
+                <Tag {...attrs} class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-emerald-50/60 active:bg-emerald-50 transition">
+                  <span class={`w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 ${tint[item.color]}`}><i class={`fas ${item.icon}`}></i></span>
+                  <span class="flex-1 min-w-0">
+                    <span class="block text-[13px] font-bold text-gray-800">{item.label}</span>
+                    {item.sub && <span id={item.subId} class="block text-[11px] text-gray-400 truncate">{item.sub}</span>}
+                  </span>
+                  <i class="fas fa-chevron-right text-[10px] text-gray-300"></i>
+                </Tag>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <!-- Logout / Delete -->
+      <section class="mx-4 mb-2">
+        <div class="bg-white rounded-2xl border border-red-100 shadow-sm divide-y divide-red-50 overflow-hidden">
+          <button id="logoutBtn" type="button" class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 active:bg-gray-50 transition">
+            <span class="w-9 h-9 rounded-xl bg-gray-100 text-gray-500 flex items-center justify-center text-sm shrink-0"><i class="fas fa-sign-out-alt"></i></span>
+            <span id="logoutLabel" class="flex-1 text-[13px] font-bold text-gray-700">Logout</span>
+          </button>
+          <button id="deleteBtn" type="button" class="hidden w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-red-50 active:bg-red-50 transition">
+            <span class="w-9 h-9 rounded-xl bg-red-50 text-red-500 flex items-center justify-center text-sm shrink-0"><i class="fas fa-trash-alt"></i></span>
+            <span class="flex-1 text-[13px] font-bold text-red-600">Delete Account</span>
+            <span class="text-[9px] bg-red-100 text-red-700 font-extrabold px-2 py-0.5 rounded-full">Permanent</span>
+          </button>
+        </div>
+      </section>
+
+      <p class="text-center text-[11px] text-gray-400 mt-5">{BRAND_NAME} • {SITE_DOMAIN}</p>
     </div>
   </div>
+
+  <!-- ===== Edit Profile bottom sheet ===== -->
+  <div id="editBackdrop" onclick="closeEdit()" class="sheet-backdrop fixed inset-0 bg-emerald-950/40 backdrop-blur-sm z-[200] opacity-0 pointer-events-none"></div>
+  <div id="editSheet" role="dialog" aria-label="Edit profile" class="sheet fixed left-0 right-0 bottom-0 z-[201] bg-white rounded-t-[28px] shadow-2xl translate-y-full max-h-[92dvh] flex flex-col max-w-md mx-auto">
+    <div class="pt-3 pb-1 flex justify-center" onclick="closeEdit()"><span class="w-10 h-1.5 rounded-full bg-emerald-200"></span></div>
+    <div class="px-5 pb-2 flex items-center justify-between">
+      <h3 class="text-base font-extrabold text-emerald-900">Edit Profile</h3>
+      <button onclick="closeEdit()" aria-label="Close" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center"><i class="fas fa-times text-sm"></i></button>
+    </div>
+
+    <div class="px-5 pb-4 overflow-y-auto space-y-3">
+      <button type="button" id="cropTriggerBtn" class="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-100">
+        <i class="fas fa-crop-alt"></i> Photo adjust / crop karein
+      </button>
+
+      <div>
+        <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Your Name</label>
+        <input type="text" id="nameInput" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-sm font-bold text-emerald-900 outline-none focus:ring-2 focus:ring-emerald-300 transition" placeholder="Aapka Naam" oninput="this.value = this.value.replace(/\b\w/g, c => c.toUpperCase())" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">Profession / Kaam</label>
+          <input type="text" id="professionInput" class="w-full px-3 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-300 transition" placeholder="e.g. Graphic Designer" />
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">WhatsApp / Mobile</label>
+          <input type="tel" id="contactInput" class="w-full px-3 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none focus:ring-2 focus:ring-emerald-300 transition" placeholder="Mobile No." />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-2.5 bg-emerald-50/40 rounded-xl border border-emerald-100/60">
+        <label for="socialsToggle" class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+          <i class="fas fa-users text-emerald-500"></i> Posters par 'Follow Me' dikhayein
+        </label>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="socialsToggle" class="sr-only peer" checked />
+          <div class="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="relative">
+          <i class="fab fa-instagram absolute left-3 top-3 text-emerald-400 text-xs"></i>
+          <input type="text" id="instaInput" class="w-full pl-8 pr-2 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none" placeholder="@insta" />
+        </div>
+        <div class="relative">
+          <i class="fab fa-twitter absolute left-3 top-3 text-emerald-400 text-xs"></i>
+          <input type="text" id="twitterInput" class="w-full pl-8 pr-2 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none" placeholder="@twitter" />
+        </div>
+        <div class="col-span-2 relative">
+          <i class="fab fa-facebook-f absolute left-3 top-3 text-emerald-400 text-xs"></i>
+          <input type="text" id="fbInput" class="w-full pl-8 pr-2 py-2 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 outline-none" placeholder="Facebook ID / Page" />
+        </div>
+      </div>
+    </div>
+
+    <div class="px-5 py-3 border-t border-emerald-50">
+      <button id="saveCardBtn" type="button" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white py-3 rounded-xl font-bold text-sm shadow-md shadow-emerald-200 active:scale-95 transition flex items-center justify-center gap-2">
+        <i class="fas fa-check"></i> <span>Save Karein</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Refer & Earn bottom sheet ===== -->
+  <div id="refBackdrop" onclick="closeReferral()" class="sheet-backdrop fixed inset-0 bg-emerald-950/40 backdrop-blur-sm z-[200] opacity-0 pointer-events-none"></div>
+  <div id="refSheet" role="dialog" aria-label="Refer and earn" class="sheet fixed left-0 right-0 bottom-0 z-[201] bg-white rounded-t-[28px] shadow-2xl translate-y-full max-h-[92dvh] overflow-y-auto max-w-md mx-auto">
+    <div class="pt-3 pb-1 flex justify-center" onclick="closeReferral()"><span class="w-10 h-1.5 rounded-full bg-emerald-200"></span></div>
+    <div class="px-5 pb-6">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h3 class="text-base font-extrabold text-emerald-900">Refer & Earn 🎁</h3>
+          <p id="refStatusMsg" class="text-[11px] text-emerald-700 font-medium">Sirf 2 dost invite karte hi 7 din Pro free!</p>
+        </div>
+        <span id="refCountText" class="text-xs font-extrabold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 shrink-0">0 / 10</span>
+      </div>
+
+      <div class="w-full bg-emerald-50 rounded-full h-2.5 mb-3 border border-emerald-100 overflow-hidden">
+        <div id="refProgressBar" class="bg-gradient-to-r from-emerald-500 to-teal-500 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-4">
+        <div id="ms-1" class="bg-white border border-emerald-200 rounded-xl p-2 text-center transition">
+          <span class="text-[9px] font-bold text-gray-500 uppercase block">2 Friends</span>
+          <p class="text-[11px] font-extrabold text-emerald-600 mt-0.5">7 Din PRO</p>
+          <span class="ms-badge text-[8px] font-bold text-gray-400 block mt-0.5">Target</span>
+        </div>
+        <div id="ms-2" class="bg-white border border-emerald-200 rounded-xl p-2 text-center transition">
+          <span class="text-[9px] font-bold text-gray-500 uppercase block">5 Friends</span>
+          <p class="text-[11px] font-extrabold text-teal-600 mt-0.5">30 Din PRO</p>
+          <span class="ms-badge text-[8px] font-bold text-gray-400 block mt-0.5">Target</span>
+        </div>
+        <div id="ms-3" class="bg-white border border-emerald-200 rounded-xl p-2 text-center transition">
+          <span class="text-[9px] font-bold text-gray-500 uppercase block">10 Friends</span>
+          <p class="text-[11px] font-extrabold text-amber-600 mt-0.5">90 Din PRO</p>
+          <span class="ms-badge text-[8px] font-bold text-gray-400 block mt-0.5">Target</span>
+        </div>
+      </div>
+
+      <button type="button" onclick="shareReferral()" class="w-full py-3 rounded-xl bg-[#25D366] text-white font-bold text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2">
+        <i class="fab fa-whatsapp text-base"></i> WhatsApp par Link Share Karein
+      </button>
+      <button type="button" onclick="copyReferral()" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-100 active:scale-95 transition flex items-center justify-center gap-2">
+        <i class="fas fa-link"></i> <span id="copyRefText">Link Copy Karein</span>
+      </button>
+      <p class="text-[10px] text-emerald-700/80 text-center mt-2">Jab aapke dost link par click karke Google Login karenge, Pro apne aap activate ho jayega!</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-8 z-[500] bg-emerald-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 max-w-[90vw] text-center"></div>
 
   <!-- Image Cropper Modal -->
   <div id="cropperModal" class="fixed inset-0 bg-black/80 z-[1100] hidden flex flex-col items-center justify-center p-4">
@@ -168,7 +260,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
         <h3 class="text-emerald-600 font-bold text-sm">Adjust Photo</h3>
       </div>
       <div class="flex-1 bg-gray-50 relative w-full min-h-0 overflow-hidden p-6 flex items-center justify-center touch-none">
-        <img id="imageToCrop" src="" class="max-w-full max-h-full block object-contain" crossorigin="anonymous" />
+        <img id="imageToCrop" src="" alt="" class="max-w-full max-h-full block object-contain" crossorigin="anonymous" />
       </div>
       <div class="p-3 border-t border-gray-100 bg-white flex-shrink-0 z-10 flex gap-2">
         <button id="cropCancelBtn" type="button" class="flex-1 py-2 rounded-xl bg-gray-100 text-gray-500 font-bold text-xs">Skip</button>
@@ -178,128 +270,143 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   </div>
 
   <script is:inline define:vars={{ baseUrl }}>
-    // ⚠️ APNI APP.JS KI WORKING KEYS YAHAN DALEIN:
     const SUPABASE_URL = "https://kdctpbmwqfmfrmtfvzqq.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6";
-
+    const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6";
     const DEFAULT_GUEST_AVATAR = "https://api.dicebear.com/7.x/avataaars/svg?seed=Guest";
+    const $ = (id) => document.getElementById(id);
 
     let sb = null;
     let cropper = null;
     let currentUser = null;
+    let lastUid = null;
 
-    let userState = {
-      name: "",
-      extra: "",
-      contact: "",
-      pic: DEFAULT_GUEST_AVATAR,
-      socials: {
-        visible: true,
-        insta: { val: "", visible: true },
-        twitter: { val: "", visible: true },
-        fb: { val: "", visible: true }
-      }
-    };
-
-    document.addEventListener('DOMContentLoaded', async () => {
-      // 1. SABSE PEHLE: Local storage se saved details form me bhar do (Chahe Google Login ho ya na ho!)
-      loadLocalProfile();
-
-      // 2. Supabase Check
-      if (window.supabase) {
-        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        try {
-          const { data: { session } } = await sb.auth.getSession();
-          currentUser = session?.user || null;
-          updateAuthUI(currentUser);
-        } catch (e) {
-          updateAuthUI(null);
-        }
-
-        sb.auth.onAuthStateChange((_event, session) => {
-          currentUser = session?.user || null;
-          updateAuthUI(currentUser);
-        });
-      } else {
-        updateAuthUI(null);
-      }
-
-      // 3. Button Listeners
-      document.getElementById('googleLoginBtn')?.addEventListener('click', handleGoogleLogin);
-      document.getElementById('logoutBtn')?.addEventListener('click', handleLogout);
-      document.getElementById('deleteBtn')?.addEventListener('click', handleDeleteAccount);
-      document.getElementById('saveTopBtn')?.addEventListener('click', saveUserProfile);
-      document.getElementById('saveCardBtn')?.addEventListener('click', saveUserProfile);
-      document.getElementById('cropTriggerBtn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        initManualCrop();
-      });
-      document.getElementById('cropCancelBtn')?.addEventListener('click', cancelCrop);
-      document.getElementById('cropSaveBtn')?.addEventListener('click', performCrop);
-      document.getElementById('profilePicInput')?.addEventListener('change', handleFileSelect);
+    const freshState = () => ({
+      name: "", extra: "", contact: "", pic: DEFAULT_GUEST_AVATAR,
+      socials: { visible: true, insta: { val: "", visible: true }, twitter: { val: "", visible: true }, fb: { val: "", visible: true } }
     });
+    let userState = freshState();
 
-    // Form me saved data bharta hai
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => t.classList.add('opacity-0'), 2400);
+    }
+
+    // ---------- Sheets ----------
+    function openSheet(sheetId, backdropId) {
+      $(sheetId).classList.remove('translate-y-full');
+      $(backdropId).classList.remove('opacity-0', 'pointer-events-none');
+    }
+    function closeSheet(sheetId, backdropId) {
+      $(sheetId).classList.add('translate-y-full');
+      $(backdropId).classList.add('opacity-0', 'pointer-events-none');
+    }
+    function openEdit() { fillForm(); openSheet('editSheet', 'editBackdrop'); }
+    function closeEdit() { closeSheet('editSheet', 'editBackdrop'); }
+    function openReferral() {
+      openSheet('refSheet', 'refBackdrop');
+      if (currentUser) loadReferralStats();
+      else $('refStatusMsg').textContent = 'Pehle Google se login karein, phir link share kar paayenge.';
+    }
+    function closeReferral() { closeSheet('refSheet', 'refBackdrop'); }
+
+    // ---------- Profile data ----------
     function loadLocalProfile() {
+      userState = freshState();
       const saved = localStorage.getItem('aestheticUser');
       if (saved) {
         try {
-          const parsed = JSON.parse(saved);
-          userState = { ...userState, ...parsed };
+          const p = JSON.parse(saved);
+          userState = { ...userState, ...p, socials: { ...userState.socials, ...(p.socials || {}) } };
         } catch (e) {}
       }
-
-      document.getElementById('nameInput').value = userState.name || '';
-      document.getElementById('professionInput').value = userState.extra || '';
-      document.getElementById('contactInput').value = userState.contact || '';
-      document.getElementById('profileAvatar').src = userState.pic || DEFAULT_GUEST_AVATAR;
-
-      const soc = userState.socials || {};
-      document.getElementById('socialsToggle').checked = soc.visible !== undefined ? soc.visible : true;
-      document.getElementById('instaInput').value = soc.insta?.val || '';
-      document.getElementById('twitterInput').value = soc.twitter?.val || '';
-      document.getElementById('fbInput').value = soc.fb?.val || '';
+      renderHeader();
     }
 
+    function renderHeader() {
+      $('hdrName').textContent = userState.name || 'Guest User';
+      $('hdrExtra').textContent = userState.extra || 'Apna profile set karein';
+      $('hdrContactWrap').classList.toggle('hidden', !userState.contact);
+      $('hdrContact').textContent = userState.contact || '';
+      $('profileAvatar').src = userState.pic || DEFAULT_GUEST_AVATAR;
+    }
+
+    function fillForm() {
+      const soc = userState.socials || {};
+      $('nameInput').value = userState.name || '';
+      $('professionInput').value = userState.extra || '';
+      $('contactInput').value = userState.contact || '';
+      $('socialsToggle').checked = soc.visible !== undefined ? soc.visible : true;
+      $('instaInput').value = soc.insta?.val || '';
+      $('twitterInput').value = soc.twitter?.val || '';
+      $('fbInput').value = soc.fb?.val || '';
+    }
+
+    async function syncCloud() {
+      if (!sb || !currentUser) return;
+      try {
+        await sb.auth.updateUser({
+          data: {
+            custom_name: userState.name, custom_extra: userState.extra, custom_contact: userState.contact,
+            custom_pic: userState.pic, custom_socials: userState.socials
+          }
+        });
+      } catch (err) { console.warn('Cloud save error:', err); }
+    }
+
+    async function saveUserProfile() {
+      const name = $('nameInput').value.trim();
+      if (!name) { toast('Kripya apna naam daalein!'); $('nameInput').focus(); return; }
+
+      userState.name = name;
+      userState.extra = $('professionInput').value.trim() || 'Poster Artist';
+      userState.contact = $('contactInput').value.trim();
+      userState.socials = {
+        visible: $('socialsToggle').checked,
+        insta: { val: $('instaInput').value.trim(), visible: true },
+        twitter: { val: $('twitterInput').value.trim(), visible: true },
+        fb: { val: $('fbInput').value.trim(), visible: true }
+      };
+      localStorage.setItem('aestheticUser', JSON.stringify(userState));
+      renderHeader();
+      closeEdit();
+      toast('✅ Profile save ho gaya!');
+      syncCloud();
+    }
+
+    // ---------- Auth / plan ----------
     function updateAuthUI(user) {
-      const loginCard = document.getElementById('loginPromptCard');
-      const deleteBtn = document.getElementById('deleteBtn');
-      const emailText = document.getElementById('userEmailText');
+      const loginCard = $('loginPromptCard');
+      const deleteBtn = $('deleteBtn');
+      const emailText = $('userEmailText');
+      const logoutLabel = $('logoutLabel');
 
       if (user) {
-        // === USER IS LOGGED IN WITH GOOGLE ===
-        loginCard?.classList.add('hidden');
-        deleteBtn?.classList.remove('hidden');
+        loginCard.classList.add('hidden');
+        deleteBtn.classList.remove('hidden');
+        logoutLabel.textContent = 'Logout';
+        emailText.textContent = user.email || user.user_metadata?.full_name || 'Google User';
 
-        emailText.innerText = user.email || user.user_metadata?.full_name || 'Google User';
-        fetchPlanInfo(user.id);
-
-        // Google metadata se details merge karein
         const meta = user.user_metadata || {};
         const googleName = meta.custom_name || meta.full_name || meta.name || '';
         const googlePic = meta.custom_pic || meta.avatar_url || meta.picture || '';
-        const googleExtra = meta.custom_extra || meta.profession || '';
-        const googleContact = meta.custom_contact || meta.phone || '';
-
         if (!userState.name && googleName) userState.name = googleName;
         if ((!userState.pic || userState.pic === DEFAULT_GUEST_AVATAR) && googlePic) userState.pic = googlePic;
-        if (!userState.extra && googleExtra) userState.extra = googleExtra;
-        if (!userState.contact && googleContact) userState.contact = googleContact;
-
-        // Form update karein
-        document.getElementById('nameInput').value = userState.name || '';
-        document.getElementById('professionInput').value = userState.extra || '';
-        document.getElementById('contactInput').value = userState.contact || '';
-        document.getElementById('profileAvatar').src = userState.pic || DEFAULT_GUEST_AVATAR;
-
+        if (!userState.extra && (meta.custom_extra || meta.profession)) userState.extra = meta.custom_extra || meta.profession;
+        if (!userState.contact && (meta.custom_contact || meta.phone)) userState.contact = meta.custom_contact || meta.phone;
         localStorage.setItem('aestheticUser', JSON.stringify(userState));
+        renderHeader();
+        fetchPlanInfo(user.id);
       } else {
-        // === GUEST / MANUAL USER (NO GOOGLE) ===
-        loginCard?.classList.remove('hidden');
-        deleteBtn?.classList.add('hidden');
-
-        emailText.innerText = "Guest Mode (Device Saved)";
-        // YAHAN FORM KO KABHI SAAF NAHI KARNA! Local profile waise hi dikhegi!
+        loginCard.classList.remove('hidden');
+        deleteBtn.classList.add('hidden');
+        logoutLabel.textContent = 'Data Clear Karein';
+        emailText.textContent = 'Guest Mode (Device Saved)';
+        $('planBadge').textContent = 'Free Plan';
+        $('planBadge').className = 'inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full mt-2';
+        $('proRowSub').textContent = 'Free Account';
         loadLocalProfile();
       }
     }
@@ -307,194 +414,181 @@ const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6";
     async function fetchPlanInfo(userId) {
       if (!sb || !userId) return;
       const { data } = await sb.from('subscriptions').select('plan, pro_until').eq('user_id', userId).maybeSingle();
-      const badge = document.getElementById('planBadge');
-      const info = document.getElementById('subExpiryInfo');
-
+      const badge = $('planBadge');
+      const info = $('proRowSub');
       if (data && Number(data.pro_until || 0) > Date.now()) {
-        const days = Math.ceil((Number(data.pro_until) - Date.now()) / (1000 * 60 * 60 * 24));
-        badge.innerText = `PRO PASS 👑`;
-        badge.className = "inline-flex items-center gap-1 bg-amber-100 text-amber-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full mb-1 border border-amber-300";
-        if (info) info.innerText = `Active • ${days} din bache hain`;
+        const days = Math.ceil((Number(data.pro_until) - Date.now()) / 86400000);
+        badge.textContent = 'PRO PASS 👑';
+        badge.className = 'inline-flex items-center gap-1 bg-amber-100 text-amber-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full mt-2 border border-amber-300';
+        info.textContent = `Active • ${days} din bache hain`;
       } else {
-        badge.innerText = `Free Plan`;
-        badge.className = "inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full mb-1";
-        if (info) info.innerText = `Free Account (Upgrade to unlock all)`;
+        badge.textContent = 'Free Plan';
+        badge.className = 'inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full mt-2';
+        info.textContent = 'Free Account • Upgrade karein';
       }
     }
 
     async function handleGoogleLogin() {
-      if (!sb) {
-        alert("Supabase initialize nahi ho paya!");
-        return;
-      }
-      const btnText = document.getElementById('googleLoginBtnText');
-      if (btnText) btnText.innerText = "Connecting to Google...";
-
+      if (!sb) { toast('Supabase load nahi hua, page refresh karein.'); return; }
+      $('googleLoginBtnText').textContent = 'Connecting...';
       const { error } = await sb.auth.signInWithOAuth({
         provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}${baseUrl}`
-        }
+        options: { redirectTo: `${window.location.origin}${baseUrl}` }
       });
-      if (error) {
-        alert("Google Login error: " + error.message);
-        if (btnText) btnText.innerText = "Continue with Google";
-      }
+      if (error) { toast('Login error: ' + error.message); $('googleLoginBtnText').textContent = 'Sign in'; }
     }
 
-    async function saveUserProfile() {
-      const name = document.getElementById('nameInput').value.trim();
-      if (!name) {
-        alert("Kripya apna naam daalein!");
-        return;
-      }
-
-      userState.name = name;
-      userState.extra = document.getElementById('professionInput').value.trim() || "Poster Artist";
-      userState.contact = document.getElementById('contactInput').value.trim() || "";
-
-      userState.socials = {
-        visible: document.getElementById('socialsToggle').checked,
-        insta: { val: document.getElementById('instaInput').value.trim(), visible: true },
-        twitter: { val: document.getElementById('twitterInput').value.trim(), visible: true },
-        fb: { val: document.getElementById('fbInput').value.trim(), visible: true }
-      };
-
-      // 1. Local Storage me save karein (Offline / Manual users ke liye)
-      localStorage.setItem('aestheticUser', JSON.stringify(userState));
-
-      // 2. Agar user Google logged in hai toh Cloud me bhi permanently save karein!
-      if (sb && currentUser) {
-        try {
-          await sb.auth.updateUser({
-            data: {
-              custom_name: userState.name,
-              custom_extra: userState.extra,
-              custom_contact: userState.contact,
-              custom_pic: userState.pic,
-              custom_socials: userState.socials
-            }
-          });
-        } catch (err) {
-          console.warn("Cloud save error:", err);
-        }
-      }
-
-      alert("✅ Profile changes safaltapoorvak save ho gaye!");
-      window.location.href = baseUrl;
+    // ---------- Referral ----------
+    async function loadReferralStats() {
+      if (!sb || !currentUser) return;
+      const { count, error } = await sb.from('referrals').select('*', { count: 'exact', head: true }).eq('referrer_id', currentUser.id);
+      if (error) return;
+      const total = count || 0;
+      $('refCountText').textContent = `${Math.min(total, 10)} / 10`;
+      $('refProgressBar').style.width = `${Math.min(100, (total / 10) * 100)}%`;
+      [[1, 2], [2, 5], [3, 10]].forEach(([i, need]) => {
+        const box = $('ms-' + i);
+        const ok = total >= need;
+        box.classList.toggle('bg-emerald-100', ok);
+        box.classList.toggle('border-emerald-500', ok);
+        const b = box.querySelector('.ms-badge');
+        b.textContent = ok ? '✅ UNLOCKED' : 'Target';
+        b.className = 'ms-badge text-[8px] font-bold block mt-0.5 ' + (ok ? 'text-emerald-700' : 'text-gray-400');
+      });
+      const msg = $('refStatusMsg');
+      if (total < 2) msg.textContent = `Sirf ${2 - total} dost aur invite karein -> 7 Din Pro Free!`;
+      else if (total < 5) msg.textContent = `Sirf ${5 - total} dost aur invite karein -> 30 Din Pro Free!`;
+      else if (total < 10) msg.textContent = `Sirf ${10 - total} dost aur invite karein -> 90 Din Pro Free!`;
+      else msg.textContent = '🎉 Mubarak ho! Saare 3 Free Pro Milestones Unlock Ho Gaye!';
     }
 
+    const referralLink = () => `${window.location.origin}${baseUrl}?ref=${currentUser.id}`;
+
+    async function shareReferral() {
+      if (!currentUser) { await handleGoogleLogin(); return; }
+      const msg = `Apni photo aur naam wala Good Morning, Bhakti & Festival Poster 5 second me FREE banayein! 👇✨\n\n${referralLink()}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    async function copyReferral() {
+      if (!currentUser) { await handleGoogleLogin(); return; }
+      try {
+        await navigator.clipboard.writeText(referralLink());
+        $('copyRefText').textContent = '✅ Copy ho gaya!';
+        setTimeout(() => ($('copyRefText').textContent = 'Link Copy Karein'), 2000);
+      } catch (e) { toast('Copy nahi ho paya'); }
+    }
+
+    // ---------- Photo / crop ----------
     function handleFileSelect(event) {
       const file = event.target.files[0];
       if (file) {
         const reader = new FileReader();
-        reader.onload = (e) => {
-          openCropper(e.target.result);
-        };
+        reader.onload = (e) => openCropper(e.target.result);
         reader.readAsDataURL(file);
       }
       event.target.value = '';
     }
 
-    function initManualCrop() {
-      openCropper(userState.pic || DEFAULT_GUEST_AVATAR);
-    }
-
     function openCropper(imageSrc) {
-      const modal = document.getElementById('cropperModal');
-      const image = document.getElementById('imageToCrop');
-      if (image && modal) {
-        image.src = imageSrc;
-        modal.classList.remove('hidden');
-        if (cropper) cropper.destroy();
-        cropper = new window.Cropper(image, {
-          aspectRatio: 1, viewMode: 1, dragMode: 'move', autoCropArea: 0.8,
-          restore: false, guides: false, center: true, highlight: false,
-          cropBoxMovable: false, cropBoxResizable: false, toggleDragModeOnDblclick: false,
-          ready() { if (this.cropper) this.cropper.reset(); }
-        });
-      }
+      const modal = $('cropperModal');
+      const image = $('imageToCrop');
+      if (!image || !modal) return;
+      closeEdit();
+      image.src = imageSrc;
+      modal.classList.remove('hidden');
+      if (cropper) cropper.destroy();
+      cropper = new window.Cropper(image, {
+        aspectRatio: 1, viewMode: 1, dragMode: 'move', autoCropArea: 0.8,
+        restore: false, guides: false, center: true, highlight: false,
+        cropBoxMovable: false, cropBoxResizable: false, toggleDragModeOnDblclick: false,
+        ready() { if (this.cropper) this.cropper.reset(); }
+      });
     }
 
     function cancelCrop() {
-      document.getElementById('cropperModal')?.classList.add('hidden');
+      $('cropperModal').classList.add('hidden');
       if (cropper) { cropper.destroy(); cropper = null; }
     }
 
     function performCrop() {
       if (!cropper) return;
       const canvas = cropper.getCroppedCanvas({ width: 300, height: 300 });
-      const dataUrl = canvas.toDataURL('image/png');
-      userState.pic = dataUrl;
-      document.getElementById('profileAvatar').src = dataUrl;
+      userState.pic = canvas.toDataURL('image/png');
       localStorage.setItem('aestheticUser', JSON.stringify(userState));
-      document.getElementById('cropperModal')?.classList.add('hidden');
-      cropper.destroy();
-      cropper = null;
+      renderHeader();
+      cancelCrop();
+      toast('✅ Photo update ho gayi!');
+      syncCloud();
+    }
+
+    // ---------- Logout / Delete ----------
+    function clearLocalData() {
+      localStorage.removeItem('aestheticUser');
+      localStorage.removeItem('postyFavorites');
+      localStorage.removeItem('posty_ref');
     }
 
     async function handleLogout() {
-      const c = confirm("Kya aap apna profile data clear karna chahte hain?");
-      if (!c) return;
-
-      try {
-        if (sb) await sb.auth.signOut();
-      } catch (e) {
-        console.warn("Logout error:", e);
-      }
-
-      // Sirf user ke button dabane par hi data clear hoga
-      localStorage.removeItem('aestheticUser');
-      localStorage.removeItem('postyFavorites');
-      localStorage.removeItem('posty_ref');
-
+      const msg = currentUser ? 'Kya aap logout karna chahte hain? Is device ka profile data bhi clear ho jayega.' : 'Kya aap apna profile data clear karna chahte hain?';
+      if (!confirm(msg)) return;
+      try { if (sb) await sb.auth.signOut(); } catch (e) { console.warn('Logout error:', e); }
+      clearLocalData();
       currentUser = null;
-      userState = {
-        name: "",
-        extra: "",
-        contact: "",
-        pic: DEFAULT_GUEST_AVATAR,
-        socials: { visible: true, insta: { val: "", visible: true }, twitter: { val: "", visible: true }, fb: { val: "", visible: true } }
-      };
-
-      loadLocalProfile();
+      lastUid = null;
       updateAuthUI(null);
-      alert("Aapka profile data clear ho gaya hai.");
+      toast('Logout ho gaya.');
     }
 
     async function handleDeleteAccount() {
-      const c1 = confirm("⚠️ KYA AAP SACH ME APNA ACCOUNT DELETE KARNA CHAHTE HAIN?\n\nYeh action wapas nahi ho sakta. Aapka saara data permanent delete ho jayega.");
-      if (!c1) return;
-
-      const c2 = confirm("Aakhiri Baar Confirm Karein: Aapka Pro Pass aur Account sab delete ho jayega. Delete karein?");
-      if (!c2) return;
-
+      if (!confirm('⚠️ KYA AAP SACH ME APNA ACCOUNT DELETE KARNA CHAHTE HAIN?\n\nYeh action wapas nahi ho sakta. Aapka saara data permanent delete ho jayega.')) return;
+      if (!confirm('Aakhiri Baar Confirm Karein: Aapka Pro Pass aur Account sab delete ho jayega. Delete karein?')) return;
       try {
         if (sb) {
           const { data: { session } } = await sb.auth.getSession();
-          if (session?.user) {
-            await sb.rpc('delete_user_account');
-          }
+          if (session?.user) await sb.rpc('delete_user_account');
           await sb.auth.signOut();
         }
-      } catch (err) {
-        console.warn("Delete RPC error:", err);
-      }
-
-      localStorage.removeItem('aestheticUser');
-      localStorage.removeItem('postyFavorites');
-      localStorage.removeItem('posty_ref');
-
-      alert("Aapka account safaltapoorvak delete ho gaya hai.");
+      } catch (err) { console.warn('Delete RPC error:', err); }
+      clearLocalData();
+      alert('Aapka account safaltapoorvak delete ho gaya hai.');
       window.location.href = baseUrl;
     }
 
-    window.handleGoogleLogin = handleGoogleLogin;
-    window.handleLogout = handleLogout;
-    window.handleDeleteAccount = handleDeleteAccount;
-    window.saveUserProfile = saveUserProfile;
-    window.initManualCrop = initManualCrop;
-    window.cancelCrop = cancelCrop;
-    window.performCrop = performCrop;
+    // ---------- Boot ----------
+    document.addEventListener('DOMContentLoaded', async () => {
+      loadLocalProfile();
+
+      if (window.supabase) {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        try {
+          const { data: { session } } = await sb.auth.getSession();
+          currentUser = session?.user || null;
+          lastUid = currentUser?.id || null;
+          updateAuthUI(currentUser);
+        } catch (e) { updateAuthUI(null); }
+
+        sb.auth.onAuthStateChange((event, session) => {
+          const u = session?.user || null;
+          if (event === 'TOKEN_REFRESHED' || (u && u.id === lastUid)) { currentUser = u; return; }
+          currentUser = u;
+          lastUid = u?.id || null;
+          setTimeout(() => updateAuthUI(currentUser), 0);
+        });
+      } else {
+        updateAuthUI(null);
+      }
+
+      $('googleLoginBtn').addEventListener('click', handleGoogleLogin);
+      $('logoutBtn').addEventListener('click', handleLogout);
+      $('deleteBtn').addEventListener('click', handleDeleteAccount);
+      $('saveCardBtn').addEventListener('click', saveUserProfile);
+      $('cropTriggerBtn').addEventListener('click', () => openCropper(userState.pic || DEFAULT_GUEST_AVATAR));
+      $('cropCancelBtn').addEventListener('click', cancelCrop);
+      $('cropSaveBtn').addEventListener('click', performCrop);
+      $('profilePicInput').addEventListener('change', handleFileSelect);
+    });
+
+    Object.assign(window, { openEdit, closeEdit, openReferral, closeReferral, shareReferral, copyReferral });
   </script>
 </Layout>

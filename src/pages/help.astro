@@ -1,0 +1,36 @@
+---
+import InfoPage from '../layouts/InfoPage.astro';
+import { SUPPORT_EMAIL } from '../config.js';
+const baseUrl = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+<InfoPage title="Help & FAQ" subtitle="Aam sawalon ke jawab" icon="fa-question-circle">
+  <details open><summary>Poster kaise banayein?</summary>
+    <p>Home par apna pasandida poster chuniye, <b>Tap to Edit</b> dabaiye aur naam/photo/details badal kar download ya share kijiye. Pehli baar aapse naam aur photo poochi jaayegi jo poster par lagegi.</p></details>
+
+  <details><summary>Apna naam ya photo kaise badlein?</summary>
+    <p>Neeche <b>Profile</b> tab kholiye, <b>Edit Profile</b> dabaiye aur naam, profession, mobile number, photo ya social handles badaliye.</p></details>
+
+  <details><summary>Poster par watermark kyun aata hai?</summary>
+    <p>Free plan me share kiye gaye posters par Posty ka watermark rehta hai. <a href={`${baseUrl}?openPricing=true`}>Pro Pass</a> lene par watermark hat jaata hai aur HD download unlock ho jaata hai.</p></details>
+
+  <details><summary>Pro Pass kaise kharidein?</summary>
+    <p>Google se login karein, <b>Pro Pass</b> kholiye, plan chuniye, mobile number daaliye aur Instamojo ke through UPI/Card se payment kijiye. Payment hote hi Pro apne aap active ho jaata hai. Details: <a href={`${baseUrl}pricing/`}>Pricing</a>.</p></details>
+
+  <details><summary>Payment kat gaya par Pro active nahi hua?</summary>
+    <p>Pehle page refresh karke 2–3 minute ruk kar dekhiye. Phir bhi active na ho to apna <b>Payment ID</b> aur registered email <a href={`${baseUrl}contact/`}>Contact</a> page par bhejiye — hum Pro activate kar denge ya refund denge (dekhiye <a href={`${baseUrl}refund-policy/`}>Refund Policy</a>).</p></details>
+
+  <details><summary>Free Pro kaise milega?</summary>
+    <p>Abhi aap Pro Pass seedha kharid sakte hain. Referral offers profile ke <b>Refer & Earn</b> section me dikhte hain — dost ko link bhejiye, jab wo Google login karega to aapko free Pro days milte hain.</p></details>
+
+  <details><summary>Mera data safe hai?</summary>
+    <p>Aapki poster photos aapke browser me hi process hoti hain. Hum sirf zaroori account details rakhte hain. Poori jaankari <a href={`${baseUrl}privacy-policy/`}>Privacy Policy</a> me hai.</p></details>
+
+  <details><summary>Account delete kaise karein?</summary>
+    <p>Profile tab me sabse neeche <b>Delete Account</b> dabaiye. Ye action wapas nahi ho sakta.</p></details>
+
+  <details><summary>App phone me install kaise karein?</summary>
+    <p>Chrome me site kholiye, menu (⋮) me <b>Add to Home screen</b> / <b>Install app</b> chuniye.</p></details>
+
+  <h2>Abhi bhi madad chahiye?</h2>
+  <p><a href={`${baseUrl}contact/`}>Contact page</a> par message bhejiye ya <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> par email kijiye.</p>
+</InfoPage>

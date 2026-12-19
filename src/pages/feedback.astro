@@ -1,0 +1,8 @@
+---
+import InfoPage from '../layouts/InfoPage.astro';
+import FeedbackForm from '../components/FeedbackForm.astro';
+---
+<InfoPage title="Send Feedback" subtitle="Aapki rai se Posty behtar banta hai" icon="fa-comment-dots">
+  <p>Kya pasand aaya? Kya improve karein? Koi nayi category ya feature chahiye? Hum har feedback padhte hain.</p>
+  <FeedbackForm type="feedback" withRating={true} buttonText="Feedback Bhejein" placeholder="Apna feedback ya suggestion likhein..." />
+</InfoPage>

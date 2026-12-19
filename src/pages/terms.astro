@@ -1,0 +1,53 @@
+---
+import InfoPage from '../layouts/InfoPage.astro';
+import { BRAND_NAME, SITE_DOMAIN, SUPPORT_EMAIL } from '../config.js';
+const baseUrl = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+<InfoPage title="Terms & Conditions" subtitle="Posty use karne ke niyam" icon="fa-file-contract" showUpdated={true}>
+  <p>By accessing or using {BRAND_NAME} ({SITE_DOMAIN}), you agree to these Terms & Conditions. If you do not agree, please do not use the service.</p>
+
+  <h2>1. The service</h2>
+  <p>{BRAND_NAME} is an online tool that lets you personalise poster templates with your own details and download or share the result. Some features are free; others require a paid Pro Pass.</p>
+
+  <h2>2. Your account</h2>
+  <ul>
+    <li>You may sign in using Google. You are responsible for activity on your account.</li>
+    <li>A Pro Pass is linked to one account and cannot be transferred, shared or resold.</li>
+    <li>You must provide accurate information, including a valid mobile number when making a payment.</li>
+  </ul>
+
+  <h2>3. Pro Pass and payments</h2>
+  <ul>
+    <li>Pro Pass is a one-time, prepaid digital access plan (30 or 90 days). It does not renew automatically.</li>
+    <li>Prices are shown in Indian Rupees (INR) on the <a href={`${baseUrl}pricing/`}>Pricing</a> page and may change; a change does not affect a pass you have already bought.</li>
+    <li>Payments are processed by Instamojo. Validity starts when the pass is activated.</li>
+    <li>Refunds are governed by our <a href={`${baseUrl}refund-policy/`}>Refund Policy</a>.</li>
+  </ul>
+
+  <h2>4. Acceptable use</h2>
+  <p>You agree not to:</p>
+  <ul>
+    <li>Use the service for unlawful, hateful, defamatory, obscene or misleading content.</li>
+    <li>Upload or use photos or details of others without their permission.</li>
+    <li>Copy, scrape, resell or redistribute our template library or attempt to bypass Pro restrictions.</li>
+    <li>Interfere with the security or working of the service.</li>
+  </ul>
+
+  <h2>5. Content and intellectual property</h2>
+  <p>Poster templates, designs, logos and site code belong to {BRAND_NAME} or its licensors. You may use the posters you create for personal and promotional purposes such as social media and messaging. You remain responsible for the photos, names and text you add to your posters.</p>
+
+  <h2>6. Availability and changes</h2>
+  <p>We try to keep the service available but do not guarantee uninterrupted access. We may modify, suspend or discontinue features at any time.</p>
+
+  <h2>7. Disclaimer and limitation of liability</h2>
+  <p>The service is provided "as is" without warranties of any kind. To the maximum extent permitted by law, {BRAND_NAME} is not liable for indirect or consequential damages, and our total liability for any claim is limited to the amount you paid for your Pro Pass in the preceding 3 months.</p>
+
+  <h2>8. Termination</h2>
+  <p>We may suspend or terminate accounts that violate these Terms. You may stop using the service or delete your account at any time.</p>
+
+  <h2>9. Governing law</h2>
+  <p>These Terms are governed by the laws of India. Disputes are subject to the jurisdiction of the courts in India.</p>
+
+  <h2>10. Contact</h2>
+  <p>Questions about these Terms? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+</InfoPage>

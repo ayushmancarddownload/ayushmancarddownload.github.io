@@ -1,0 +1,24 @@
+---
+import InfoPage from '../layouts/InfoPage.astro';
+import FeedbackForm from '../components/FeedbackForm.astro';
+import { SUPPORT_EMAIL, WHATSAPP_CHANNEL_URL } from '../config.js';
+const baseUrl = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+<InfoPage title="Contact Us" subtitle="Hum aapki madad ke liye hain" icon="fa-headset">
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 not-doc">
+    <a href={`mailto:${SUPPORT_EMAIL}`} style="text-decoration:none" class="flex items-center gap-3 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+      <span class="w-10 h-10 rounded-xl bg-white text-emerald-600 flex items-center justify-center"><i class="fas fa-envelope"></i></span>
+      <span><span class="block text-xs font-bold text-emerald-900">Email</span><span class="block text-[11px] text-gray-500 break-all" style="font-weight:600">{SUPPORT_EMAIL}</span></span>
+    </a>
+    <a href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" style="text-decoration:none" class="flex items-center gap-3 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+      <span class="w-10 h-10 rounded-xl bg-white text-[#25D366] flex items-center justify-center"><i class="fab fa-whatsapp text-lg"></i></span>
+      <span><span class="block text-xs font-bold text-emerald-900">WhatsApp Channel</span><span class="block text-[11px] text-gray-500" style="font-weight:600">Updates & announcements</span></span>
+    </a>
+  </div>
+
+  <h2>Seedha message bhejein</h2>
+  <p>Payment, Pro Pass ya kisi bhi dikkat ke liye neeche form bharein. Payment se jude issue me <b>Payment ID</b> zaroor likhein. Hum aam taur par 24–48 ghante me reply karte hain.</p>
+  <FeedbackForm type="contact" requireEmail={true} buttonText="Message Bhejein" placeholder="Aapki problem ya sawal..." />
+
+  <p style="margin-top:1rem">Sirf feedback dena ho to <a href={`${baseUrl}feedback/`}>Feedback page</a> par jayein.</p>
+</InfoPage>

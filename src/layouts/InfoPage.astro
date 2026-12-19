@@ -1,0 +1,68 @@
+---
+import Layout from './Layout.astro';
+import { BRAND_NAME, SITE_DOMAIN, LAST_UPDATED } from '../config.js';
+
+const { title, subtitle = '', icon = 'fa-info-circle', showUpdated = false } = Astro.props;
+const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+const year = new Date().getFullYear();
+const links = [
+  ['About', 'about/'], ['Contact', 'contact/'], ['Help', 'help/'], ['Pricing', 'pricing/'],
+  ['Privacy', 'privacy-policy/'], ['Terms', 'terms/'], ['Refund', 'refund-policy/'],
+];
+---
+
+<Layout title={`${title} - ${BRAND_NAME}`}>
+  <style is:global>
+    body { overflow-y: auto !important; height: auto !important; min-height: 100vh !important; overscroll-behavior-y: auto !important; }
+    .doc h2 { font-size: 1.05rem; font-weight: 800; color: #065f46; margin: 1.5rem 0 0.4rem; }
+    .doc h2:first-child { margin-top: 0; }
+    .doc p { font-size: 0.875rem; line-height: 1.7; color: #374151; margin: 0.5rem 0; }
+    .doc ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0; }
+    .doc ol { list-style: decimal; padding-left: 1.25rem; margin: 0.5rem 0; }
+    .doc li { font-size: 0.875rem; line-height: 1.65; color: #374151; margin: 0.3rem 0; }
+    .doc a { color: #059669; font-weight: 700; text-decoration: underline; }
+    .doc table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin: 0.75rem 0; }
+    .doc th, .doc td { border: 1px solid #d1fae5; padding: 0.5rem 0.6rem; text-align: left; }
+    .doc th { background: #ecfdf5; color: #065f46; }
+    .doc details { border: 1px solid #d1fae5; border-radius: 0.9rem; padding: 0.75rem 1rem; margin: 0.6rem 0; background: #f9fffb; }
+    .doc summary { cursor: pointer; font-weight: 700; font-size: 0.875rem; color: #065f46; }
+    .doc details[open] summary { margin-bottom: 0.4rem; }
+  </style>
+
+  <div class="min-h-screen bg-[#f0fdf4] text-gray-800 font-quicksand">
+    <header class="sticky top-0 z-30 bg-emerald-50/90 backdrop-blur-md border-b border-emerald-100">
+      <div class="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+        <a href={baseUrl} onclick={`if (history.length > 1) { history.back(); return false; }`} aria-label="Back"
+           class="w-9 h-9 rounded-full bg-white border border-emerald-100 shadow-sm flex items-center justify-center text-emerald-600 active:scale-95 transition">
+          <i class="fas fa-arrow-left text-sm"></i>
+        </a>
+        <h1 class="text-base font-extrabold text-emerald-900 truncate">{title}</h1>
+        <a href={baseUrl} class="ml-auto text-xs font-bold text-emerald-600 hidden sm:inline">Home</a>
+      </div>
+    </header>
+
+    <main class="max-w-2xl mx-auto px-4 py-6">
+      <div class="text-center mb-5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center text-2xl shadow-md shadow-emerald-200 mb-3">
+          <i class={`fas ${icon}`}></i>
+        </div>
+        <h2 class="text-2xl font-extrabold text-emerald-900">{title}</h2>
+        {subtitle && <p class="text-sm text-emerald-700/80 mt-1">{subtitle}</p>}
+        {showUpdated && <p class="text-[11px] text-gray-400 mt-1">Last updated: {LAST_UPDATED}</p>}
+      </div>
+
+      <div class="doc bg-white rounded-3xl border border-emerald-100 shadow-sm p-5 sm:p-7">
+        <slot />
+      </div>
+    </main>
+
+    <footer class="max-w-2xl mx-auto px-4 pb-10 pt-2 text-center">
+      <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-bold text-emerald-700">
+        {links.map(([label, path]) => <a href={`${baseUrl}${path}`} class="hover:underline">{label}</a>)}
+      </div>
+      <p class="text-[11px] text-gray-400 mt-3">© {year} {BRAND_NAME} • {SITE_DOMAIN}</p>
+    </footer>
+  </div>
+</Layout>
