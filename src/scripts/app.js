@@ -21,6 +21,7 @@ captureReferralParam();
 let sb = null;
 let currentAuthUser = null;
 let userSubscription = { plan: 'free', proUntil: 0 };
+let lastSubRefresh = 0;
 let selectedPlanId = '90days';
 let hideWatermark = false;
 
@@ -92,18 +93,21 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
       return;
     }
 
-    // Token refresh / tab focus par dobara sab kuch fetch na karein
     if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return;
-    if (lastHandledUid === currentAuthUser.id) return;
-    lastHandledUid = currentAuthUser.id;
+    const uid = currentAuthUser.id;
+    const isNewUser = lastHandledUid !== uid;
+    lastHandledUid = uid;
 
     // Supabase callback ke andar await karne se deadlock ho sakta hai, isliye setTimeout
     setTimeout(async () => {
-      await claimPendingReferral(currentAuthUser.id);
-      await fetchUserSubscription(currentAuthUser.id);
-      await fetchReferralCount(currentAuthUser.id);
+      // Pro status HAR login event par server se lein (pehle sirf ek baar hota tha)
+      await fetchUserSubscription(uid);
+      if (!isNewUser) return;
 
-      const meta = currentAuthUser.user_metadata || {};
+      await claimPendingReferral(uid);
+      await fetchUserSubscription(uid); // referral reward mila ho to dobara
+
+      const meta = currentAuthUser?.user_metadata || {};
       const cloudName = meta.custom_name || meta.full_name || meta.name || '';
       const cloudPic = meta.custom_pic || meta.avatar_url || meta.picture || '';
 
@@ -123,6 +127,22 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
       }
     }, 0);
   });
+
+  // Tab wapas khulne / focus par Pro status taza karein (admin ne Pro diya ho to turant dikhe)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshSubscription();
+  });
+  window.addEventListener('focus', () => refreshSubscription());
+  window.addEventListener('online', () => refreshSubscription(true));
+
+  // Safety net: agar auth event miss ho jaye to bhi session se status utha lein
+  sb.auth.getSession().then(({ data }) => {
+    if (data?.session?.user) {
+      currentAuthUser = data.session.user;
+      updateAuthUI();
+      refreshSubscription(true);
+    }
+  }).catch(() => {});
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -396,18 +416,21 @@ async function shareReferralOnWhatsApp() {
 
 async function fetchUserSubscription(userId) {
   if (!sb || !userId) return;
-  const { data } = await sb
-    .from('subscriptions')
-    .select('plan, pro_until')
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (data) {
-    userSubscription = { plan: data.plan || 'free', proUntil: Number(data.pro_until || 0) };
-  } else {
-    userSubscription = { plan: 'free', proUntil: 0 };
+  lastSubRefresh = Date.now();
+  const { data, error } = await sb.from('profiles').select('plan_expiry').eq('id', userId).maybeSingle();
+  if (error) {
+    console.warn('Profile fetch error:', error.message); // purana status same rahe
+    return;
   }
+  const until = data?.plan_expiry ? new Date(data.plan_expiry).getTime() : 0;
+  userSubscription = { plan: until > Date.now() ? 'pro' : 'free', proUntil: until };
   updateProUI();
+}
+
+async function refreshSubscription(force = false) {
+  if (!sb || !currentAuthUser) return;
+  if (!force && Date.now() - lastSubRefresh < 15000) return;
+  await fetchUserSubscription(currentAuthUser.id);
 }
 
 function isProUser() {
@@ -493,69 +516,10 @@ function updateProUI() {
   }
 }
 
-// ===== Payment ke liye mobile number =====
-const PAY_PHONE_KEY = 'postyPayPhone';
-
-function cleanIndianPhone(raw) {
-  let d = String(raw || '').replace(/\D/g, '');
-  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
-  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
-  return d;
-}
-
-function isValidIndianPhone(d) {
-  return /^[6-9]\d{9}$/.test(d) && !/^(\d)\1{9}$/.test(d) && d !== '9876543210';
-}
-
-function setPayPhoneState(state) {
-  const wrap = document.getElementById('payPhoneWrap');
-  const err = document.getElementById('payPhoneError');
-  const ok = document.getElementById('payPhoneOk');
-  if (!wrap) return;
-  wrap.classList.remove('border-gray-200', 'border-rose-500', 'border-emerald-400');
-  wrap.classList.add(state === 'error' ? 'border-rose-500' : state === 'ok' ? 'border-emerald-400' : 'border-gray-200');
-  err?.classList.toggle('hidden', state !== 'error');
-  ok?.classList.toggle('hidden', state !== 'ok');
-}
-
-function onPayPhoneInput(input) {
-  const d = cleanIndianPhone(input.value);
-  if (isValidIndianPhone(d)) {
-    setPayPhoneState('ok');
-    try { localStorage.setItem(PAY_PHONE_KEY, d); } catch (e) {}
-  } else {
-    setPayPhoneState(d.length >= 10 ? 'error' : 'idle');
-  }
-}
-
-function prefillPayPhone() {
-  const input = document.getElementById('payPhoneInput');
-  if (!input || input.value) return;
-  let saved = '';
-  try { saved = localStorage.getItem(PAY_PHONE_KEY) || ''; } catch (e) {}
-  const fromProfile = cleanIndianPhone(user.contact);
-  const best = isValidIndianPhone(saved) ? saved : (isValidIndianPhone(fromProfile) ? fromProfile : '');
-  if (best) { input.value = best; setPayPhoneState('ok'); }
-}
-
-function askForPayPhone() {
-  const input = document.getElementById('payPhoneInput');
-  setPayPhoneState('error');
-  if (!input) return;
-  input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  const wrap = document.getElementById('payPhoneWrap');
-  wrap?.animate(
-    [{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }],
-    { duration: 300, iterations: 2 }
-  );
-  setTimeout(() => input.focus(), 250);
-}
-
 function openPricingModal() {
-  prefillPayPhone();
   updateAuthUI();
   updateProUI();
-  if (currentAuthUser) fetchReferralCount(currentAuthUser.id);
+  refreshSubscription(true);
   document.getElementById('pricingModal')?.classList.remove('hidden');
 }
 
@@ -578,16 +542,21 @@ function selectPlan(planId) {
     : "Instant Buy: 90 Days Pass — ₹99";
 }
 
-async function startInstamojoPayment() {
-  // Pehle mobile number check — galat ho to wahi box khol ke maango
-  const phoneInput = document.getElementById('payPhoneInput');
-  const phone = cleanIndianPhone(phoneInput?.value);
-  if (!isValidIndianPhone(phone)) {
-    askForPayPhone();
-    return;
+function showToast(msg, ms = 4500) {
+  let t = document.getElementById('postyToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'postyToast';
+    t.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 z-[600] bg-emerald-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center transition-opacity duration-300';
+    document.body.appendChild(t);
   }
-  try { localStorage.setItem(PAY_PHONE_KEY, phone); } catch (e) {}
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._h);
+  t._h = setTimeout(() => { t.style.opacity = '0'; }, ms);
+}
 
+async function startInstamojoPayment() {
   if (!currentAuthUser) {
     await loginWithGoogle();
     return;
@@ -596,82 +565,63 @@ async function startInstamojoPayment() {
   const btn = document.getElementById('payNowBtn');
   const oldBtnHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Redirecting to Instamojo...';
+  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Instamojo...';
 
   try {
-    const meta = currentAuthUser.user_metadata || {};
-    const res = await fetch(`${FUNCTIONS_URL}/create-instamojo-payment`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-      },
-      body: JSON.stringify({
-        planId: selectedPlanId,
-        uid: currentAuthUser.id,
-        name: meta.full_name || meta.name || user.name,
-        email: currentAuthUser.email || "",
-        phone
-      })
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) { await loginWithGoogle(); return; }
+
+    const { data, error } = await sb.functions.invoke('create-instamojo-payment', {
+      body: { planId: selectedPlanId },
+      headers: { Authorization: `Bearer ${token}` }
     });
 
-    const data = await res.json();
-    if (!data.paymentUrl) {
-      const errMsg = data.error || data.message || JSON.stringify(data);
-      throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+    if (error || !data?.paymentUrl) {
+      let msg = data?.error || error?.message || 'Payment link nahi ban paya.';
+      try { const j = await error.context.json(); if (j?.error) msg = j.error; } catch (e) {}
+      throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
     }
     window.location.href = data.paymentUrl;
   } catch (err) {
     btn.innerHTML = oldBtnHtml;
     btn.disabled = false;
     selectPlan(selectedPlanId);
-    if (/phone/i.test(err.message)) {
-      askForPayPhone();
-      return;
-    }
-    alert("Payment start nahi ho paya: " + err.message);
+    alert('Payment start nahi ho paya: ' + err.message);
   }
 }
 
+// Instamojo se wapas aane par: Pro server (webhook) khud activate karta hai, yahan sirf status dikhate hain
 async function checkInstamojoReturn() {
   const params = new URLSearchParams(window.location.search);
-  const paymentId = params.get('payment_id');
-  const paymentRequestId = params.get('payment_request_id');
-  const paymentStatus = params.get('payment_status');
+  const status = params.get('payment_status');
+  if (!status) return;
 
-  if (!paymentId || !paymentRequestId) return;
-  window.history.replaceState({}, document.title, window.location.pathname);
+  ['payment_id', 'payment_status', 'payment_request_id', 'payment'].forEach((k) => params.delete(k));
+  const qs = params.toString();
+  window.history.replaceState({}, document.title, window.location.pathname + (qs ? '?' + qs : ''));
 
-  if (paymentStatus !== 'Credit') {
-    alert("Payment complete nahi hua (Status: " + (paymentStatus || 'Failed') + ").");
+  if (status !== 'Credit') {
+    showToast('Payment complete nahi hua ya cancel ho gaya.');
     return;
   }
 
-  try {
-    const res = await fetch(`${FUNCTIONS_URL}/verify-instamojo`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-      },
-      body: JSON.stringify({ payment_id: paymentId, payment_request_id: paymentRequestId })
-    });
-    const data = await res.json();
-    if (data.success) {
-      if (sb && !currentAuthUser) {
-        const { data: sessionData } = await sb.auth.getSession();
-        currentAuthUser = sessionData?.session?.user || null;
+  showToast('✅ Payment mil gaya! Pro activate ho raha hai...', 8000);
+  for (let i = 0; i < 15; i++) {
+    if (sb) {
+      const { data } = await sb.auth.getSession();
+      if (data?.session?.user) {
+        currentAuthUser = data.session.user;
+        await fetchUserSubscription(currentAuthUser.id);
+        if (isProUser()) {
+          showToast('🎉 Badhai ho! Aapka Posty Pro Pass active ho gaya!', 7000);
+          return;
+        }
       }
-      if (currentAuthUser) await fetchUserSubscription(currentAuthUser.id);
-      alert("🎉 Badhai ho! Aapka Posty Pro Pass activate ho gaya hai!");
-    } else {
-      alert("Payment verification failed: " + (data.error || ""));
     }
-  } catch (err) {
-    console.error("Verify error:", err);
+    await new Promise((r) => setTimeout(r, 2000));
   }
+  showToast('Payment mil gaya, Pro activate hone me thoda time lag raha hai. Thodi der baad page refresh karein.', 9000);
 }
 
 function toggleWatermark() {
@@ -1576,8 +1526,7 @@ Object.assign(window, {
   isProUser, requirePro, loginWithGoogle, logoutGoogle, openPricingModal,
   closePricingModal, selectPlan, startInstamojoPayment, toggleWatermark, shareReferralOnWhatsApp,
   triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
-  selectCustomFont, openCategorySheet, closeCategorySheet, pickCategoryFromSheet,
-  onPayPhoneInput
+  selectCustomFont, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
 });
 
 // Profile page se aaye links: ?openPricing=true  /  ?cat=Favorites
