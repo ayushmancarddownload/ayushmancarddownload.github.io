@@ -80,11 +80,25 @@ const fonts = ['font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifi
 if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")) {
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  sb.auth.onAuthStateChange(async (_event, session) => {
+  let lastHandledUid = null;
+  sb.auth.onAuthStateChange((event, session) => {
     currentAuthUser = session?.user || null;
     updateAuthUI();
 
-    if (currentAuthUser) {
+    if (!currentAuthUser) {
+      lastHandledUid = null;
+      userSubscription = { plan: 'free', proUntil: 0 };
+      updateProUI();
+      return;
+    }
+
+    // Token refresh / tab focus par dobara sab kuch fetch na karein
+    if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return;
+    if (lastHandledUid === currentAuthUser.id) return;
+    lastHandledUid = currentAuthUser.id;
+
+    // Supabase callback ke andar await karne se deadlock ho sakta hai, isliye setTimeout
+    setTimeout(async () => {
       await claimPendingReferral(currentAuthUser.id);
       await fetchUserSubscription(currentAuthUser.id);
       await fetchReferralCount(currentAuthUser.id);
@@ -98,6 +112,7 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
         if (cloudPic) user.pic = cloudPic;
         localStorage.setItem('aestheticUser', JSON.stringify(user));
         startApp();
+        loadFeed();
       }
 
       if (pendingUserAction) {
@@ -106,10 +121,7 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
         pendingUserAction = null;
         action();
       }
-    } else {
-      userSubscription = { plan: 'free', proUntil: 0 };
-      updateProUI();
-    }
+    }, 0);
   });
 }
 
@@ -137,6 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
   }
 
+  user = normalizeUser(user);
   startApp();
   initSwipeGestureDetection();
 
@@ -149,6 +162,22 @@ document.addEventListener('DOMContentLoaded', () => {
   renderCategorySheet();
   loadFeed();
 });
+
+function normalizeUser(u) {
+  const s = (u && u.socials) || {};
+  const fix = (v) => (v && typeof v === 'object')
+    ? { val: String(v.val ?? ''), visible: v.visible !== false }
+    : { val: typeof v === 'string' ? v : '', visible: true };
+  return {
+    name: 'Aesthetic Creator',
+    extra: 'Poster Artist',
+    contact: '',
+    pic: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Felix',
+    logo: '',
+    ...u,
+    socials: { visible: s.visible !== false, insta: fix(s.insta), twitter: fix(s.twitter), fb: fix(s.fb) }
+  };
+}
 
 function initSwipeGestureDetection() {
   const gallery = document.getElementById('gallery');
@@ -188,6 +217,10 @@ function initSwipeGestureDetection() {
     isPointerDown = true;
     didHorizontalSwipe = false;
   });
+
+  const resetPointer = () => { isPointerDown = false; targetCard = null; };
+  gallery.addEventListener('mouseleave', resetPointer);
+  gallery.addEventListener('touchcancel', resetPointer, { passive: true });
 
   gallery.addEventListener('mouseup', (e) => {
     if (!isPointerDown || !targetCard) return;
@@ -445,7 +478,7 @@ function updateProUI() {
   if (proActive) {
     const daysLeft = Math.max(1, Math.ceil((userSubscription.proUntil - Date.now()) / (1000 * 60 * 60 * 24)));
     if (badgeText) badgeText.innerText = `PRO (${daysLeft}d)`;
-    if (badge) badge.className = "bg-emerald-600 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm flex items-center gap-1";
+    if (badge) badge.className = "hidden";
     if (planStatus) planStatus.innerText = `PRO ACTIVE • ${daysLeft} Days Left 👑`;
     document.querySelectorAll('.pro-lock-badge').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.watermark-strip').forEach(el => el.classList.add('hidden'));
@@ -835,7 +868,7 @@ function initPostersData() {
 }
 
 function escapeAttr(str) {
-  return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+  return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function renderCategories() {
@@ -935,14 +968,18 @@ function loadFeed() {
     gallery.innerHTML = `
       <div class="h-screen flex flex-col items-center justify-center text-center px-6">
         <i class="far fa-heart text-4xl text-emerald-300 mb-3"></i>
-        <p class="text-emerald-700 font-bold text-sm">Abhi koi poster saved nahi hai!</p>
+        <p class="text-emerald-700 font-bold text-sm">${activeCategory === 'Favorites' ? 'Abhi koi poster saved nahi hai!' : 'Is category me abhi koi poster nahi hai!'}</p>
         <button onclick="filterCategory('All')" class="mt-3 bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold">All Posters Dekhein</button>
       </div>`;
     document.getElementById('loadingGallery')?.classList.add('hidden');
     return;
   }
 
-  const displayList = [...filtered].sort(() => Math.random() - 0.5);
+  const displayList = [...filtered];
+  for (let i = displayList.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [displayList[i], displayList[j]] = [displayList[j], displayList[i]];
+  }
   gallery.innerHTML = '';
 
   displayList.forEach((item, index) => {
@@ -963,13 +1000,13 @@ function getPosterHTML(url, category, index) {
     if (anyVisible) {
       socialsHTML += `<p class="text-[8px] font-bold opacity-80 uppercase tracking-widest mb-0.5 flex items-center gap-1">Follow Me</p><div class="social-inner-block flex flex-col gap-0.5 text-[9px] font-medium opacity-90">`;
       if (user.socials.insta.visible) {
-        socialsHTML += `<div class="info-row"><i class="fab fa-instagram fw-icon ${!user.socials.insta.val ? 'opacity-60' : ''}"></i> ${user.socials.insta.val ? `<span>${user.socials.insta.val}</span>` : ''}</div>`;
+        socialsHTML += `<div class="info-row"><i class="fab fa-instagram fw-icon ${!user.socials.insta.val ? 'opacity-60' : ''}"></i> ${user.socials.insta.val ? `<span>${escapeAttr(user.socials.insta.val)}</span>` : ''}</div>`;
       }
       if (user.socials.twitter.visible) {
-        socialsHTML += `<div class="info-row"><i class="fab fa-twitter fw-icon ${!user.socials.twitter.val ? 'opacity-60' : ''}"></i> ${user.socials.twitter.val ? `<span>${user.socials.twitter.val}</span>` : ''}</div>`;
+        socialsHTML += `<div class="info-row"><i class="fab fa-twitter fw-icon ${!user.socials.twitter.val ? 'opacity-60' : ''}"></i> ${user.socials.twitter.val ? `<span>${escapeAttr(user.socials.twitter.val)}</span>` : ''}</div>`;
       }
       if (user.socials.fb.visible) {
-        socialsHTML += `<div class="info-row"><i class="fab fa-facebook-f fw-icon ${!user.socials.fb.val ? 'opacity-60' : ''}"></i> ${user.socials.fb.val ? `<span>${user.socials.fb.val}</span>` : ''}</div>`;
+        socialsHTML += `<div class="info-row"><i class="fab fa-facebook-f fw-icon ${!user.socials.fb.val ? 'opacity-60' : ''}"></i> ${user.socials.fb.val ? `<span>${escapeAttr(user.socials.fb.val)}</span>` : ''}</div>`;
       }
       socialsHTML += `</div>`;
     }
@@ -980,12 +1017,12 @@ function getPosterHTML(url, category, index) {
 
   return `
     <div class="poster-card-wrapper relative">
-      <div id="print-area-${index}" data-style-index="${index % SWIPE_STYLE_PRESETS.length}" class="poster-capture-area relative w-full" onclick="openEditor('${url}')">
+      <div id="print-area-${index}" data-style-index="${index % SWIPE_STYLE_PRESETS.length}" class="poster-capture-area relative w-full" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
         
         <!-- Image Container (Clean, koi side watermark nahi) -->
         <div class="relative w-full h-full">
-          <img src="${url}" loading="lazy" class="main-img w-full block" alt="${category}" crossorigin="anonymous">
-          <img src="${user.logo || SITE_LOGO_URL}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
+          <img src="${escapeAttr(url)}" loading="lazy" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
+          <img src="${escapeAttr(user.logo || SITE_LOGO_URL)}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
 
           <div class="capture-hide absolute bottom-1 right-2 z-20 pointer-events-none opacity-40 text-[8px] text-white font-bold flex items-center gap-1">
             <span>👈 Slide Style 👉</span>
@@ -996,13 +1033,13 @@ function getPosterHTML(url, category, index) {
         <div class="poster-overlay-container ${defaultPreset.theme}" style="background: linear-gradient(to top, rgba(0,0,0,${FEED_OPACITY_BOTTOM}), rgba(0,0,0,${FEED_OPACITY_TOP})), url('${defaultPreset.bg}');">
           <div class="profile-group">
             <div class="profile-pic-container shrink-0">
-              <img src="${user.pic}" crossorigin="anonymous" class="w-14 h-14 rounded-full border-2 border-white/60 shadow-lg object-cover bg-white">
+              <img src="${escapeAttr(user.pic)}" crossorigin="anonymous" class="w-14 h-14 rounded-full border-2 border-white/60 shadow-lg object-cover bg-white">
             </div>
             <div class="profile-text flex flex-col justify-center ${defaultPreset.font}">
-              <h3 class="modal-profile-name font-bold text-lg leading-none drop-shadow-md mb-1">${user.name}</h3>
+              <h3 class="modal-profile-name font-bold text-lg leading-none drop-shadow-md mb-1">${escapeAttr(user.name)}</h3>
               <div class="details-block">
-                <div class="info-row"><i class="fas fa-briefcase fw-icon"></i> ${user.extra}</div>
-                <div class="info-row"><i class="fab fa-whatsapp fw-icon"></i> ${user.contact}</div>
+                <div class="info-row"><i class="fas fa-briefcase fw-icon"></i> ${escapeAttr(user.extra)}</div>
+                <div class="info-row"><i class="fab fa-whatsapp fw-icon"></i> ${escapeAttr(user.contact)}</div>
               </div>
             </div>
           </div>
@@ -1016,11 +1053,11 @@ function getPosterHTML(url, category, index) {
       </div>
 
       <div class="action-bar poster-actions-area bg-white p-3 border-t border-gray-100 flex justify-between items-center mt-auto">
-        <div class="flex items-center gap-1.5 text-emerald-600 text-xs font-bold italic cursor-pointer hover:underline" onclick="openEditor('${url}')">
+        <div class="flex items-center gap-1.5 text-emerald-600 text-xs font-bold italic cursor-pointer hover:underline" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
           <i class="fas fa-magic"></i> Tap to Edit
         </div>
         <div class="flex gap-2">
-          <button onclick="toggleFavorite('${url}', this)" class="${isFav ? 'text-rose-500 bg-rose-50' : 'text-emerald-600 bg-emerald-50'} p-2 rounded-full transition shadow-sm w-9 h-9 flex items-center justify-center">
+          <button data-url="${escapeAttr(url)}" onclick="toggleFavorite(this.dataset.url, this)" class="${isFav ? 'text-rose-500 bg-rose-50' : 'text-emerald-600 bg-emerald-50'} p-2 rounded-full transition shadow-sm w-9 h-9 flex items-center justify-center">
             <i class="${isFav ? 'fas' : 'far'} fa-heart"></i>
           </button>
           <button onclick="shareFeedItem('print-area-${index}', this)" class="bg-[#25D366] text-white p-2 rounded-full hover:scale-105 transition shadow-sm w-9 h-9 flex items-center justify-center">
@@ -1338,7 +1375,7 @@ function renderSocials() {
   ].forEach(p => {
     if (!p.data?.visible) return;
     itemsHTML += p.data.val
-      ? `<div class="info-row"><i class="${p.icon} fw-icon"></i> <span>${p.data.val}</span></div>`
+      ? `<div class="info-row"><i class="${p.icon} fw-icon"></i> <span>${escapeAttr(p.data.val)}</span></div>`
       : `<div class="info-row"><i class="${p.icon} opacity-60 fw-icon"></i></div>`;
   });
   itemsHTML += `</div>`;

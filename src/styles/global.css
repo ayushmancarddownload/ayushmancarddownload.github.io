@@ -9,8 +9,10 @@ body {
   background-color: var(--pastel-green);
   font-family: 'Quicksand', sans-serif;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   margin: 0;
+  -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
   -webkit-user-select: none;
   user-select: none;
@@ -26,13 +28,6 @@ input, textarea {
 img {
   -webkit-user-drag: none;
   -webkit-touch-callout: none;
-}
-
-@media print {
-  html, body {
-    display: none !important;
-    visibility: hidden !important;
-  }
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -83,6 +78,7 @@ img {
 
 #mainContent {
   height: 100vh;
+  height: 100dvh;
   width: 100%;
   overflow-y: scroll;
   scroll-snap-type: y mandatory;
@@ -102,9 +98,10 @@ img {
 
 .gallery-item {
   height: 100vh;
+  height: 100dvh;
   width: 100%;
   scroll-snap-align: start;
-  scroll-stop: always;
+  scroll-snap-stop: always;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -258,4 +255,24 @@ input[type=range]::-webkit-slider-thumb {
 @media (max-width: 767px) {
   #categoryBar { display: none !important; }
   .gallery-item { padding-top: 70px; }
+}
+
+
+/* ===== Smooth UI extras ===== */
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+.poster-card-wrapper { animation: cardIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button:active { transform: scale(0.96); }
+#mainNav { transition: box-shadow 0.3s ease; }
+.wa-channel-btn { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.wa-channel-btn:hover { transform: scale(1.08); box-shadow: 0 6px 16px rgba(37, 211, 102, 0.45); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

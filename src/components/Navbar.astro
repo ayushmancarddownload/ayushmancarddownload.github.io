@@ -1,4 +1,5 @@
 ---
+import { WHATSAPP_CHANNEL_URL } from '../config.js';
 const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
@@ -23,9 +24,14 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       <i class="fas fa-plus"></i> <span class="hidden sm:inline">Apni Photo</span>
     </button>
 
-    <!-- Top Profile Avatar Link -->
-    <a href={`${baseUrl}profile/`} title="Open Profile Page">
-      <img id="navUserPic" class="w-9 h-9 rounded-full object-cover border-2 border-emerald-200 cursor-pointer hover:scale-110 transition z-10" src="" />
+    <!-- WhatsApp Channel (red dot = naya update) -->
+    <a href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" title="Join our WhatsApp Channel" aria-label="WhatsApp Channel"
+       class="wa-channel-btn relative w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-md">
+      <i class="fab fa-whatsapp text-xl"></i>
+      <span class="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+        <span class="relative inline-flex h-3 w-3 rounded-full bg-red-500 border-2 border-white"></span>
+      </span>
     </a>
   </div>
 </nav>
@@ -63,9 +69,14 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       <h3 class="text-base font-extrabold text-emerald-800">Categories</h3>
       <p class="text-[11px] text-emerald-500">Jo pasand ho uspe tap karo</p>
     </div>
-    <button onclick="closeCategorySheet()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center" aria-label="Close">
-      <i class="fas fa-times text-sm"></i>
-    </button>
+    <div class="flex items-center gap-2">
+      <a href={`${baseUrl}profile/`} class="px-3 h-8 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-bold flex items-center gap-1">
+        <i class="fas fa-user-circle"></i> My Profile
+      </a>
+      <button onclick="closeCategorySheet()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center" aria-label="Close">
+        <i class="fas fa-times text-sm"></i>
+      </button>
+    </div>
   </div>
   <div id="categoryCloud" class="px-5 pt-2 pb-8 overflow-y-auto flex flex-wrap gap-x-2.5 gap-y-3.5 items-center justify-center"></div>
 </div>

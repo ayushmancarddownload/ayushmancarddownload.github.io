@@ -19,3 +19,6 @@ export const BANNERS = [
 export const FONTS = ['font-poppins','font-playfair','font-meow','font-pacifico','font-quick'];
 export const SHAPES = ['rounded-full','rounded-none','rounded-2xl'];
 export const FILTERS = ['none','grayscale(100%)','sepia(80%)','contrast(150%)','hue-rotate(45deg)'];
+
+// Apne WhatsApp Channel ka link yahan daalein (navbar ke WhatsApp icon par khulega)
+export const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/YOUR_CHANNEL_ID';
