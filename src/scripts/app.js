@@ -1,22 +1,16 @@
 // =====================================================================
-// POSTY COMPLETE CLIENT ENGINE (Gallery, Editor, Auth & Pro Sync)
+// POSTY COMPLETE ENGINE (Photo + Niche Profile Patti + Pro Sync)
 // =====================================================================
-
-// ⚠️ 1. SUPABASE CREDENTIALS (Apna real URL aur Anon Key yahan dalein)
-const SUPABASE_URL = "https://kdctpbmwqfmfrmtfvzqq.supabase.co"; // Apna project URL check kar lein
-const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6"; // Apni working anon key dalein
+const SUPABASE_URL = "https://kdctpbmwqfmfrmtfvzqq.supabase.co"; 
+const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6";
 
 const DEFAULT_AVATAR = "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix";
 
 let sb = null;
 let currentUser = null;
 let isProUser = false;
-let cropper = null;
 let currentSelectedPlan = '90days';
-let activeEditTarget = null;
-let pendingShareBlob = null;
 
-// User Profile State
 let userState = {
   name: "Your Name",
   extra: "Poster Artist",
@@ -31,9 +25,6 @@ let userState = {
   }
 };
 
-// =====================================================================
-// INITIALIZATION ON DOM READY
-// =====================================================================
 document.addEventListener('DOMContentLoaded', async () => {
   loadLocalProfile();
   initSupabase();
@@ -41,7 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   handlePaymentStatusParam();
 });
 
-// 1. Supabase Initialization & Realtime Auth Sync
+// 1. Supabase Init
 async function initSupabase() {
   if (!window.supabase) return;
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -50,33 +41,24 @@ async function initSupabase() {
   try {
     const { data: { session } } = await sb.auth.getSession();
     await syncUserSession(session);
-  } catch (e) {
-    console.warn("Session check error:", e);
-  }
+  } catch (e) {}
 
   sb.auth.onAuthStateChange(async (_event, session) => {
     await syncUserSession(session);
   });
 }
 
-// 2. Profile aur Pro Status Sync
+// 2. Session Sync
 async function syncUserSession(session) {
   currentUser = session?.user || null;
 
   if (currentUser) {
-    // Pricing modal view update
     document.getElementById('loggedOutView')?.classList.add('hidden');
     document.getElementById('loggedInView')?.classList.remove('hidden');
     
     const emailEl = document.getElementById('authUserEmail');
     if (emailEl) emailEl.innerText = currentUser.email;
 
-    const avatarEl = document.getElementById('authUserAvatar');
-    if (avatarEl) {
-      avatarEl.src = currentUser.user_metadata?.avatar_url || currentUser.user_metadata?.picture || DEFAULT_AVATAR;
-    }
-
-    // Supabase subscriptions table se check karo
     try {
       const { data: sub } = await sb
         .from('subscriptions')
@@ -94,17 +76,16 @@ async function syncUserSession(session) {
         userState.isPro = false;
         updateProBadges(false, 0);
       }
-    } catch (err) {
-      console.warn("Sub query err:", err);
-    }
+    } catch (err) {}
   } else {
     document.getElementById('loggedOutView')?.classList.remove('hidden');
     document.getElementById('loggedInView')?.classList.add('hidden');
     isProUser = userState.isPro === true;
     updateProBadges(isProUser, 0);
   }
-
   saveLocalProfile();
+  // Profile badalne par gallery refresh karo
+  renderPosters(window._loadedPosters || []);
 }
 
 function updateProBadges(isPro, proUntilMs) {
@@ -132,79 +113,88 @@ function updateProBadges(isPro, proUntilMs) {
   }
 }
 
-// =====================================================================
-// GALLERY, UN-HIDE SCREEN & FEED RENDERING
-// =====================================================================
+// 3. Gallery & Har Photo ke niche Profile Patti
 function initGalleryAndUI() {
   const galleryEl = document.getElementById('gallery');
-  const mainContent = document.getElementById('mainContent');
-  const mainNav = document.getElementById('mainNav');
-  const categoryBar = document.getElementById('categoryBar');
-  const loading = document.getElementById('loadingGallery');
-
-  // Screen un-hide karo taaki blank screen na dikhe
-  if (mainContent) mainContent.classList.remove('hidden');
-  if (mainNav) mainNav.classList.remove('hidden');
-  if (categoryBar) categoryBar.classList.remove('hidden');
-  if (loading) loading.classList.add('hidden');
+  document.getElementById('mainContent')?.classList.remove('hidden');
+  document.getElementById('mainNav')?.classList.remove('hidden');
+  document.getElementById('categoryBar')?.classList.remove('hidden');
+  document.getElementById('loadingGallery')?.classList.add('hidden');
 
   let posters = [];
   try {
     posters = JSON.parse(galleryEl?.dataset?.posters || '[]');
-  } catch (e) {
-    posters = [];
-  }
+  } catch (e) { posters = []; }
+  window._loadedPosters = posters;
 
-  // Update Nav user pic
   const navUserPic = document.getElementById('navUserPic');
   if (navUserPic) navUserPic.src = userState.pic || DEFAULT_AVATAR;
 
-  // Render Category Pills
   renderCategories(posters);
-
-  // Render Poster Items
   renderPosters(posters);
 }
 
 function renderCategories(posters) {
   const bar = document.getElementById('categoryBar');
-  const cloud = document.getElementById('categoryCloud');
   if (!bar) return;
-
   const categories = ['All', ...new Set(posters.map(p => p.category || 'General'))];
-  
   bar.innerHTML = categories.map(c => `
     <button onclick="filterCategory('${c}')" class="px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border border-emerald-100 bg-white text-emerald-700 hover:bg-emerald-50 transition">
       ${c}
     </button>
   `).join('');
-
-  if (cloud) {
-    cloud.innerHTML = categories.map(c => `
-      <button onclick="filterCategory('${c}'); closeCategorySheet();" class="px-4 py-2 bg-emerald-50 text-emerald-700 rounded-2xl text-xs font-bold border border-emerald-100">
-        ${c}
-      </button>
-    `).join('');
-  }
 }
 
+// YAHAN PHOTO KE NICHE AAPKI ASLI PROFILE PATTI BANEGI
 function renderPosters(posters) {
   const galleryEl = document.getElementById('gallery');
   if (!galleryEl) return;
 
-  if (posters.length === 0) {
-    galleryEl.innerHTML = `<div class="p-10 text-center text-sm text-emerald-600 font-bold">Koi poster nahi mila. Apne posters add karein.</div>`;
-    return;
+  const soc = userState.socials || {};
+  let socialsHtml = '';
+  if (soc.visible) {
+    if (soc.insta?.visible && soc.insta?.val) socialsHtml += `<span><i class="fab fa-instagram"></i> ${soc.insta.val}</span>`;
+    if (soc.twitter?.visible && soc.twitter?.val) socialsHtml += `<span><i class="fab fa-twitter"></i> ${soc.twitter.val}</span>`;
+    if (soc.fb?.visible && soc.fb?.val) socialsHtml += `<span><i class="fab fa-facebook-f"></i> ${soc.fb.val}</span>`;
   }
 
   galleryEl.innerHTML = posters.map((p, idx) => `
     <div class="gallery-item" data-category="${p.category || 'General'}">
-      <div class="poster-capture-area shadow-2xl">
-        <img src="${p.url || p.src}" class="main-img w-full" crossorigin="anonymous" loading="${idx === 0 ? 'eager' : 'lazy'}" />
+      <div class="poster-capture-area shadow-2xl relative">
+        <img src="${p.url || p.src}" class="main-img w-full block" crossorigin="anonymous" loading="${idx === 0 ? 'eager' : 'lazy'}" />
+        
+        <!-- YEH RHI PHOTO KE NICHE KI PROFILE PATTI -->
+        <div class="poster-overlay-container theme-left" style="background: linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0.65));">
+          <div class="profile-group">
+            <div class="profile-pic-container relative">
+              <img src="${userState.pic || DEFAULT_AVATAR}" class="w-14 h-14 rounded-full ring-2 ring-white shadow-xl object-cover" />
+            </div>
+            <div class="profile-text flex flex-col">
+              <h3 class="modal-profile-name font-bold text-base drop-shadow-md text-white mb-0.5">${userState.name || 'Your Name'}</h3>
+              <div class="details-block text-white/90">
+                <div class="info-row">
+                  <i class="fas fa-briefcase text-[10px]"></i>
+                  <p class="text-[10px]">${userState.extra || 'Poster Artist'}</p>
+                </div>
+                <div class="info-row contact-wrapper">
+                  <i class="fab fa-whatsapp text-xs text-emerald-400"></i>
+                  <p class="text-[10px]">${userState.contact || '9876543210'}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="social-media-section social-group text-white/80">
+            <div class="social-inner-block flex flex-col gap-0.5 text-[9px] font-medium items-end">
+              ${socialsHtml}
+            </div>
+          </div>
+        </div>
       </div>
+
       <div class="poster-actions-area">
         <button onclick="openEditorModal('${p.url || p.src}')" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 text-white py-2.5 px-4 rounded-xl font-bold text-xs shadow-md active:scale-95 transition flex items-center justify-center gap-1.5">
-          <i class="fas fa-edit"></i> Edit / Download
+          <i class="fas fa-edit"></i> Edit / Customize
         </button>
       </div>
     </div>
@@ -212,27 +202,17 @@ function renderPosters(posters) {
 }
 
 window.filterCategory = function(cat) {
-  const items = document.querySelectorAll('.gallery-item');
-  items.forEach(el => {
-    if (cat === 'All' || el.dataset.category === cat) {
-      el.classList.remove('hidden');
-    } else {
-      el.classList.add('hidden');
-    }
+  document.querySelectorAll('.gallery-item').forEach(el => {
+    el.classList.toggle('hidden', cat !== 'All' && el.dataset.category !== cat);
   });
 };
 
-// =====================================================================
-// PRO PROTECTION GATEWAY (requirePro)
-// =====================================================================
+// 4. Pro Check
 window.requirePro = async function(callback) {
-  // 1. Agar Pro active hai toh bina roke chalao
   if (isProUser || userState.isPro) {
     if (typeof callback === 'function') callback();
     return;
   }
-
-  // 2. Agar state false thi toh ek baar Supabase se verify kar lo
   if (sb) {
     const { data: { session } } = await sb.auth.getSession();
     if (session?.user) {
@@ -247,14 +227,10 @@ window.requirePro = async function(callback) {
       }
     }
   }
-
-  // 3. User Pro nahi hai, Pricing Modal kholo
   window.openPricingModal();
 };
 
-// =====================================================================
-// EDITOR MODAL LOGIC (Canvas, Customization, Fonts & Frames)
-// =====================================================================
+// 5. Editor Modal & Customizer
 window.openEditorModal = function(imageSrc) {
   const modal = document.getElementById('modal');
   const modalImage = document.getElementById('modalImage');
@@ -263,8 +239,8 @@ window.openEditorModal = function(imageSrc) {
   if (modalImage) modalImage.src = imageSrc;
   syncEditorWithUserState();
 
-  if (modal) modal.classList.remove('hidden');
-  if (floating) floating.classList.remove('hidden');
+  modal?.classList.remove('hidden');
+  floating?.classList.remove('hidden');
 };
 
 window.closeModal = function() {
@@ -282,35 +258,12 @@ function syncEditorWithUserState() {
   if (extraEl) extraEl.innerText = userState.extra || "Poster Artist";
   if (contactEl) contactEl.innerText = userState.contact || "9876543210";
   if (picEl) picEl.src = userState.pic || DEFAULT_AVATAR;
-
-  renderEditorSocials();
 }
 
-function renderEditorSocials() {
-  const container = document.getElementById('socialsContainer');
-  if (!container) return;
-
-  const soc = userState.socials || {};
-  if (!soc.visible) {
-    container.innerHTML = '';
-    return;
-  }
-
-  let html = '';
-  if (soc.insta?.visible && soc.insta?.val) html += `<span><i class="fab fa-instagram"></i> ${soc.insta.val}</span>`;
-  if (soc.twitter?.visible && soc.twitter?.val) html += `<span><i class="fab fa-twitter"></i> ${soc.twitter.val}</span>`;
-  if (soc.fb?.visible && soc.fb?.val) html += `<span><i class="fab fa-facebook-f"></i> ${soc.fb.val}</span>`;
-  container.innerHTML = html;
-}
-
-// Panel Toggles
 window.togglePanel = function(panelId) {
-  const p = document.getElementById(panelId);
-  if (!p) return;
-  p.classList.toggle('hidden');
+  document.getElementById(panelId)?.classList.toggle('hidden');
 };
 
-// Styling functions
 window.setTextColor = function(c) {
   const name = document.getElementById('modalProfileName');
   const extra = document.getElementById('modalProfileExtra');
@@ -339,9 +292,7 @@ window.setTheme = function(align) {
 
 window.selectFont = function(fontClass) {
   const area = document.getElementById('captureArea');
-  if (area) {
-    area.className = area.className.replace(/font-\w+/g, '') + ' ' + fontClass;
-  }
+  if (area) area.className = area.className.replace(/font-\w+/g, '') + ' ' + fontClass;
   window.togglePanel('fontListPanel');
 };
 
@@ -353,104 +304,61 @@ window.selectCustomFont = function(fontFamily) {
 
 window.updateProfileSize = function(val) {
   const pic = document.getElementById('modalProfilePic');
-  if (pic) {
-    pic.style.width = val + 'px';
-    pic.style.height = val + 'px';
-  }
+  if (pic) { pic.style.width = val + 'px'; pic.style.height = val + 'px'; }
   const disp = document.getElementById('sizeValueDisplay');
   if (disp) disp.innerText = val + 'px';
 };
 
 window.updateCardOpacity = function(val) {
   const overlay = document.getElementById('profileOverlay');
-  if (overlay) {
-    overlay.style.background = `linear-gradient(to top, rgba(0,0,0,${val/100}), rgba(0,0,0,${(val/100)*0.75}))`;
-  }
+  if (overlay) overlay.style.background = `linear-gradient(to top, rgba(0,0,0,${val/100}), rgba(0,0,0,${(val/100)*0.75}))`;
   const disp = document.getElementById('opacityValueDisplay');
   if (disp) disp.innerText = val + '%';
 };
 
-// =====================================================================
-// TEXT & QUOTE EDITORS
-// =====================================================================
 window.editProfileText = function(targetId) {
-  activeEditTarget = targetId;
-  const panel = document.getElementById('textEditPanel');
-  const input = document.getElementById('textEditInput');
-  const target = document.getElementById(targetId);
-
-  if (panel && input && target) {
-    input.value = target.innerText;
-    panel.classList.remove('hidden');
-    input.focus();
-  }
-};
-
-window.saveProfileText = function() {
-  const input = document.getElementById('textEditInput');
-  if (activeEditTarget && input) {
-    const el = document.getElementById(activeEditTarget);
-    if (el) el.innerText = input.value;
-
-    if (activeEditTarget === 'modalProfileName') userState.name = input.value;
-    if (activeEditTarget === 'modalProfileExtra') userState.extra = input.value;
-    if (activeEditTarget === 'modalProfileContact') userState.contact = input.value;
-
+  const val = prompt("Naya text likhein:", document.getElementById(targetId)?.innerText);
+  if (val !== null && val.trim()) {
+    const el = document.getElementById(targetId);
+    if (el) el.innerText = val.trim();
+    if (targetId === 'modalProfileName') userState.name = val.trim();
+    if (targetId === 'modalProfileExtra') userState.extra = val.trim();
+    if (targetId === 'modalProfileContact') userState.contact = val.trim();
     saveLocalProfile();
+    renderPosters(window._loadedPosters || []);
   }
-  document.getElementById('textEditPanel')?.classList.add('hidden');
 };
 
-window.openQuotePanel = function() {
-  window.togglePanel('quoteEditPanel');
-};
-
+window.openQuotePanel = function() { window.togglePanel('quoteEditPanel'); };
 window.savePosterQuote = function() {
   const text = document.getElementById('quoteInput')?.value;
   const box = document.getElementById('posterQuoteBox');
   const p = document.getElementById('posterQuoteText');
-  if (text && box && p) {
-    p.innerText = text;
-    box.classList.remove('hidden');
-  }
+  if (text && box && p) { p.innerText = text; box.classList.remove('hidden'); }
   window.togglePanel('quoteEditPanel');
 };
-
 window.removePosterQuote = function() {
   document.getElementById('posterQuoteBox')?.classList.add('hidden');
   window.togglePanel('quoteEditPanel');
 };
 
 window.toggleWatermark = function() {
-  const wm = document.getElementById('editorWatermark');
-  if (wm) wm.classList.toggle('hidden');
+  document.getElementById('editorWatermark')?.classList.toggle('hidden');
 };
 
-// =====================================================================
-// DOWNLOAD & SHARE SYSTEM
-// =====================================================================
-window.showDownloadOptions = function() {
-  window.togglePanel('qualityPopup');
-};
-
+// 6. Download & Share
+window.showDownloadOptions = function() { window.togglePanel('qualityPopup'); };
 window.downloadPoster = async function(scale = 2, btn) {
   if (btn) btn.disabled = true;
   const capture = document.getElementById('captureArea');
   if (!capture || !window.html2canvas) return;
 
-  // Pro user ka watermark hide
   if (isProUser || userState.isPro) {
     document.getElementById('editorWatermark')?.classList.add('hidden');
   }
 
   try {
-    const canvas = await window.html2canvas(capture, {
-      scale: scale,
-      useCORS: true,
-      allowTaint: false,
-      backgroundColor: null
-    });
-
+    const canvas = await window.html2canvas(capture, { scale: scale, useCORS: true, backgroundColor: null });
     const link = document.createElement('a');
     link.download = `Posty-${Date.now()}.png`;
     link.href = canvas.toDataURL('image/png');
@@ -467,12 +375,15 @@ window.sharePoster = async function(btn) {
   if (btn) btn.disabled = true;
   const capture = document.getElementById('captureArea');
   if (!capture || !window.html2canvas) return;
-
   try {
     const canvas = await window.html2canvas(capture, { scale: 2, useCORS: true });
     canvas.toBlob((blob) => {
-      pendingShareBlob = blob;
-      document.getElementById('shareReadyModal')?.classList.remove('hidden');
+      const file = new File([blob], 'poster.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'Poster' }).catch(() => {});
+      } else {
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent('Check out my poster: postbnao.com')}`, '_blank');
+      }
     });
   } catch (err) {
     alert("Share error: " + err.message);
@@ -481,39 +392,9 @@ window.sharePoster = async function(btn) {
   }
 };
 
-window.triggerPendingShare = async function() {
-  if (!pendingShareBlob) return;
-  const file = new File([pendingShareBlob], 'poster.png', { type: 'image/png' });
-
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: 'Posty Poster',
-        text: 'Maine ye sundar poster banaya hai!'
-      });
-    } catch (e) {}
-  } else {
-    // WhatsApp fallback
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent('Check out my poster made with postbnao.com')}`, '_blank');
-  }
-  window.closeShareReadyModal();
-};
-
-window.closeShareReadyModal = function() {
-  document.getElementById('shareReadyModal')?.classList.add('hidden');
-};
-
-// =====================================================================
-// PRICING MODAL & INSTAMOJO PAYMENT
-// =====================================================================
-window.openPricingModal = function() {
-  document.getElementById('pricingModal')?.classList.remove('hidden');
-};
-
-window.closePricingModal = function() {
-  document.getElementById('pricingModal')?.classList.add('hidden');
-};
+// 7. Modals & Payments
+window.openPricingModal = function() { document.getElementById('pricingModal')?.classList.remove('hidden'); };
+window.closePricingModal = function() { document.getElementById('pricingModal')?.classList.add('hidden'); };
 
 window.selectPlan = function(planKey) {
   currentSelectedPlan = planKey;
@@ -538,29 +419,24 @@ window.onPayPhoneInput = function(input) {
   const ok = document.getElementById('payPhoneOk');
   const err = document.getElementById('payPhoneError');
   const isValid = /^[6-9]\d{9}$/.test(clean);
-
   if (ok) ok.classList.toggle('hidden', !isValid);
   if (err && clean.length === 10) err.classList.toggle('hidden', isValid);
 };
 
 window.startInstamojoPayment = async function() {
   if (!currentUser) {
-    alert("Kripya pehle Google se sign in karein taaki Pro Pass aapke account me save ho sake!");
-    window.loginWithGoogle();
+    alert("Pehle Google se login karein!");
+    window.location.href = '/login?next=/';
     return;
   }
-
   const phone = document.getElementById('payPhoneInput')?.value.trim();
   if (!phone || !/^[6-9]\d{9}$/.test(phone)) {
     document.getElementById('payPhoneError')?.classList.remove('hidden');
     return;
   }
-
   const payBtn = document.getElementById('payNowBtn');
-  const oldText = payBtn.innerHTML;
   payBtn.disabled = true;
-  payBtn.innerHTML = `<i class="fas fa-spinner animate-spin"></i> Connecting to Instamojo...`;
-
+  payBtn.innerHTML = `<i class="fas fa-spinner animate-spin"></i> Connecting...`;
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/create-instamojo-order`, {
       method: 'POST',
@@ -573,43 +449,34 @@ window.startInstamojoPayment = async function() {
         userName: userState.name
       })
     });
-
     const data = await res.json();
     if (data?.longurl) {
       window.location.href = data.longurl;
     } else {
-      throw new Error(data?.message || "Payment request create nahi ho payi.");
+      throw new Error(data?.message || "Failed");
     }
   } catch (err) {
-    alert("Payment error: " + err.message);
+    alert("Payment Error: " + err.message);
   } finally {
     payBtn.disabled = false;
-    payBtn.innerHTML = oldText;
+    payBtn.innerHTML = `Instant Buy`;
   }
 };
 
 function handlePaymentStatusParam() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('payment_status') === 'Credit') {
-    alert("🎉 Badhai ho! Aapka Posty Pro Pass activate ho gaya hai 👑!");
+    alert("🎉 Pro Pass Active ho gaya hai!");
     history.replaceState({}, document.title, window.location.pathname);
   }
 }
 
-// =====================================================================
-// AUTH & STORAGE HELPERS
-// =====================================================================
 window.loginWithGoogle = async function() {
-  if (!sb) return;
-  await sb.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: window.location.origin + window.location.pathname }
-  });
+  window.location.href = '/login?next=/';
 };
 
 window.logoutGoogle = async function() {
-  if (!sb) return;
-  await sb.auth.signOut();
+  if (sb) await sb.auth.signOut();
   localStorage.removeItem('aestheticUser');
   window.location.reload();
 };
@@ -617,9 +484,7 @@ window.logoutGoogle = async function() {
 function loadLocalProfile() {
   const saved = localStorage.getItem('aestheticUser');
   if (saved) {
-    try {
-      userState = { ...userState, ...JSON.parse(saved) };
-    } catch (e) {}
+    try { userState = { ...userState, ...JSON.parse(saved) }; } catch (e) {}
   }
   isProUser = userState.isPro === true;
 }
@@ -628,12 +493,10 @@ function saveLocalProfile() {
   localStorage.setItem('aestheticUser', JSON.stringify(userState));
 }
 
-// Category Bottom Sheet
 window.openCategorySheet = function() {
   document.getElementById('categorySheet')?.classList.remove('translate-y-full');
   document.getElementById('categorySheetBackdrop')?.classList.remove('opacity-0', 'pointer-events-none');
 };
-
 window.closeCategorySheet = function() {
   document.getElementById('categorySheet')?.classList.add('translate-y-full');
   document.getElementById('categorySheetBackdrop')?.classList.add('opacity-0', 'pointer-events-none');
