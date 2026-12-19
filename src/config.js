@@ -1,5 +1,5 @@
 // ---- Edit here ----
-export const SITE_NAME = 'Mysite.com';
+export const SITE_NAME = 'Postbnao.com';
 export const LOGO = '/favicon.svg';
 // Add your poster image links here (empty = demo images)
 export const IMAGES = [
@@ -21,4 +21,4 @@ export const SHAPES = ['rounded-full','rounded-none','rounded-2xl'];
 export const FILTERS = ['none','grayscale(100%)','sepia(80%)','contrast(150%)','hue-rotate(45deg)'];
 
 // Apne WhatsApp Channel ka link yahan daalein (navbar ke WhatsApp icon par khulega)
-export const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/YOUR_CHANNEL_ID';
+export const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb985JdIt5rpeGoQ3M1B';
