@@ -78,7 +78,8 @@ const profileShapes = ['rounded-full', 'rounded-none', 'rounded-2xl'];
 const filters = ['', 'grayscale(100%)', 'sepia(80%)', 'contrast(150%)', 'hue-rotate(45deg)'];
 const fonts = ['font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand'];
 
-if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")) {
+function initSupabaseAuth() {
+  if (!(window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID"))) return;
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let lastHandledUid = null;
@@ -145,9 +146,22 @@ if (window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID")
   }).catch(() => {});
 }
 
+// Supabase me kuch bhi fail ho, baaki site (feed) nahi rukni chahiye
+try { initSupabaseAuth(); } catch (e) { console.warn('Supabase init failed:', e); }
+
+// Boot ka har step alag safe hai: ek fail hone par bhi poster feed load hoga
+function safeRun(fn) {
+  try {
+    const r = fn();
+    if (r && typeof r.catch === 'function') r.catch((e) => console.warn('Async step failed:', e));
+  } catch (e) {
+    console.warn('Boot step failed:', e);
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-  setupPWA();
-  checkInstamojoReturn();
+  safeRun(setupPWA);
+  safeRun(checkInstamojoReturn);
 
   const saved = localStorage.getItem('aestheticUser');
   if (saved) {
@@ -169,18 +183,20 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
   }
 
-  user = normalizeUser(user);
-  startApp();
-  initSwipeGestureDetection();
+  safeRun(() => { user = normalizeUser(user); });
+  safeRun(startApp);
+  safeRun(initSwipeGestureDetection);
 
-  document.getElementById('profilePicInput')?.addEventListener('change', handleFileSelect);
-  document.getElementById('updateProfilePicInput')?.addEventListener('change', handleFileSelect);
-  document.getElementById('customPosterInput')?.addEventListener('change', handleCustomPosterUpload);
+  safeRun(() => {
+    document.getElementById('profilePicInput')?.addEventListener('change', handleFileSelect);
+    document.getElementById('updateProfilePicInput')?.addEventListener('change', handleFileSelect);
+    document.getElementById('customPosterInput')?.addEventListener('change', handleCustomPosterUpload);
+  });
 
-  initPostersData();
-  renderCategories();
-  renderCategorySheet();
-  loadFeed();
+  safeRun(initPostersData);
+  safeRun(renderCategories);
+  safeRun(renderCategorySheet);
+  safeRun(loadFeed);
 });
 
 function normalizeUser(u) {
