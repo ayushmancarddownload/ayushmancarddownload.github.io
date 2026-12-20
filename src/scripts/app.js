@@ -572,11 +572,35 @@ function showToast(msg, ms = 4500) {
   t._h = setTimeout(() => { t.style.opacity = '0'; }, ms);
 }
 
+// Valid Indian mobile (10 digit, 6-9 se shuru) wapas deta hai, warna ''
+function cleanPhone(v) {
+  const d = String(v || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+  if (!/^[6-9]\d{9}$/.test(d)) return '';
+  if (d === '9876543210') return ''; // default dummy number
+  return d;
+}
+
+function askForPayPhone(showError) {
+  const wrap = document.getElementById('payPhoneWrap');
+  const err = document.getElementById('payPhoneError');
+  wrap?.classList.remove('hidden');
+  err?.classList.toggle('hidden', !showError);
+  document.getElementById('payPhoneInput')?.focus();
+}
+
 async function startInstamojoPayment() {
   if (!currentAuthUser) {
     await loginWithGoogle();
     return;
   }
+
+  // Number: pehle box me likha hua, phir profile me saved
+  const typed = document.getElementById('payPhoneInput')?.value || '';
+  const phoneWrapOpen = !document.getElementById('payPhoneWrap')?.classList.contains('hidden');
+  let phone = cleanPhone(typed);
+  if (phoneWrapOpen && typed && !phone) { askForPayPhone(true); return; }
+  if (!phone) phone = cleanPhone(user.contact) || cleanPhone(currentAuthUser.user_metadata?.custom_contact);
+  if (!phone) { askForPayPhone(false); return; }
 
   const btn = document.getElementById('payNowBtn');
   const oldBtnHtml = btn.innerHTML;
@@ -589,7 +613,7 @@ async function startInstamojoPayment() {
     if (!token) { await loginWithGoogle(); return; }
 
     const { data, error } = await sb.functions.invoke('create-instamojo-payment', {
-      body: { planId: selectedPlanId },
+      body: { planId: selectedPlanId, phone },
       headers: { Authorization: `Bearer ${token}` }
     });
 
@@ -598,11 +622,18 @@ async function startInstamojoPayment() {
       try { const j = await error.context.json(); if (j?.error) msg = j.error; } catch (e) {}
       throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
     }
+    // Number profile me save kar lo, agli baar dobara na poochna pade
+    if (!cleanPhone(user.contact)) {
+      user.contact = phone;
+      localStorage.setItem('aestheticUser', JSON.stringify(user));
+      sb.auth.updateUser({ data: { custom_contact: phone } }).catch(() => {});
+    }
     window.location.href = data.paymentUrl;
   } catch (err) {
     btn.innerHTML = oldBtnHtml;
     btn.disabled = false;
     selectPlan(selectedPlanId);
+    if (/PHONE_REQUIRED/.test(err.message)) { askForPayPhone(true); return; }
     alert('Payment start nahi ho paya: ' + err.message);
   }
 }
