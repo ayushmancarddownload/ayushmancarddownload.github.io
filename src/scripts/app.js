@@ -1,4 +1,4 @@
-import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES } from '../data/posters.js';
+import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
 const SUPABASE_URL = "https://kdctpbmwqfmfrmtfvzqq.supabase.co";
@@ -193,10 +193,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('customPosterInput')?.addEventListener('change', handleCustomPosterUpload);
   });
 
-  safeRun(initPostersData);
-  safeRun(renderCategories);
-  safeRun(renderCategorySheet);
-  safeRun(loadFeed);
+  safeRun(async () => {
+    try { await initPostersData(); } catch (e) { console.warn('Posters init failed:', e); }
+    safeRun(renderCategories);
+    safeRun(renderCategorySheet);
+    safeRun(loadFeed);
+  });
 });
 
 function normalizeUser(u) {
@@ -845,10 +847,92 @@ function startApp() {
   if (navPic) navPic.src = user.pic;
 }
 
-function initPostersData() {
+// ===== Photos ke repos =====
+// public/assets-repos.json me jitne repo likhoge, sabse posters.json laa kar ek feed bana dete hain.
+const APP_BASE = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const MANIFEST_CACHE_KEY = 'postyManifestV2';
+
+function defaultAssetsUsername() {
+  try { return new URL(ASSETS_BASE_URL).hostname.split('.')[0]; } catch (e) { return ''; }
+}
+
+// "posty-assets-2" ya poora link, dono chalte hain
+function repoBaseUrl(entry, username) {
+  let b = String(entry || '').trim();
+  if (!b) return '';
+  if (!/^https?:\/\//i.test(b)) b = `https://${username}.github.io/${b.replace(/^\/+|\/+$/g, '')}/`;
+  return b.endsWith('/') ? b : `${b}/`;
+}
+
+async function fetchJsonWithTimeout(url, ms = 7000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// [{ base, manifest }] — jis repo ka posters.json nahi mila uska pichla saved copy use hota hai
+async function loadAllManifests() {
+  let bases = [];
+  try {
+    const reg = await fetchJsonWithTimeout(`${APP_BASE}assets-repos.json`, 5000);
+    const username = reg.username || defaultAssetsUsername();
+    if (Array.isArray(reg.repos)) bases = reg.repos.map((r) => repoBaseUrl(r, username)).filter(Boolean);
+  } catch (e) {
+    console.warn('assets-repos.json nahi mila, default repo use ho raha hai');
+  }
+  if (bases.length === 0 && ASSETS_BASE_URL) bases = [ASSETS_BASE_URL];
+  bases = [...new Set(bases)];
+
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem(MANIFEST_CACHE_KEY) || '{}') || {}; } catch (e) {}
+
+  const results = await Promise.all(bases.map(async (base) => {
+    try {
+      const manifest = await fetchJsonWithTimeout(`${base}posters.json`);
+      cache[base] = manifest;
+      return { base, manifest };
+    } catch (e) {
+      console.warn(`${base}posters.json load nahi hua:`, e.message || e);
+      return cache[base] ? { base, manifest: cache[base] } : null;
+    }
+  }));
+
+  // Jo repo ab list me nahi hai uska purana copy hata do
+  for (const k of Object.keys(cache)) if (!bases.includes(k)) delete cache[k];
+  try { localStorage.setItem(MANIFEST_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+  return results.filter(Boolean);
+}
+
+const assetUrl = (u, base) => (/^(https?:)?\/\//.test(u) ? u : `${base}${String(u).replace(/^\//, '')}`);
+
+async function initPostersData() {
   const gallery = document.getElementById('gallery');
   if (!gallery) return;
-  const raw = JSON.parse(gallery.dataset.posters || '[]');
+  let raw = [];
+  try { raw = JSON.parse(gallery.dataset.posters || '[]'); } catch (e) {}
+
+  // Is repo ke local posters + saare photo-repos ke posters
+  const seen = new Set(raw.map((r) => (typeof r === 'string' ? r : r.url)));
+  const backgrounds = [];
+  for (const { base, manifest } of await loadAllManifests()) {
+    for (const p of manifest?.posters || []) {
+      if (!p || !p.url) continue;
+      const url = assetUrl(p.url, base);
+      if (!seen.has(url)) { raw.push({ url, category: p.category || 'Trending' }); seen.add(url); }
+    }
+    for (const bg of manifest?.backgrounds || []) backgrounds.push(assetUrl(bg, base));
+  }
+  // Profile banner ke background images bhi photo-repos se (agar wahan daale hon)
+  if (backgrounds.length > 0) {
+    profileBackgrounds.splice(0, profileBackgrounds.length, ...backgrounds);
+    SWIPE_STYLE_PRESETS.forEach((preset, i) => { preset.bg = profileBackgrounds[i % profileBackgrounds.length]; });
+  }
 
   if (raw.length > 0) {
     allPosters = raw.map(item => typeof item === 'string' ? { url: item, category: 'Trending' } : item);
