@@ -66,9 +66,9 @@
         <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Custom Photo Maker</div>
       </div>
 
-      <!-- Mobile number: sirf tab dikhta hai jab profile me valid number na ho -->
-      <div id="payPhoneWrap" class="hidden">
-        <label for="payPhoneInput" class="block text-[11px] font-bold text-gray-700 mb-1">📱 Mobile Number <span class="font-normal text-gray-400">(payment ke liye zaroori)</span></label>
+      <!-- Mobile number (Instamojo ke liye zaroori) — hamesha dikhta hai -->
+      <div id="payPhoneWrap">
+        <label for="payPhoneInput" class="block text-[11px] font-bold text-gray-700 mb-1">📱 Mobile Number <span class="font-normal text-gray-400">(payment receipt ke liye)</span></label>
         <div class="flex items-center bg-white border-2 border-amber-400 rounded-xl overflow-hidden">
           <span class="pl-3 pr-2 text-sm font-bold text-gray-500 border-r border-gray-200">+91</span>
           <input id="payPhoneInput" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14"
