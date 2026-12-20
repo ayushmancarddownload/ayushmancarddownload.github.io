@@ -1,7 +1,7 @@
 {
-  "_help": "Naya photo-repo jodna ho to repos list me uska naam (ya poora link) likho, jaise: \"posty-assets-2\". Username alag ho to poora link do.",
+  "_help": "Naya photo-repo jodna ho to repos list me uska poora link likho, jaise: \"https://postbnao.com/posty-assets-2/\". Sirf naam (jaise \"posty-assets-2\") likhoge to wo username.github.io par dhundha jayega.",
   "username": "ayushmancarddownload",
   "repos": [
-    "posty-assets"
+    "https://postbnao.com/posty-assets/"
   ]
 }
