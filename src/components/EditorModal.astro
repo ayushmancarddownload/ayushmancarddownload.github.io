@@ -88,6 +88,18 @@ const localFonts = getLocalFonts();
       </div>
     </div>
 
+    <!-- Banner Design Panel -->
+    <div id="bannerPanel" class="hidden overlay-panel-top glass-panel-aesthetic p-4 rounded-3xl shadow-2xl max-h-[55vh] overflow-y-auto">
+      <h4 class="text-[10px] font-bold mb-2 flex justify-between uppercase tracking-wider text-emerald-600">Banner Design <span onclick="togglePanel('bannerPanel')" class="cursor-pointer">✕</span></h4>
+      <div data-list="layout" class="grid grid-cols-3 gap-1.5 mb-3"></div>
+      <div data-list="style" class="grid grid-cols-3 gap-1.5 mb-3"></div>
+      <div data-list="color" class="grid grid-cols-4 gap-1.5 mb-3"></div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button onclick="initManualCrop()" class="py-2 text-[10px] font-bold bg-white rounded-xl border border-emerald-200">Photo crop</button>
+        <button onclick="changeProfileBackground()" class="py-2 text-[10px] font-bold bg-white rounded-xl border border-emerald-200">Purane banner ki photo badlo</button>
+      </div>
+    </div>
+
     <!-- Adjustments Panel -->
     <div id="adjustmentsPanel" class="hidden overlay-panel-top glass-panel-aesthetic p-4 rounded-3xl shadow-2xl">
       <h4 class="text-[10px] font-bold mb-3 flex justify-between uppercase tracking-wider text-emerald-600">
@@ -303,7 +315,7 @@ const localFonts = getLocalFonts();
         <span class="pro-lock-badge absolute -top-1 -right-1 text-[8px]">👑</span>
       </button>
 
-      <button onclick="requirePro(() => changeProfileBackground())" class="relative w-8 h-8 bg-teal-100 text-teal-600 rounded-full border border-teal-200 hover:bg-teal-200 transition" title="Banner">
+      <button onclick="requirePro(() => togglePanel('bannerPanel'))" class="relative w-8 h-8 bg-teal-100 text-teal-600 rounded-full border border-teal-200 hover:bg-teal-200 transition" title="Banner">
         <i class="fas fa-image text-xs"></i>
         <span class="pro-lock-badge absolute -top-1 -right-1 text-[8px]">👑</span>
       </button>
@@ -341,3 +353,7 @@ const localFonts = getLocalFonts();
     <button onclick="closeShareReadyModal()" class="w-full py-2 text-gray-400 text-xs mt-2">Cancel</button>
   </div>
 </div>
+
+<script>
+  import '../scripts/banner.js';
+</script>

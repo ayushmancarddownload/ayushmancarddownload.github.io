@@ -1,0 +1,173 @@
+// Code se banne wale profile banners (Canvas). Data purane #profileOverlay se hi padha jata hai.
+const W = 1200, H = 420, Y = 130, GOLD = '#ffc45a', CREAM = '#fff4e6';
+export const LAYOUTS = { curve:'Curve', center:'Center Photo', pill:'Floating Pill', slant:'Slant', ribbon:'Ribbon', scallop:'Scallop', arch:'Arch', square:'Square', hexagon:'Hexagon', ccurve:'Curve Center', cpill:'Pill Center', cslant:'Slant Center', carch:'Arch Center', old:'Purana Banner' };
+export const STYLES = { plain:'Plain', diwali:'Diwali', holi:'Holi', tiranga:'Tiranga', mor:'Mor Pankh', galaxy:'Galaxy', barish:'Barish', sardi:'Sardi', marble:'Marble Gold', geo:'Geometric', lehar:'Lehar', sakura:'Sakura', patang:'Patang' };
+const COLORS = { auto:'Poster jaisa', '25,58':'Brown', '222,55':'Blue', '155,55':'Green', '340,55':'Maroon', '268,45':'Purple', '0,0':'Black' };
+const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+const state = { layout: read('bnLayout','curve'), style: read('bnStyle','diwali'), color: read('bnColor','auto') };
+const $ = id => document.getElementById(id);
+let cv, ctx, hits = [], pic = new Image(), autoHS = [25,58], queued = false;
+
+function posterColor() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const x = c.getContext('2d'); x.drawImage($('modalImage'),0,0,16,16);
+    const d = x.getImageData(0,10,16,6).data; let r=0,g=0,b=0;
+    for (let i=0;i<d.length;i+=4){ r+=d[i]; g+=d[i+1]; b+=d[i+2]; }
+    const n=d.length/4; r/=n*255; g/=n*255; b/=n*255;
+    const max=Math.max(r,g,b), df=max-Math.min(r,g,b);
+    let h = !df ? 0 : max===r ? ((g-b)/df)%6 : max===g ? (b-r)/df+2 : (r-g)/df+4;
+    autoHS = [Math.round((h*60+360)%360), df<0.06 ? 8 : 55];
+  } catch { autoHS = [25,58]; }
+}
+const fill = c => { ctx.fillStyle = c; ctx.fill(); };
+const circle = (x,y,r,c) => { ctx.beginPath(); ctx.arc(x,y,r,0,7); fill(c); };
+const poly = (pts,c) => { ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(...p):ctx.moveTo(...p)); ctx.closePath(); fill(c); };
+const stroke = (c,w) => { ctx.strokeStyle=c; ctx.lineWidth=w; ctx.stroke(); };
+function text(s,x,y,size,color,{font='Poppins',weight=700,align='left',max=520}={}) {
+  ctx.textAlign=align;
+  do ctx.font=`${weight} ${size}px ${font}, Poppins, sans-serif`; while (ctx.measureText(s).width>max && (size-=2)>18);
+  ctx.fillStyle=color; ctx.fillText(s,x,y);
+}
+// Line ka shape, har layout ke liye
+function edge(layout, px) {
+  ctx.moveTo(0, layout==='slant'?Y+60:Y);
+  if (layout==='curve') { ctx.lineTo(0,Y); ctx.bezierCurveTo(350,Y-70,800,Y+90,W,Y+30); }
+  else if (layout==='hexagon') ctx.bezierCurveTo(350,Y+90,800,Y-70,W,Y);
+  else if (layout==='slant') ctx.lineTo(W,Y-20);
+  else if (layout==='cslant') ctx.quadraticCurveTo(px,Y-60,W,Y+30);
+  else if (layout==='ccurve') { ctx.bezierCurveTo(260,Y+80,px-250,Y-50,px,Y); ctx.bezierCurveTo(px+250,Y-50,940,Y+80,W,Y); }
+  else if (layout==='arch'||layout==='carch') { ctx.lineTo(Math.max(0,px-320),Y+20); ctx.bezierCurveTo(px-150,Y+10,px-110,Y-50,px,Y-50); ctx.bezierCurveTo(px+110,Y-50,px+150,Y+10,px+320,Y+20); ctx.lineTo(W,Y+20); }
+  else if (layout==='scallop') for (let x=0;x<W;x+=100) ctx.quadraticCurveTo(x+50,Y-45,x+100,Y);
+  else ctx.lineTo(W,Y);
+}
+function motif(s,x,y,i) {
+  const c=[GOLD,'#ff9a5c',CREAM,'#ffe3c2'][i%4];
+  if (s==='diwali') { ctx.beginPath(); ctx.arc(x,y,30,0,Math.PI); fill('#d0582e'); stroke(GOLD,4); poly([[x,y-48],[x+10,y-18],[x,y-5],[x-10,y-18]],GOLD); }
+  else if (s==='holi') for (let k=0;k<9;k++) circle(x+Math.cos(k*2.4)*(k*5),y+Math.sin(k*2.4)*(k*3.5),13-k,['#ff7a59','#ffc45a','#ff5fa2','#4fd1c5'][(k+i)%4]);
+  else if (s==='tiranga') ['#ff9933','#fff','#138808'].forEach((k,j)=>{ctx.fillStyle=k;ctx.fillRect(x-42,y-22+j*14,84,14);});
+  else if (s==='mor') { ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+45); stroke(GOLD,5); [[30,'#1f9d8a'],[20,GOLD],[12,'#24408e'],[5,CREAM]].forEach(([r,k])=>circle(x,y,r,k)); }
+  else if (s==='galaxy'||s==='marble') { const r=22+(i%2)*10; poly([[x,y-r],[x+6,y-6],[x+r,y],[x+6,y+6],[x,y+r],[x-6,y+6],[x-r,y],[x-6,y-6]],c); }
+  else if (s==='barish') { ctx.beginPath(); for(let k=-1;k<2;k++){ctx.moveTo(x+k*22+8,y-28);ctx.lineTo(x+k*22-4,y+8);} stroke('#dbefff',5); }
+  else if (s==='sardi') for (let k=0;k<3;k++) poly([[x,y-45+k*18],[x+22+k*7,y-18+k*18],[x-22-k*7,y-18+k*18]],CREAM);
+  else if (s==='geo'||s==='patang') { poly([[x,y-32],[x+30,y],[x,y+28],[x-30,y]],c); if(s==='patang'){ctx.beginPath();ctx.moveTo(x,y+28);ctx.bezierCurveTo(x+24,y+45,x-24,y+55,x,y+75);stroke(CREAM,3);} }
+  else if (s==='lehar') { ctx.beginPath(); ctx.moveTo(x-40,y); ctx.bezierCurveTo(x-15,y-30,x+10,y+30,x+40,y); stroke(c,5); }
+  else if (s==='sakura') { for(let k=0;k<5;k++) circle(x+Math.cos(k*1.256)*16,y+Math.sin(k*1.256)*16,14,'#ffc0d0'); circle(x,y,9,GOLD); }
+}
+function pattern(s,col) {
+  ctx.save(); ctx.globalAlpha=0.3;
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  if (s==='lehar'||s==='tiranga') for(let k=0;k<3;k++){ const y=Y+150+k*45; ctx.beginPath(); ctx.moveTo(0,y); for(let x=0;x<W;x+=400) ctx.bezierCurveTo(x+130,y-50,x+270,y+50,x+400,y); ctx.lineTo(W,H); ctx.lineTo(0,H); fill(col); }
+  else if (s==='geo') for(let x=0;x<W;x+=70) for(let y=Y;y<H;y+=70){ if(rnd()>.4) poly([[x,y],[x+70,y],[x,y+70]],col); }
+  else if (s!=='plain') for(let k=0;k<110;k++){ const x=rnd()*W, y=Y+30+rnd()*(H-Y);
+    if (s==='barish'){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-7,y+24);stroke(col,3);}
+    else if (s==='marble'){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+40,y-10*rnd());ctx.lineTo(x+90,y+15*rnd());stroke(col,2);}
+    else if (s==='sardi'&&k<14) poly([[x,y-40],[x+28,y+20],[x-28,y+20]],col);
+    else circle(x,y,2+rnd()*(s==='holi'?16:6),col); }
+  ctx.restore();
+}
+function photo(x,y,r,shape,ring) {
+  const path = R => { ctx.beginPath();
+    if (shape==='hex') for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2; ctx.lineTo(x+Math.cos(a)*R*1.08,y+Math.sin(a)*R*1.08);}
+    else if (shape==='square') ctx.roundRect(x-R,y-R,R*2,R*2,R*.28);
+    else ctx.arc(x,y,R,0,7);
+    ctx.closePath(); };
+  path(r+8); fill(ring||'#3a1f10'); path(r-3); ctx.save(); ctx.clip();
+  ctx.fillStyle='#96aac4'; ctx.fillRect(x-r,y-r,r*2,r*2);
+  if (pic.complete && pic.naturalWidth) { const m=Math.min(pic.naturalWidth,pic.naturalHeight); ctx.drawImage(pic,(pic.naturalWidth-m)/2,(pic.naturalHeight-m)/2,m,m,x-r,y-r,r*2,r*2); }
+  ctx.restore();
+  hits.push([x-r,y-r,r*2,r*2,'.profile-pic-container']);
+}
+function draw() {
+  queued=false;
+  const ov=$('profileOverlay'), img=$('modalProfilePic'); if(!cv||!ov||!img) return;
+  const L=state.layout, old=L==='old';
+  if(ov.style.display!==(old?'':'none')) ov.style.display=old?'':'none'; cv.style.display=old?'none':'block'; if(old) return;
+  const src=img.getAttribute('src')||'';
+  if (src && pic.dataset.src!==src) { pic=new Image(); pic.crossOrigin='anonymous'; pic.dataset.src=src; pic.onload=queue; pic.src=src; }
+  const sym=L.startsWith('c')&&L!=='curve', right=L==='slant'||L==='hexagon';
+  const mirror=!sym && L!=='center' && ov.classList.contains('theme-right');
+  const X=x=>mirror?W-x:x;
+  const [h,s]=state.color==='auto'?autoHS:state.color.split(',').map(Number);
+  const dark=`hsl(${h} ${s}% 14%)`, mid=`hsl(${h} ${s+15}% 42%)`;
+  const name=$('modalProfileName').textContent, job=$('modalProfileExtra').textContent, phone=$('modalProfileContact').textContent;
+  const pt=document.querySelector('#modal .profile-text');
+  const custom=pt.style.fontFamily||/font-(playfair|meow|pacifico|quicksand|poppins)/.test(pt.className);
+  const nf=custom?getComputedStyle(pt).fontFamily:'Poppins', jf=custom?nf:'Courgette';
+  const tc=ov.style.color||'#fff';
+  const ring=img.classList.contains('ring-none')?dark:img.classList.contains('ring-white')?GOLD:getComputedStyle(img).borderTopColor;
+  const R=115*Math.min(1.12,Math.max(.75,(parseInt(img.style.width)||80)/80));
+  const shape=L==='square'?'square':L==='hexagon'?'hex':img.classList.contains('rounded-none')||img.classList.contains('rounded-2xl')?'square':'circle';
+  const centred=sym||L==='center';
+  let px=centred?W/2:right?1040:160;
+  hits=[]; ctx.clearRect(0,0,W,H);
+  ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
+  const g=ctx.createLinearGradient(0,Y-30,0,Y+90); g.addColorStop(0,`hsl(${h} ${s}% 14% / .55)`); g.addColorStop(1,dark);
+  ctx.beginPath(); edge(L,px); ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
+  ctx.save(); ctx.globalAlpha=.5+.5*(+($('cardOpacitySlider')?.value??80))/100; fill(g); ctx.clip(); pattern(state.style,mid); ctx.restore();
+  if (L!=='pill'&&L!=='cpill'&&L!=='ribbon') { ctx.beginPath(); edge(L,px); stroke(GOLD,L==='slant'?14:5); }
+  ctx.restore();
+  // Festival icons upar
+  if (state.style!=='plain') { const xs=[0,1,2,3].map(i=>(sym||right!==mirror?60:860)+i*88);
+    xs.forEach((x,i)=>{ motif(state.style,x,Y-35,i); if(sym) motif(state.style,W-x,Y-35,i); }); }
+  const pill=L==='pill'||L==='cpill', ink=pill?'#3a1f10':tc;
+  if (pill) { ctx.beginPath(); ctx.roundRect(30,Y+40,1140,220,110); fill(CREAM); stroke(GOLD,7); }
+  const soc=[['fa-instagram','IG'],['fa-twitter','X'],['fa-facebook-f','f']].filter(([c])=>document.querySelector('#socialsContainer .'+c)).map(a=>a[1]);
+  const socials=(cx,y)=>{ if(ov.querySelector('.social-media-section').classList.contains('hidden')||!soc.length) return;
+    soc.forEach((t,i)=>{ const x=cx+(i-(soc.length-1)/2)*70; circle(x,y,27,pill?'#3a1f10':'#fff'); text(t,x,y+8,23,pill?'#fff':'#3a1f10',{align:'center'}); });
+    hits.push([cx-110,y-30,220,60,'.social-media-section']); };
+  const label=(s,x,y,size,color,sel,o={})=>{ text(s,x,y,size,color,o); const w=Math.min(ctx.measureText(s).width,520); const a=o.align||'left';
+    hits.push([x-(a==='center'?w/2:a==='right'?w:0),y-size,w,size+10,sel]); };
+  const N='#modalProfileName', J='#modalProfileExtra', P='#modalProfileContact', jc=pill?'#6b3518':GOLD;
+  if (sym) {
+    label(name,270,Y+135,68,ink,N,{font:nf,align:'center',max:400}); label(job,270,Y+200,42,jc,J,{font:jf,weight:400,align:'center',max:400});
+    label(phone,930,Y+135,54,ink,P,{align:'center',max:400}); socials(930,Y+200);
+  } else if (L==='center') {
+    label(name,px,Y+195,66,ink,N,{font:nf,align:'center'}); label(job,px,Y+250,38,jc,J,{font:jf,weight:400,align:'center'});
+    label(phone,210,Y+130,44,ink,P,{align:'center',max:340}); socials(990,Y+130);
+  } else if (pill) {
+    px=170; label(name,X(310),Y+145,68,ink,N,{font:nf,align:mirror?'right':'left',max:450}); label(job,X(310),Y+205,40,jc,J,{font:jf,weight:400,align:mirror?'right':'left',max:450});
+    label(phone,X(960),Y+130,44,ink,P,{align:'center',max:330}); socials(X(960),Y+195);
+  } else if (L==='ribbon') {
+    ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);} poly([[220,Y+75],[830,Y+75],[780,Y+135],[830,Y+195],[220,Y+195]],GOLD); ctx.restore();
+    const al=mirror?'right':'left';
+    label(name,X(300),Y+160,70,'#3a1f10',N,{font:nf,align:al,max:460}); label(job,X(300),Y+255,42,GOLD,J,{font:jf,weight:400,align:al});
+    label(phone,X(1020),Y+120,40,tc,P,{align:'center',max:320}); socials(X(1020),Y+190);
+  } else {
+    const tx=right?(L==='slant'?60:880):310, al=(right&&L==='hexagon')!==mirror?'right':'left';
+    label(name,X(tx),Y+130,74,tc,N,{font:nf,align:al,max:600}); label(job,X(tx),Y+188,42,GOLD,J,{font:jf,weight:400,align:al});
+    label(phone,X(60),Y+260,40,tc,P,{align:mirror?'right':'left'}); socials(X(1040),Y+248);
+  }
+  photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+25+(pill?100:0):right?Y+60:Y+65, pill?95:R, shape, ring);
+  if (!$('editorWatermark').classList.contains('hidden')) text('Made with postbnao.com',W/2,H-7,20,pill?CREAM:'rgba(255,255,255,.75)',{weight:600,align:'center'});
+}
+function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
+
+function init() {
+  const ov=$('profileOverlay'), area=$('captureArea'); if(!ov||!area) return;
+  const link=document.createElement('link'); link.rel='stylesheet';
+  link.href='https://fonts.googleapis.com/css2?family=Courgette&family=Poppins:wght@400;600;700&display=swap';
+  link.onload=()=>Promise.all([document.fonts.load('400 20px Courgette'),document.fonts.load('700 20px Poppins')]).then(queue);
+  document.head.appendChild(link);
+  cv=document.createElement('canvas'); cv.id='bannerCanvas'; cv.width=W; cv.height=H; ctx=cv.getContext('2d');
+  cv.style.cssText=`width:100%;display:block;position:relative;z-index:20;cursor:pointer;margin-top:-${(Y-40)/W*100}%`;
+  area.insertBefore(cv,ov);
+  cv.onclick=e=>{ const b=cv.getBoundingClientRect(), x=(e.clientX-b.left)*W/b.width, y=(e.clientY-b.top)*H/b.height;
+    const hit=[...hits].reverse().find(([a,c,w,h])=>x>=a&&x<=a+w&&y>=c&&y<=c+h); if(hit) document.querySelector('#modal '+hit[4])?.click(); };
+  // draw() sirf tab display badalta hai jab zarurat ho, isliye loop nahi banta
+  new MutationObserver(m=>{ if(m.some(r=>r.attributeName!=='style'||r.oldValue!==r.target.getAttribute('style'))) queue(); })
+    .observe(ov,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true});
+  $('modalImage').addEventListener('load',()=>{posterColor();queue();});
+  $('cardOpacitySlider')?.addEventListener('input',queue);
+  const panel=$('bannerPanel');
+  [['layout','bnLayout','Design',LAYOUTS],['style','bnStyle','Style / Festival',STYLES],['color','bnColor','Rang',COLORS]].forEach(([key,store,title,list])=>{
+    const box=panel.querySelector(`[data-list="${key}"]`);
+    Object.entries(list).forEach(([v,n])=>{ const b=document.createElement('button'); b.type='button'; b.textContent=n; b.dataset.v=v;
+      const mark=()=>[...box.children].forEach(c=>c.style.outline=c.dataset.v===state[key]?'2px solid #10b981':'');
+      b.className='py-2 px-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200';
+      b.onclick=()=>{ state[key]=v; try{localStorage.setItem(store,v);}catch{} mark(); queue(); };
+      box.appendChild(b); if(v===state[key]) b.style.outline='2px solid #10b981'; });
+  });
+  queue();
+}
+init();

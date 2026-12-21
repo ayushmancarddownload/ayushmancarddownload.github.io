@@ -1470,7 +1470,7 @@ function editSocials() {
   updateToggleButton('btn-twitter', user.socials.twitter.visible);
   updateToggleButton('btn-fb', user.socials.fb.visible);
 
-  ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel'].forEach(p => document.getElementById(p)?.classList.add('hidden'));
+  ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'bannerPanel'].forEach(p => document.getElementById(p)?.classList.add('hidden'));
   document.getElementById('socialsEditPanel')?.classList.remove('hidden');
 }
 
@@ -1519,7 +1519,7 @@ function closeModal() {
 
 function togglePanel(id) {
   const panel = document.getElementById(id);
-  const panels = ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'socialsEditPanel'];
+  const panels = ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'socialsEditPanel', 'bannerPanel'];
   if (panel && panel.classList.contains('hidden')) {
     panels.forEach(p => document.getElementById(p)?.classList.add('hidden'));
     panel.classList.remove('hidden');
