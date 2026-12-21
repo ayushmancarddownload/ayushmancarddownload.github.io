@@ -55,6 +55,9 @@ function loadBannerState() {
 }
 
 let bannerState = loadBannerState();
+let galleryObs = null;
+let alignObs = null;
+let isApplying = false;
 
 function saveBannerState() {
   try {
@@ -129,7 +132,6 @@ function buildTopEdgeSVG(shape, align, bg, accent) {
 function buildTopDecorSVG(theme, align, accent) {
   if (!theme || theme === 'none') return '';
 
-  // Decorations positioned along top edge (400 x 56 viewBox)
   const diya = (x, y, s = 1) => `
     <g transform="translate(${x},${y}) scale(${s})">
       <path d="M0,-12 C3,-6 4,-3 0,0 C-4,-3 -3,-6 0,-12 Z" fill="#fde047" />
@@ -360,14 +362,20 @@ function buildBgPatternSVG(theme, accent) {
   }
 }
 
-export function applyBannerStyle(container) {
+export function applyBannerStyle(container, force = false) {
   if (!container) return;
 
   const { shape, theme, palette } = bannerState;
   const pal = BANNER_PALETTES[palette] || BANNER_PALETTES.espresso;
   const align = getAlignFromElement(container);
+  const sig = `${shape}|${theme}|${palette}|${align}`;
 
-  // Set CSS vars for smooth fade, blur & colors
+  // Loop protection: agar same theme already laga hai to kuch mat karo
+  if (!force && container.dataset.bannerSig === sig && container.querySelector(':scope > .banner-top-edge')) {
+    return;
+  }
+  container.dataset.bannerSig = sig;
+
   container.style.setProperty('--banner-bg', pal.bg);
   container.style.setProperty('--banner-bg-rgb', pal.rgb);
   container.style.setProperty('--banner-accent', pal.accent);
@@ -375,17 +383,14 @@ export function applyBannerStyle(container) {
   container.style.setProperty('--banner-pill-bg', pal.pillBg);
   container.style.setProperty('--banner-pill-text', pal.pillText);
 
-  // Override default black linear-gradient if user hasn't picked a custom photo-strip image
   if (!container.style.backgroundImage || container.style.backgroundImage.includes('linear-gradient')) {
     container.style.background = pal.bg;
   }
 
-  // Toggle shape & theme classes
   BANNER_SHAPES.forEach((s) => container.classList.remove(`banner-shape-${s.id}`));
   BANNER_THEMES.forEach((t) => container.classList.remove(`banner-theme-${t.id}`));
   container.classList.add('has-banner-theme', `banner-shape-${shape}`, `banner-theme-${theme}`);
 
-  // Ensure helper layers exist inside container
   const ensureLayer = (cls) => {
     let el = container.querySelector(`:scope > .${cls}`);
     if (!el) {
@@ -397,7 +402,6 @@ export function applyBannerStyle(container) {
     return el;
   };
 
-  // Order matters: pill card behind content, fade/blur at photo-profile seam, top edge & decor above fade
   ensureLayer('banner-pill-card');
   ensureLayer('banner-seam-blur');
   ensureLayer('banner-seam-fade');
@@ -409,7 +413,6 @@ export function applyBannerStyle(container) {
   topEdge.innerHTML = buildTopEdgeSVG(shape, align, pal.bg, pal.accent);
   decor.innerHTML = buildTopDecorSVG(theme, align, pal.accent);
 
-  // Hexagon SVG border inside profile-pic-container
   const picWrap = container.querySelector('.profile-pic-container');
   if (picWrap) {
     let hexSvg = picWrap.querySelector('.hex-frame-svg');
@@ -428,19 +431,41 @@ export function applyBannerStyle(container) {
   }
 }
 
-export function applyBannerToAll() {
-  document.querySelectorAll('.poster-overlay-container').forEach((el) => applyBannerStyle(el));
-  syncPanelActiveButtons();
+function pauseObservers() {
+  if (galleryObs) galleryObs.disconnect();
+  if (alignObs) alignObs.disconnect();
+}
+
+function resumeObservers() {
+  const gallery = document.getElementById('gallery');
+  if (galleryObs && gallery) {
+    galleryObs.observe(gallery, { childList: true });
+  }
+  const profileOverlay = document.getElementById('profileOverlay');
+  if (alignObs && profileOverlay) {
+    alignObs.observe(profileOverlay, { attributes: true, attributeFilter: ['class'] });
+  }
+}
+
+export function applyBannerToAll(force = false) {
+  if (isApplying) return;
+  isApplying = true;
+  pauseObservers();
+  try {
+    document.querySelectorAll('.poster-overlay-container').forEach((el) => applyBannerStyle(el, force));
+    syncPanelActiveButtons();
+  } finally {
+    isApplying = false;
+    resumeObservers();
+  }
 }
 
 function syncPanelActiveButtons() {
   document.querySelectorAll('[data-banner-shape]').forEach((btn) => {
-    const active = btn.dataset.bannerShape === bannerState.shape;
-    btn.classList.toggle('banner-opt-active', active);
+    btn.classList.toggle('banner-opt-active', btn.dataset.bannerShape === bannerState.shape);
   });
   document.querySelectorAll('[data-banner-theme]').forEach((btn) => {
-    const active = btn.dataset.bannerTheme === bannerState.theme;
-    btn.classList.toggle('banner-opt-active', active);
+    btn.classList.toggle('banner-opt-active', btn.dataset.bannerTheme === bannerState.theme);
   });
   document.querySelectorAll('[data-banner-palette]').forEach((btn) => {
     const active = btn.dataset.bannerPalette === bannerState.palette;
@@ -453,22 +478,21 @@ function syncPanelActiveButtons() {
 export function setBannerShape(shape) {
   bannerState.shape = shape;
   saveBannerState();
-  applyBannerToAll();
+  applyBannerToAll(true);
 }
 
 export function setBannerTheme(theme) {
   bannerState.theme = theme;
   saveBannerState();
-  applyBannerToAll();
+  applyBannerToAll(true);
 }
 
 export function setBannerPalette(palette) {
   bannerState.palette = palette;
   saveBannerState();
-  applyBannerToAll();
+  applyBannerToAll(true);
 }
 
-// Expose globally for EditorModal onclick handlers
 window.BANNER_SHAPES = BANNER_SHAPES;
 window.BANNER_THEMES = BANNER_THEMES;
 window.setBannerShape = setBannerShape;
@@ -477,29 +501,29 @@ window.setBannerPalette = setBannerPalette;
 window.applyBannerStyle = applyBannerStyle;
 window.applyBannerToAll = applyBannerToAll;
 
-// Auto-apply to Editor & Feed cards rendered dynamically by app.js
 document.addEventListener('DOMContentLoaded', () => {
-  applyBannerToAll();
-
   const gallery = document.getElementById('gallery');
+  const profileOverlay = document.getElementById('profileOverlay');
+
   if (gallery && window.MutationObserver) {
-    const obs = new MutationObserver(() => applyBannerToAll());
-    obs.observe(gallery, { childList: true, subtree: true });
+    // Sirf direct children (naye poster cards) dekho — subtree: false se koi loop nahi hoga
+    galleryObs = new MutationObserver(() => applyBannerToAll(false));
   }
 
-  // Re-sync SVG edge direction if user changes alignment (theme-left / theme-center / theme-right)
-  const profileOverlay = document.getElementById('profileOverlay');
   if (profileOverlay && window.MutationObserver) {
     let lastAlign = getAlignFromElement(profileOverlay);
-    const alignObs = new MutationObserver(() => {
+    alignObs = new MutationObserver(() => {
+      if (isApplying) return;
       const next = getAlignFromElement(profileOverlay);
       if (next !== lastAlign) {
         lastAlign = next;
-        applyBannerStyle(profileOverlay);
+        applyBannerToAll(true);
       }
     });
-    alignObs.observe(profileOverlay, { attributes: true, attributeFilter: ['class'] });
   }
+
+  applyBannerToAll(false);
+
   // Card Darkness (#cardOpacitySlider) ke saath theme background & fade seam sync
   const opacitySlider = document.getElementById('cardOpacitySlider');
   if (opacitySlider && profileOverlay) {
