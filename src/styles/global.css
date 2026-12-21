@@ -157,7 +157,6 @@ img {
 .info-row { display: flex; align-items: center; gap: 0.375rem; }
 .fw-icon { width: 1.25rem; text-align: center; display: inline-block; }
 
-/* Profile section padding bottom thoda extra rakha hai taaki 'Made with postbnao.com' neat dikhe */
 .poster-overlay-container {
   padding: 0.85rem 0.75rem 1.55rem 0.75rem;
   display: flex;
@@ -170,11 +169,37 @@ img {
   background-position: center !important;
   background-repeat: no-repeat !important;
   text-shadow: 0 1px 3px rgba(0,0,0,0.7);
-  transition: background 0.3s ease, transform 0.15s ease;
+  transition: background 0.35s ease, transform 0.18s ease, opacity 0.18s ease;
 }
 
 .poster-overlay-container.has-banner-theme {
-  background-color: var(--banner-bg, #2c180c);
+  background: var(--banner-bg, #2c180c) !important;
+}
+
+/* Swipe Style Toast Pill on Feed Cards */
+.banner-toast-pill {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  background: rgba(17, 24, 39, 0.85);
+  backdrop-filter: blur(8px);
+  color: #fef3c7;
+  border: 1px solid rgba(245, 196, 81, 0.45);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.banner-toast-pill.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }
 
 /* ===== Smooth Fade + Blur Seam (Photo & Profile Junction) ===== */
@@ -241,7 +266,6 @@ img {
   display: none;
 }
 
-/* Profile elements always stay above SVG backgrounds & fade */
 .poster-overlay-container .profile-group,
 .poster-overlay-container .social-group,
 .poster-overlay-container .profile-pic-container,
@@ -265,7 +289,6 @@ img {
 }
 
 /* ===== 9 Banner Shapes ===== */
-/* 1. Pill Shape (Cream Pill Card + Dark Text) */
 .poster-overlay-container.banner-shape-pill {
   padding: 0.9rem 1.15rem 1.65rem 1.15rem;
 }
@@ -293,7 +316,6 @@ img {
   margin-top: -6px;
 }
 
-/* 2. Ribbon Shape (Golden Notched Ribbon behind Name) */
 .poster-overlay-container.banner-shape-ribbon .modal-profile-name,
 .poster-overlay-container.banner-shape-ribbon h3 {
   background: linear-gradient(90deg, var(--banner-accent, #f5c451), #eab308);
@@ -305,7 +327,6 @@ img {
   border-radius: 2px;
 }
 
-/* 3. Center Shape (Protruding Center Photo + Centered Name) */
 .poster-overlay-container.banner-shape-center {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -343,12 +364,10 @@ img {
   text-align: right;
 }
 
-/* 4. Square Photo Shape */
 .poster-overlay-container.banner-shape-square .profile-pic-container img {
   border-radius: 14px !important;
 }
 
-/* 5. Hexagon Photo Shape */
 .poster-overlay-container.banner-shape-hexagon .profile-pic-container img {
   border-radius: 0 !important;
   border: none !important;
@@ -365,7 +384,6 @@ img {
   z-index: 15;
 }
 
-/* 6. Scallop & Arch Footer Line look */
 .poster-overlay-container.banner-shape-scallop,
 .poster-overlay-container.banner-shape-arch,
 .poster-overlay-container.banner-shape-square,
@@ -373,7 +391,6 @@ img {
   border-bottom: 2px solid rgba(245, 196, 81, 0.35);
 }
 
-/* Active Option Highlight in Pro Styles Panel */
 .banner-opt-active {
   background: linear-gradient(135deg, #10b981, #0d9488) !important;
   color: #ffffff !important;
@@ -462,13 +479,11 @@ input[type=range]::-webkit-slider-thumb {
 #modal-content-area::-webkit-scrollbar { width: 0px; background: transparent; }
 .cropper-view-box, .cropper-face { border-radius: 50%; }
 
-/* Mobile par top category bar nahi dikhega (neeche Category button hai) */
 @media (max-width: 767px) {
   #categoryBar { display: none !important; }
   .gallery-item { padding-top: 70px; }
 }
 
-/* ===== Smooth UI extras ===== */
 @keyframes cardIn {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }
   to   { opacity: 1; transform: none; }

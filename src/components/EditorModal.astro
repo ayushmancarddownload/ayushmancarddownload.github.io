@@ -70,7 +70,7 @@ const palettes = [
       </div>
     </div>
 
-    <!-- PRO STYLE PANEL: Banner Shapes, Themes, Colors & Card Layouts -->
+    <!-- PRO STYLE PANEL: Banner Shapes, Themes, Auto Color & Card Layouts -->
     <div id="proStylePanel" class="hidden overlay-panel-top glass-panel-aesthetic p-4 rounded-3xl shadow-2xl max-h-[75vh] overflow-y-auto">
       <h4 class="text-[10px] font-bold mb-3 flex justify-between uppercase tracking-wider text-emerald-600">
         Pro Styles ✨ <span onclick="togglePanel('proStylePanel')" class="text-emerald-300 cursor-pointer italic">✕</span>
@@ -94,8 +94,11 @@ const palettes = [
         ))}
       </div>
 
-      <p class="text-[10px] font-bold text-emerald-700 mb-1.5">Banner Base Color</p>
-      <div class="flex gap-2 mb-3">
+      <p class="text-[10px] font-bold text-emerald-700 mb-1.5">Banner Color (Auto Match Photo)</p>
+      <div class="flex items-center gap-2 mb-3">
+        <button type="button" data-banner-palette="auto" onclick="setBannerPalette('auto')" class="px-2.5 h-7 rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-sky-400 text-white text-[10px] font-extrabold shadow-sm transition">
+          Auto ✨
+        </button>
         {palettes.map(([id, hex]) => (
           <button type="button" data-banner-palette={id} onclick={`setBannerPalette('${id}')`} class="w-7 h-7 rounded-full border-2 border-amber-300 shadow-sm transition" style={`background:${hex}`}></button>
         ))}
@@ -160,7 +163,7 @@ const palettes = [
         </div>
       </div>
 
-      <!-- Profile Card (Theme, Shape & Smooth Fade-Blur Seam profileThemes.js se auto render honge) -->
+      <!-- Profile Card -->
       <div id="profileOverlay" class="poster-overlay-container theme-left">
         <div class="profile-group">
           <div class="profile-pic-container relative cursor-pointer group" onclick="requirePro(() => document.getElementById('updateProfilePicInput').click())" title="Change Picture">
@@ -195,7 +198,6 @@ const palettes = [
           <div id="socialsContainer" class="social-inner-block flex flex-col gap-0.5 text-[10px] font-medium opacity-90"></div>
         </div>
 
-        <!-- Profile ke andar hi niche chhota clean text -->
         <div id="editorWatermark" class="absolute bottom-1 left-0 right-0 text-center pointer-events-none z-20">
           <span class="text-[8px] font-quicksand font-semibold tracking-wider opacity-75">Made with postbnao.com</span>
         </div>
