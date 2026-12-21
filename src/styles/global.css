@@ -157,248 +157,23 @@ img {
 .info-row { display: flex; align-items: center; gap: 0.375rem; }
 .fw-icon { width: 1.25rem; text-align: center; display: inline-block; }
 
+/* Profile section padding bottom thoda extra rakha hai taaki 'Made with postbnao.com' neat dikhe */
 .poster-overlay-container {
-  padding: 0.85rem 0.75rem 1.55rem 0.75rem;
+  padding: 0.75rem 0.75rem 1.45rem 0.75rem;
   display: flex;
   gap: 0.5rem;
   color: white;
-  min-height: 92px;
+  min-height: 85px;
   position: relative;
-  z-index: 20;
-  background-size: 100% 100% !important;
+  z-index: 10;
+  /* Image strip ko bhare, bina stretch ke (extra hissa crop hoga) */
+  background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   text-shadow: 0 1px 3px rgba(0,0,0,0.7);
-  transition: background 0.35s ease, transform 0.18s ease, opacity 0.18s ease;
+  transition: background 0.3s ease, transform 0.15s ease;
 }
 
-.poster-overlay-container.has-banner-theme {
-  background: var(--banner-bg, #2c180c) !important;
-}
-
-/* Swipe Style Toast Pill on Feed Cards */
-.banner-toast-pill {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%) translateY(-8px);
-  background: rgba(17, 24, 39, 0.85);
-  backdrop-filter: blur(8px);
-  color: #fef3c7;
-  border: 1px solid rgba(245, 196, 81, 0.45);
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-  z-index: 40;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.banner-toast-pill.is-visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* ===== Smooth Fade + Blur Seam (Photo & Profile Junction) ===== */
-.banner-seam-blur {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -54px;
-  height: 56px;
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
-  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 45%, black 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 45%, black 100%);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.banner-seam-fade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -64px;
-  height: 66px;
-  background: linear-gradient(
-    to bottom,
-    rgba(var(--banner-bg-rgb, 44, 24, 12), 0) 0%,
-    rgba(var(--banner-bg-rgb, 44, 24, 12), 0.32) 38%,
-    rgba(var(--banner-bg-rgb, 44, 24, 12), 0.78) 76%,
-    var(--banner-bg, #2c180c) 100%
-  );
-  pointer-events: none;
-  z-index: 2;
-}
-
-.banner-top-edge {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -23px;
-  height: 36px;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.banner-decor-strip {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -42px;
-  height: 48px;
-  pointer-events: none;
-  z-index: 4;
-}
-
-.banner-bg-pattern {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.banner-pill-card {
-  display: none;
-}
-
-.poster-overlay-container .profile-group,
-.poster-overlay-container .social-group,
-.poster-overlay-container .profile-pic-container,
-.poster-overlay-container .profile-text {
-  position: relative;
-  z-index: 10;
-}
-
-.poster-overlay-container.has-banner-theme .profile-pic-container {
-  margin-top: -18px;
-}
-
-.poster-overlay-container.has-banner-theme .profile-pic-container img {
-  border-color: var(--banner-accent, #f5c451);
-}
-
-.poster-overlay-container.has-banner-theme #modalProfileExtra,
-.poster-overlay-container.has-banner-theme .details-block p:first-child {
-  color: var(--banner-sub, #fcd34d);
-  font-style: italic;
-}
-
-/* ===== 9 Banner Shapes ===== */
-.poster-overlay-container.banner-shape-pill {
-  padding: 0.9rem 1.15rem 1.65rem 1.15rem;
-}
-
-.poster-overlay-container.banner-shape-pill .banner-pill-card {
-  display: block;
-  position: absolute;
-  inset: 6px 10px 18px 10px;
-  background: var(--banner-pill-bg, #fef7e6);
-  border: 2.5px solid var(--banner-accent, #f5c451);
-  border-radius: 999px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
-  z-index: 5;
-}
-
-.poster-overlay-container.banner-shape-pill .profile-text,
-.poster-overlay-container.banner-shape-pill .social-group,
-.poster-overlay-container.banner-shape-pill .details-block,
-.poster-overlay-container.banner-shape-pill #modalProfileExtra {
-  color: var(--banner-pill-text, #2c180c) !important;
-  text-shadow: none !important;
-}
-
-.poster-overlay-container.banner-shape-pill .profile-pic-container {
-  margin-top: -6px;
-}
-
-.poster-overlay-container.banner-shape-ribbon .modal-profile-name,
-.poster-overlay-container.banner-shape-ribbon h3 {
-  background: linear-gradient(90deg, var(--banner-accent, #f5c451), #eab308);
-  color: #2c180c !important;
-  text-shadow: none !important;
-  padding: 3px 20px 3px 10px;
-  clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%);
-  display: inline-block;
-  border-radius: 2px;
-}
-
-.poster-overlay-container.banner-shape-center {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.poster-overlay-container.banner-shape-center .profile-group {
-  display: contents;
-}
-
-.poster-overlay-container.banner-shape-center .profile-pic-container {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: center;
-  margin-top: -28px;
-}
-
-.poster-overlay-container.banner-shape-center .profile-text {
-  grid-column: 2;
-  grid-row: 2;
-  text-align: center;
-  align-items: center;
-}
-
-.poster-overlay-container.banner-shape-center .details-block {
-  align-items: center !important;
-}
-
-.poster-overlay-container.banner-shape-center .social-group {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  justify-self: end;
-  align-items: flex-end;
-  text-align: right;
-}
-
-.poster-overlay-container.banner-shape-square .profile-pic-container img {
-  border-radius: 14px !important;
-}
-
-.poster-overlay-container.banner-shape-hexagon .profile-pic-container img {
-  border-radius: 0 !important;
-  border: none !important;
-  box-shadow: none !important;
-  clip-path: polygon(50% 2%, 95% 26%, 95% 74%, 50% 98%, 5% 74%, 5% 26%);
-}
-
-.hex-frame-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 15;
-}
-
-.poster-overlay-container.banner-shape-scallop,
-.poster-overlay-container.banner-shape-arch,
-.poster-overlay-container.banner-shape-square,
-.poster-overlay-container.banner-shape-hexagon {
-  border-bottom: 2px solid rgba(245, 196, 81, 0.35);
-}
-
-.banner-opt-active {
-  background: linear-gradient(135deg, #10b981, #0d9488) !important;
-  color: #ffffff !important;
-  border-color: #059669 !important;
-  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
-}
-
-/* Existing Card Layouts */
 .card-style-overlay {
   position: absolute !important;
   bottom: 0;
@@ -479,11 +254,14 @@ input[type=range]::-webkit-slider-thumb {
 #modal-content-area::-webkit-scrollbar { width: 0px; background: transparent; }
 .cropper-view-box, .cropper-face { border-radius: 50%; }
 
+/* Mobile par top category bar nahi dikhega (neeche Category button hai) */
 @media (max-width: 767px) {
   #categoryBar { display: none !important; }
   .gallery-item { padding-top: 70px; }
 }
 
+
+/* ===== Smooth UI extras ===== */
 @keyframes cardIn {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }
   to   { opacity: 1; transform: none; }
@@ -501,3 +279,12 @@ button:active { transform: scale(0.96); }
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== Profile strip designs ===== */
+.poster-overlay-container.has-design { padding-top: 1.9rem; padding-bottom: 1.6rem; background-size: 100% 100% !important; }
+.poster-overlay-container.has-design::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; background: linear-gradient(to top, var(--strip), transparent); pointer-events: none; }
+.has-design .profile-pic-container img { border-color: var(--accent) !important; }
+.design-pill { padding-left: 1.1rem !important; padding-right: 1.1rem !important; }
+.design-pill, .design-pill h3 { color: var(--strip); text-shadow: none; }
+.design-pill .watermark-strip { color: #fff; }
+.design-ribbon h3 { color: var(--strip); text-shadow: none; filter: none; }

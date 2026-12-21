@@ -1,3 +1,4 @@
+import { DESIGN_COUNT } from './stripThemes.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
@@ -63,16 +64,11 @@ const profileBackgrounds = [
   "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1000"
 ];
 
-const SWIPE_STYLE_PRESETS = [
-  { theme: 'theme-left', font: 'font-poppins', bg: profileBackgrounds[0] },
-  { theme: 'theme-center', font: 'font-playfair', bg: profileBackgrounds[1] },
-  { theme: 'theme-right', font: 'font-pacifico', bg: profileBackgrounds[2] },
-  { theme: 'theme-left', font: 'font-quicksand', bg: profileBackgrounds[3] },
-  { theme: 'theme-center', font: 'font-meow-script', bg: profileBackgrounds[4] },
-  { theme: 'theme-right', font: 'font-poppins', bg: profileBackgrounds[5] },
-  { theme: 'theme-center', font: 'font-quicksand', bg: profileBackgrounds[0] },
-  { theme: 'theme-left', font: 'font-playfair', bg: profileBackgrounds[2] }
-];
+const SWIPE_STYLE_PRESETS = Array.from({ length: DESIGN_COUNT }, (_, i) => ({
+  theme: ['theme-left', 'theme-center', 'theme-right'][i % 3],
+  font: ['font-poppins', 'font-playfair', 'font-pacifico', 'font-quicksand', 'font-meow-script'][i % 5],
+  bg: profileBackgrounds[i % profileBackgrounds.length]
+}));
 
 const profileShapes = ['rounded-full', 'rounded-none', 'rounded-2xl'];
 const filters = ['', 'grayscale(100%)', 'sepia(80%)', 'contrast(150%)', 'hue-rotate(45deg)'];
@@ -1470,7 +1466,7 @@ function editSocials() {
   updateToggleButton('btn-twitter', user.socials.twitter.visible);
   updateToggleButton('btn-fb', user.socials.fb.visible);
 
-  ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'bannerPanel'].forEach(p => document.getElementById(p)?.classList.add('hidden'));
+  ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel'].forEach(p => document.getElementById(p)?.classList.add('hidden'));
   document.getElementById('socialsEditPanel')?.classList.remove('hidden');
 }
 
@@ -1519,7 +1515,7 @@ function closeModal() {
 
 function togglePanel(id) {
   const panel = document.getElementById(id);
-  const panels = ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'socialsEditPanel', 'bannerPanel'];
+  const panels = ['fontListPanel', 'alignmentPanel', 'adjustmentsPanel', 'proStylePanel', 'quoteEditPanel', 'qualityPopup', 'textEditPanel', 'socialsEditPanel'];
   if (panel && panel.classList.contains('hidden')) {
     panels.forEach(p => document.getElementById(p)?.classList.add('hidden'));
     panel.classList.remove('hidden');
@@ -1589,6 +1585,8 @@ function applyFilter() {
 }
 
 function changeProfileBackground() {
+  const po = document.getElementById('profileOverlay');
+  po.dataset.design = (Number(po.dataset.design ?? -1) + 1) % DESIGN_COUNT;
   currentBgIndex = (currentBgIndex + 1) % profileBackgrounds.length;
   const overlay = document.getElementById('profileOverlay');
   overlay.style.background = `linear-gradient(to top, rgba(0,0,0,${currentOpacity}), rgba(0,0,0,${currentOpacity * 0.6})), url('${profileBackgrounds[currentBgIndex]}')`;
