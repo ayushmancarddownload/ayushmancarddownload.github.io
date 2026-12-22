@@ -1,10 +1,8 @@
 import { cycleFeedBanner } from './banner.js';
+import { createBackendClient, ensureValidSession, getPlanExpiry, startPaymentRequest, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
-const SUPABASE_URL = "https://kdctpbmwqfmfrmtfvzqq.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6";
-const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
 
 const FREE_LAUNCH_MODE = false;
 
@@ -82,8 +80,8 @@ const filters = ['', 'grayscale(100%)', 'sepia(80%)', 'contrast(150%)', 'hue-rot
 const fonts = ['font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand'];
 
 function initSupabaseAuth() {
-  if (!(window.supabase && SUPABASE_URL && !SUPABASE_URL.includes("YOUR_PROJECT_ID"))) return;
-  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb = createBackendClient();
+  if (!sb) return;
 
   let lastHandledUid = null;
   sb.auth.onAuthStateChange((event, session) => {
@@ -140,9 +138,9 @@ function initSupabaseAuth() {
   window.addEventListener('online', () => refreshSubscription(true));
 
   // Safety net: agar auth event miss ho jaye to bhi session se status utha lein
-  sb.auth.getSession().then(({ data }) => {
-    if (data?.session?.user) {
-      currentAuthUser = data.session.user;
+  ensureValidSession(sb).then((session) => {
+    if (session?.user) {
+      currentAuthUser = session.user;
       updateAuthUI();
       refreshSubscription(true);
     }
@@ -439,12 +437,12 @@ async function shareReferralOnWhatsApp() {
 async function fetchUserSubscription(userId) {
   if (!sb || !userId) return;
   lastSubRefresh = Date.now();
-  const { data, error } = await sb.from('profiles').select('plan_expiry').eq('id', userId).maybeSingle();
-  if (error) {
-    console.warn('Profile fetch error:', error.message); // purana status same rahe
+  const res = await getPlanExpiry(sb, userId);
+  if (!res.ok) {
+    console.warn('Profile fetch error:', res.error); // purana status same rahe
     return;
   }
-  const until = data?.plan_expiry ? new Date(data.plan_expiry).getTime() : 0;
+  const until = res.until;
   userSubscription = { plan: until > Date.now() ? 'pro' : 'free', proUntil: until };
   updateProUI();
 }
@@ -614,20 +612,7 @@ async function startInstamojoPayment() {
   btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Instamojo...';
 
   try {
-    const { data: sessionData } = await sb.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    if (!token) { await loginWithGoogle(); return; }
-
-    const { data, error } = await sb.functions.invoke('create-instamojo-payment', {
-      body: { planId: selectedPlanId, phone },
-      headers: { Authorization: `Bearer ${token}` }
-    });
-
-    if (error || !data?.paymentUrl) {
-      let msg = data?.error || error?.message || 'Payment link nahi ban paya.';
-      try { const j = await error.context.json(); if (j?.error) msg = j.error; } catch (e) {}
-      throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
-    }
+    const data = await startPaymentRequest(sb, { planId: selectedPlanId, phone });
     // Number profile me save kar lo, agli baar dobara na poochna pade
     if (!cleanPhone(user.contact)) {
       user.contact = phone;
@@ -639,7 +624,8 @@ async function startInstamojoPayment() {
     btn.innerHTML = oldBtnHtml;
     btn.disabled = false;
     selectPlan(selectedPlanId);
-    if (/PHONE_REQUIRED/.test(err.message)) { askForPayPhone(true); return; }
+    if (err.code === 'PHONE_REQUIRED' || /PHONE_REQUIRED/.test(err.message)) { askForPayPhone(true); return; }
+    if (err.code === 'AUTH') { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} alert(err.message); await loginWithGoogle(); return; }
     alert('Payment start nahi ho paya: ' + err.message);
   }
 }
