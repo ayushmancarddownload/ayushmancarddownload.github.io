@@ -68,22 +68,11 @@ function pattern(s,col) {
     else circle(x,y,2+rnd()*(s==='holi'?16:6),col); }
   ctx.restore();
 }
-// Poster ke neeche ka hissa dheere dheere blur + dark hota hai, taaki koi hard line na dikhe
-function smoothFade(d, dark) {
-  const p=d.poster, o=d.overlap;
-  if (p && p.naturalWidth) { try {
-    const k=p.naturalWidth/W, sy=Math.max(0,p.naturalHeight-o*k), sh=p.naturalHeight-sy, hh=Math.round(o);
-    const t=document.createElement('canvas'); t.width=40; t.height=Math.max(2,Math.round(40*sh/p.naturalWidth));
-    const tx=t.getContext('2d'); tx.imageSmoothingQuality='high'; tx.drawImage(p,0,sy,p.naturalWidth,sh,0,0,t.width,t.height);
-    const b=document.createElement('canvas'); b.width=W; b.height=hh; const bx=b.getContext('2d');
-    bx.imageSmoothingQuality='high'; bx.drawImage(t,0,0,W,hh);
-    const m=bx.createLinearGradient(0,0,0,hh); m.addColorStop(0,'rgba(0,0,0,0)'); m.addColorStop(.6,'rgba(0,0,0,.7)'); m.addColorStop(1,'#000');
-    bx.globalCompositeOperation='destination-in'; bx.fillStyle=m; bx.fillRect(0,0,W,hh);
-    ctx.drawImage(b,0,0);
-  } catch {} }
-  const f=ctx.createLinearGradient(0,0,0,Y+70);
-  [[0,0],[.3,.08],[.6,.3],[.85,.6],[1,.85]].forEach(([a,al])=>f.addColorStop(a,dark.replace('hsl(','hsl(').replace(')',` / ${al})`)));
-  ctx.fillStyle=f; ctx.fillRect(0,0,W,H);
+// Poster aur banner ek hi dikhein: chhota overlap, seedha rang me ghulta fade (koi blur nahi)
+function smoothFade(d, h, s) {
+  const c=d.crop||0, f=ctx.createLinearGradient(0,c,0,Y+30);
+  [[0,0],[.35,.12],[.7,.45],[1,.9]].forEach(([a,al])=>f.addColorStop(a,`hsla(${h},${s}%,14%,${al})`));
+  ctx.fillStyle=f; ctx.fillRect(0,c,W,H-c);
 }
 function photo(x,y,r,shape,ring) {
   const path = R => { ctx.beginPath();
@@ -104,7 +93,7 @@ function gather() {
   const custom=pt.style.fontFamily||/font-(playfair|meow|pacifico|quicksand|poppins)/.test(pt.className);
   const nf=custom?getComputedStyle(pt).fontFamily:'Poppins';
   const hide=ov.querySelector('.social-media-section').classList.contains('hidden');
-  return { layout:state.layout, style:state.style, color:state.color, poster:$('modalImage'), overlap:Y-40,
+  return { layout:state.layout, style:state.style, color:state.color, poster:$('modalImage'), overlap:Y-40, crop:60,
     name:$('modalProfileName').textContent, job:$('modalProfileExtra').textContent, phone:$('modalProfileContact').textContent,
     nf, jf:custom?nf:'Courgette', tc:ov.style.color||'#fff', pic:src?getPic(src,queue):null,
     mirror:ov.classList.contains('theme-right'), opacity:+($('cardOpacitySlider')?.value??80),
@@ -126,17 +115,17 @@ export function paint(canvas, d, editor) {
   const mirror=!sym && L!=='center' && !!d.mirror;
   const X=x=>mirror?W-x:x;
   const [h,s]=d.color==='auto'?posterColor(d.poster):d.color.split(',').map(Number);
-  const dark=`hsl(${h} ${s}% 14%)`, mid=`hsl(${h} ${s+15}% 42%)`;
+  const dark=`hsl(${h},${s}%,14%)`, mid=`hsl(${h},${s+15}%,42%)`;
   const {name,job,phone,nf,jf,tc,socials:soc}=d, state={style:d.style};
   const ring=d.ringCls?.contains('ring-none')?dark:d.ringCls?.contains('ring-white')?GOLD:(d.ringColor||GOLD);
   const R=115*Math.min(1.12,Math.max(.75,d.size/80));
   const shape=L==='square'?'square':L==='hexagon'?'hex':d.ringCls?.contains('rounded-none')||d.ringCls?.contains('rounded-2xl')?'square':'circle';
   const centred=sym||L==='center';
   let px=centred?W/2:right?1040:160;
-  hits=editor?[]:[]; ctx.clearRect(0,0,W,H);
+  hits=[]; ctx.clearRect(0,0,W,H); ctx.save(); if(d.crop) ctx.translate(0,-d.crop);
   ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
-  smoothFade(d,dark);
-  const g=ctx.createLinearGradient(0,Y-60,0,Y+110); g.addColorStop(0,`hsl(${h} ${s}% 14% / .35)`); g.addColorStop(1,dark);
+  smoothFade(d,h,s);
+  const g=ctx.createLinearGradient(0,Y-60,0,Y+110); g.addColorStop(0,`hsla(${h},${s}%,14%,.35)`); g.addColorStop(1,dark);
   ctx.beginPath(); edge(L,px); ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
   ctx.save(); ctx.globalAlpha=.55+.45*d.opacity/100; fill(g); ctx.clip(); pattern(d.style,mid); ctx.restore();
   if (L!=='pill'&&L!=='cpill'&&L!=='ribbon') { ctx.beginPath(); edge(L,px); stroke(GOLD,L==='slant'?14:5); }
@@ -173,6 +162,7 @@ export function paint(canvas, d, editor) {
   }
   photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+25+(pill?100:0):right?Y+60:Y+65, pill?95:R, shape, ring);
   if (d.water) text('Made with postbnao.com',W/2,H-7,20,pill?CREAM:'rgba(255,255,255,.75)',{weight:600,align:'center'});
+  ctx.restore();
 }
 function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
 
@@ -182,10 +172,10 @@ function init() {
   link.href='https://fonts.googleapis.com/css2?family=Courgette&family=Poppins:wght@400;600;700&display=swap';
   link.onload=()=>Promise.all([document.fonts.load('400 20px Courgette'),document.fonts.load('700 20px Poppins')]).then(queue);
   document.head.appendChild(link);
-  cv=document.createElement('canvas'); cv.id='bannerCanvas'; cv.width=W; cv.height=H; ctx=cv.getContext('2d');
+  cv=document.createElement('canvas'); cv.id='bannerCanvas'; cv.width=W; cv.height=H-60; ctx=cv.getContext('2d');
   cv.style.cssText=`width:100%;display:block;position:relative;z-index:20;cursor:pointer;margin-top:-${(Y-40)/W*100}%`;
   area.insertBefore(cv,ov);
-  cv.onclick=e=>{ const b=cv.getBoundingClientRect(), x=(e.clientX-b.left)*W/b.width, y=(e.clientY-b.top)*H/b.height;
+  cv.onclick=e=>{ const b=cv.getBoundingClientRect(), x=(e.clientX-b.left)*W/b.width, y=(e.clientY-b.top)*cv.height/b.height+60;
     const hit=[...hits].reverse().find(([a,c,w,h])=>x>=a&&x<=a+w&&y>=c&&y<=c+h); if(hit) document.querySelector('#modal '+hit[4])?.click(); };
   // draw() sirf tab display badalta hai jab zarurat ho, isliye loop nahi banta
   new MutationObserver(m=>{ if(m.some(r=>r.attributeName!=='style'||r.oldValue!==r.target.getAttribute('style'))) queue(); })
@@ -211,7 +201,7 @@ function feedData(card) {
   const u=window.__postyUser?.(); if(!u) return null;
   const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], sc=u.socials||{};
   const vis=sc.visible!==false;
-  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:H, name:u.name, job:u.extra, phone:u.contact,
+  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, name:u.name, job:u.extra, phone:u.contact,
     nf:'Poppins', jf:'Courgette', tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
     socials:vis?[sc.insta?.visible&&'IG',sc.twitter?.visible&&'X',sc.fb?.visible&&'f'].filter(Boolean):[], size:80,
     water:!window.__postyIsPro?.() };
@@ -224,8 +214,8 @@ function hydrate() {
   document.querySelectorAll('[id^="print-area-"]:not([data-bnx])').forEach(card=>{
     const img=card.querySelector('.main-img'), ov=card.querySelector('.poster-overlay-container'); if(!img||!ov) return;
     card.dataset.bnx='1'; card.dataset.bn=card.dataset.styleIndex||'0';
-    const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H;
-    c.style.cssText='position:absolute;left:0;right:0;bottom:0;width:100%;z-index:25;pointer-events:none';
+    const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H-60;
+    c.style.cssText=`display:block;width:100%;pointer-events:none;position:relative;z-index:25;margin-top:-${(Y-40)/W*100}%`;
     ov.style.display='none'; card.appendChild(c);
     const go=()=>drawFeed(card); go(); if(!img.complete) img.addEventListener('load',go);
     document.fonts?.ready.then(go);
