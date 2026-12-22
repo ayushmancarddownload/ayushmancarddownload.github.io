@@ -13,7 +13,7 @@ export const FONTS = {
   baloo:{l:'Baloo (Hindi)',n:['Baloo 2',700],j:['Kalam',400]},
   kalam:{l:'Kalam (Hindi)',n:['Kalam',700],j:['Quicksand',700]}
 };
-const STYLE_FONT = { plain:'poppins', diwali:'playfair', holi:'baloo', tiranga:'baloo', mor:'pacifico', galaxy:'montserrat', barish:'quicksand', sardi:'playfair', marble:'playfair', geo:'montserrat', lehar:'kalam', sakura:'meow', patang:'baloo' };
+export const STYLE_FONT = { plain:'poppins', diwali:'playfair', holi:'baloo', tiranga:'baloo', mor:'pacifico', galaxy:'montserrat', barish:'quicksand', sardi:'playfair', marble:'playfair', geo:'montserrat', lehar:'kalam', sakura:'meow', patang:'baloo' };
 const fontLabels = { auto:'Auto (style jaisa)', ...Object.fromEntries(Object.entries(FONTS).map(([k,v])=>[k,v.l])) };
 const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const state = { layout: read('bnLayout','curve'), style: read('bnStyle','diwali'), color: read('bnColor','auto'), font: read('bnFont','auto') };
@@ -196,6 +196,7 @@ export function paint(canvas, d, editor) {
   ctx.restore();
 }
 const loadFA=()=>Promise.all([document.fonts.load('400 20px "Font Awesome 6 Brands"','\uf232\uf16d\uf099\uf39e'),document.fonts.load('900 20px "Font Awesome 6 Free"','\uf0b1')]).then(()=>{queue();document.querySelectorAll('[data-bnx]').forEach(drawFeed);}).catch(()=>{});
+export function redrawEditor(){ queue(); }
 function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
 
 function init() {

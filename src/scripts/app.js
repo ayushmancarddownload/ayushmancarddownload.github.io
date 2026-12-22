@@ -1,4 +1,5 @@
-import { cycleFeedBanner } from './banner.js';
+import { cycleFeedBanner, redrawEditor } from './banner.js';
+import { showProSamples, closeProZoom } from './propage.js';
 import { createBackendClient, ensureValidSession, getPlanExpiry, startPaymentRequest, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
@@ -50,6 +51,8 @@ let user = {
 
 window.__postyUser = () => user;
 window.__postyIsPro = () => isProUser();
+window.__postyPosters = () => allPosters;
+window.__postyHasProfile = () => Boolean(localStorage.getItem('aestheticUser'));
 let currentOpacity = 0.5;
 let currentBgIndex = 0;
 let currentShapeIndex = 0;
@@ -469,6 +472,8 @@ function requirePro(callback) {
 }
 
 async function loginWithGoogle() {
+  const proPage = document.getElementById('pricingModal');
+  if (proPage && !proPage.classList.contains('hidden')) sessionStorage.setItem('posty_reopen_pro', '1');
   if (!sb) {
     alert("Pehle app.js me apna SUPABASE_URL aur SUPABASE_ANON_KEY daalein!");
     return;
@@ -545,15 +550,29 @@ function updateProUI() {
   }
 }
 
+// Pro page: history me entry dalte hain taaki phone ka Back button sirf ye page band kare
 function openPricingModal() {
+  const page = document.getElementById('pricingModal');
+  if (!page) return;
   updateAuthUI();
   updateProUI();
   refreshSubscription(true);
-  document.getElementById('pricingModal')?.classList.remove('hidden');
+  if (!page.classList.contains('hidden')) return;
+  page.classList.remove('hidden');
+  page.scrollTop = 0;
+  window.history.pushState({ ...window.history.state, proOpen: true }, '');
+  showProSamples();
+}
+
+function hidePricingUI() {
+  closeProZoom();
+  document.getElementById('pricingModal')?.classList.add('hidden');
+  redrawEditor(); // samples banane ke baad editor ka banner (tap areas) dobara banao
 }
 
 function closePricingModal() {
-  document.getElementById('pricingModal')?.classList.add('hidden');
+  if (window.history.state?.proOpen) window.history.back();
+  else hidePricingUI();
 }
 
 function selectPlan(planId) {
@@ -750,6 +769,8 @@ function checkDisplayMode() {
 }
 
 window.addEventListener('popstate', () => {
+  const pro = document.getElementById('pricingModal');
+  if (pro && !pro.classList.contains('hidden')) { hidePricingUI(); return; }
   const modal = document.getElementById('modal');
   if (modal && !modal.classList.contains('hidden')) hideModalUI();
 });
@@ -1714,11 +1735,12 @@ Object.assign(window, {
 document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const cat = params.get('cat');
-  const wantPricing = params.get('openPricing') === 'true';
+  const wantPricing = params.get('openPricing') === 'true' || sessionStorage.getItem('posty_reopen_pro') === '1';
+  sessionStorage.removeItem('posty_reopen_pro');
   if (!cat && !wantPricing) return;
   setTimeout(() => {
     if (cat) filterCategory(cat);
+    window.history.replaceState({}, document.title, window.location.pathname); // pehle URL saaf, phir page kholo
     if (wantPricing) openPricingModal();
-    window.history.replaceState({}, document.title, window.location.pathname);
   }, 350);
 });
