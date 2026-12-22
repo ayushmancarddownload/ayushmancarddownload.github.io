@@ -494,7 +494,8 @@ const groups = [
       event.target.value = '';
     }
 
-    function openCropper(imageSrc) {
+    async function openCropper(imageSrc) {
+      try { await window.loadLib('cropper'); } catch (e) { alert('Crop tool load nahi hua. Internet check karein.'); return; }
       const modal = $('cropperModal');
       const image = $('imageToCrop');
       if (!image || !modal) return;

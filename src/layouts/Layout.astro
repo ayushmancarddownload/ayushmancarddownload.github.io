@@ -23,8 +23,35 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Posty" />
-  <link rel="apple-touch-icon" href={`${baseUrl}logo.jpg`} />
+  <link rel="apple-touch-icon" href={`${baseUrl}icons/icon-192.png`} />
   <link rel="manifest" href={`${baseUrl}manifest.json`} />
+
+  <script is:inline>
+    // Install prompt jaldi aata hai, isliye yahin pakad lete hain
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; });
+    // Bhaari libraries sirf zarurat par (ya page khulne ke baad) load hoti hain
+    (function () {
+      var base = 'https://cdnjs.cloudflare.com/ajax/libs/';
+      var libs = { html2canvas: 'html2canvas/1.4.1/html2canvas.min.js', cropper: 'cropperjs/1.5.13/cropper.min.js' };
+      var done = {};
+      window.loadLib = function (name) {
+        return done[name] || (done[name] = new Promise(function (ok, fail) {
+          if (name === 'cropper') {
+            var l = document.createElement('link');
+            l.rel = 'stylesheet'; l.href = base + 'cropperjs/1.5.13/cropper.min.css';
+            document.head.appendChild(l);
+          }
+          var s = document.createElement('script');
+          s.src = base + libs[name]; s.onload = ok;
+          s.onerror = function () { delete done[name]; s.remove(); fail(new Error(name)); };
+          document.head.appendChild(s);
+        }));
+      };
+      window.addEventListener('load', function () {
+        setTimeout(function () { Object.keys(libs).forEach(function (n) { window.loadLib(n).catch(function () {}); }); }, 2500);
+      });
+    })();
+  </script>
 
   <!-- Speed: in sites se pehle hi connection bana lo -->
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
@@ -35,12 +62,9 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
 
   <!-- Icons / fonts: page ko rokte nahi (async) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" media="print" onload="this.media='all'" />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Playfair+Display:wght@700&family=Meow+Script&family=Pacifico&family=Quicksand:wght@400;700&family=Montserrat:wght@700&family=Courgette&family=Baloo+2:wght@700&family=Kalam:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
   <!-- Bhaari scripts defer: pehle page dikhega, phir ye load honge -->
-  <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script is:inline defer src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
   <script is:inline defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 
   <!-- Apne fonts (public/fonts/ folder se apne aap) -->

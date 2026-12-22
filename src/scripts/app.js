@@ -599,6 +599,12 @@ function askForPayPhone(showError) {
   document.getElementById('payPhoneInput')?.focus();
 }
 
+// Instamojo se Back karne par browser purana page wapas dikhata hai, isliye button ko khud reset karna padta hai
+let resetPayButton = null;
+window.addEventListener('pageshow', () => resetPayButton?.());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resetPayButton?.(); });
+window.addEventListener('focus', () => resetPayButton?.()); // installed app: payment alag tab me khulta hai
+
 async function startInstamojoPayment() {
   if (!currentAuthUser) {
     await loginWithGoogle();
@@ -614,7 +620,9 @@ async function startInstamojoPayment() {
   if (!phone) { askForPayPhone(false); return; }
 
   const btn = document.getElementById('payNowBtn');
+  if (btn.disabled) return;
   const oldBtnHtml = btn.innerHTML;
+  const restore = () => { btn.innerHTML = oldBtnHtml; btn.disabled = false; selectPlan(selectedPlanId); resetPayButton = null; };
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Instamojo...';
 
@@ -626,11 +634,12 @@ async function startInstamojoPayment() {
       localStorage.setItem('aestheticUser', JSON.stringify(user));
       sb.auth.updateUser({ data: { custom_contact: phone } }).catch(() => {});
     }
+    // reset sirf redirect shuru hone ke baad chalu hota hai, taaki request ke beech double payment link na bane
+    resetPayButton = restore;
     window.location.href = data.paymentUrl;
+    setTimeout(() => resetPayButton?.(), 10000); // redirect atak jaye to bhi button wapas aa jaye
   } catch (err) {
-    btn.innerHTML = oldBtnHtml;
-    btn.disabled = false;
-    selectPlan(selectedPlanId);
+    restore();
     if (err.code === 'PHONE_REQUIRED' || /PHONE_REQUIRED/.test(err.message)) { askForPayPhone(true); return; }
     if (err.code === 'AUTH') { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} alert(err.message); await loginWithGoogle(); return; }
     alert('Payment start nahi ho paya: ' + err.message);
@@ -684,6 +693,8 @@ function setupPWA() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register(`${baseUrl}sw.js`).catch(() => {});
   }
+
+  if (window.__bip) deferredPrompt = window.__bip;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -766,7 +777,8 @@ function updateAppImage(src) {
 
 function initManualCrop() { openCropper(user.pic); }
 
-function openCropper(imageSrc) {
+async function openCropper(imageSrc) {
+  try { await window.loadLib('cropper'); } catch (e) { alert('Crop tool load nahi hua. Internet check karein.'); return; }
   const modal = document.getElementById('cropperModal');
   const image = document.getElementById('imageToCrop');
   if (image && modal) {
@@ -1570,6 +1582,7 @@ async function selectCustomFont(family) {
 // Download/share se pehle sab fonts load hone ka wait, taaki poster me sahi font aaye
 async function capturePoster(el, options) {
   try { if (document.fonts?.ready) await document.fonts.ready; } catch (e) {}
+  await window.loadLib('html2canvas');
   return window.html2canvas(el, options);
 }
 
