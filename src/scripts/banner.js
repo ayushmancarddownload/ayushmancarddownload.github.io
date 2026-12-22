@@ -87,19 +87,11 @@ function smoothFade(d, h, s) {
   ctx.fillStyle=f; ctx.fillRect(0,c,W,H-c);
 }
 function ring(x,y,r,c='rgba(255,255,255,.9)'){ ctx.beginPath(); ctx.arc(x,y,r,0,7); stroke(c,2.5); }
-function wa(x,y,r) { // WhatsApp icon
-  circle(x,y,r,'#25D366'); ctx.lineCap='round'; ctx.strokeStyle='#fff'; ctx.lineWidth=r*.12;
-  ctx.beginPath(); ctx.arc(x,y,r*.6,.75*Math.PI,2.5*Math.PI); ctx.lineTo(x+r*.62,y+r*.62); ctx.lineTo(x+r*.18,y+r*.5); ctx.stroke();
-  ctx.lineWidth=r*.26; ctx.beginPath(); ctx.arc(x+r*.5,y-r*.5,r*.7,.55*Math.PI,.95*Math.PI); ctx.stroke(); ctx.lineCap='butt';
+function glyph(g,x,y,size,color,brand=true,align='center') {
+  ctx.font=`${brand?400:900} ${size}px "Font Awesome 6 ${brand?'Brands':'Free'}"`; ctx.textAlign=align; ctx.textBaseline='middle'; ctx.fillStyle=color; ctx.fillText(g,x,y); ctx.textBaseline='alphabetic';
 }
-function soc_(t,x,y,r) { // brand social icons
-  if (t==='IG') { const g=ctx.createLinearGradient(x-r,y+r,x+r,y-r); [[0,'#fdc468'],[.35,'#f5426c'],[.7,'#c13584'],[1,'#5851db']].forEach(a=>g.addColorStop(...a)); circle(x,y,r,g);
-    ctx.strokeStyle='#fff'; ctx.lineWidth=r*.11; ctx.beginPath(); ctx.roundRect(x-r*.48,y-r*.48,r*.96,r*.96,r*.28); ctx.stroke(); ctx.beginPath(); ctx.arc(x,y,r*.23,0,7); ctx.stroke(); circle(x+r*.3,y-r*.3,r*.07,'#fff'); }
-  else if (t==='f') { circle(x,y,r,'#1877F2'); text('f',x+r*.04,y+r*.45,r*1.35,'#fff',{align:'center',max:80}); }
-  else if (t==='X') { circle(x,y,r,'#000'); ctx.strokeStyle='#fff'; ctx.lineCap='round'; ctx.lineWidth=r*.13; ctx.beginPath(); ctx.moveTo(x-r*.34,y-r*.38); ctx.lineTo(x+r*.34,y+r*.38); ctx.moveTo(x+r*.34,y-r*.38); ctx.lineTo(x-r*.34,y+r*.38); ctx.stroke(); ctx.lineCap='butt'; }
-  else { circle(x,y,r,'#ff0000'); poly([[x-r*.2,y-r*.28],[x+r*.34,y],[x-r*.2,y+r*.28]],'#fff'); }
-  ring(x,y,r);
-}
+const GL={IG:'\uf16d',X:'\uf099',f:'\uf39e'};
+function wa(x,y,r,color){ glyph('\uf232',x,y,r*2.1,color); }
 function photo(x,y,r,shape,ring) {
   const path = R => { ctx.beginPath();
     if (shape==='hex') for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2; ctx.lineTo(x+Math.cos(a)*R*1.08,y+Math.sin(a)*R*1.08);}
@@ -123,7 +115,7 @@ function gather() {
     name:$('modalProfileName').textContent, job:$('modalProfileExtra').textContent, phone:$('modalProfileContact').textContent,
     nf, fontKey:state.font==='auto'?STYLE_FONT[state.style]:state.font, tc:ov.style.color||'#fff', pic:src?getPic(src,queue):null,
     mirror:ov.classList.contains('theme-right'), opacity:+($('cardOpacitySlider')?.value??80),
-    socials:hide?[]:[['fa-instagram','IG'],['fa-twitter','X'],['fa-facebook-f','f']].filter(([c])=>document.querySelector('#socialsContainer .'+c)).map(a=>a[1]),
+    socials:hide?[]:[['fa-instagram','IG'],['fa-twitter','X'],['fa-facebook-f','f']].map(([c,t])=>[document.querySelector('#socialsContainer .'+c),t]).filter(a=>a[0]).map(([el,t])=>({t,v:(el.parentElement.querySelector('span')?.textContent||'').trim()})),
     ringCls:img.classList, ringColor:getComputedStyle(img).borderTopColor, size:parseInt(img.style.width)||80, water:!$('editorWatermark').classList.contains('hidden') };
 }
 function draw() {
@@ -163,14 +155,21 @@ export function paint(canvas, d, editor) {
     xs.forEach((x,i)=>{ motif(d.style,x,Y-35,i); if(sym) motif(d.style,W-x,Y-35,i); }); }
   const pill=L==='pill'||L==='cpill', ink=pill?'#3a1f10':tc;
   if (pill) { ctx.beginPath(); ctx.roundRect(30,Y+40,1140,220,110); fill(CREAM); stroke(GOLD,7); }
-  const socials=(cx,y)=>{ if(!soc.length) return; const r=29;
-    soc.forEach((t,i)=>soc_(t,cx+(i-(soc.length-1)/2)*76,y,r));
+  const stack=!right&&!mirror&&!sym&&L!=='center'&&!pill&&L!=='ribbon'&&soc.some(o=>o.v);
+  const socials=(cx,y)=>{ if(!soc.length) return;
+    if (stack) { const last=Y+268, first=last-(soc.length-1)*40, rx=1150;
+      text('FOLLOW ME',rx,first-38,20,GOLD,{weight:700,align:'right',max:200});
+      soc.forEach((o,i)=>{ const yy=first+i*40; text(o.v||'',rx,yy+9,27,tc,{weight:500,align:'right',max:190});
+        const w=o.v?Math.min(ctx.measureText(o.v).width,190):0; glyph(GL[o.t],rx-w-(o.v?22:0),yy,30,tc); });
+      hits.push([930,first-60,230,soc.length*40+60,'.social-media-section']); return; }
+    const sz=40, gap=66, col=pill?'#3a1f10':tc;
+    soc.forEach((o,i)=>glyph(GL[o.t],cx+(i-(soc.length-1)/2)*gap,y,sz,col));
     hits.push([cx-120,y-32,240,64,'.social-media-section']); };
   const label=(s,x,y,size,color,sel,o={})=>{ text(s,x,y,size,color,o); const w=Math.min(ctx.measureText(s).width,520); const a=o.align||'left';
     hits.push([x-(a==='center'?w/2:a==='right'?w:0),y-size,w,size+10,sel]); };
   const phoneRow=(x,y,size,color,align,max)=>{ const ir=size*.5, off=ir*2+14; const px0=align==='left'?x+off:align==='center'?x+off/2:x;
     label(phone,px0,y,size,color,P,{align,max:max-off}); const w=Math.min(ctx.measureText(phone).width,max-off);
-    const cx=align==='left'?x+ir:align==='center'?px0-w/2-ir-14:x-w-ir-14; wa(cx,y-size*.36,ir); };
+    const cx=align==='left'?x+ir:align==='center'?px0-w/2-ir-14:x-w-ir-14; wa(cx,y-size*.36,ir,color); };
   const N='#modalProfileName', J='#modalProfileExtra', P='#modalProfileContact', jc=pill?'#6b3518':GOLD;
   if (sym) {
     label(name,270,Y+135,68,ink,N,{font:nf,weight:nw,align:'center',max:400}); label(job,270,Y+200,42,jc,J,{font:jf,weight:jw,align:'center',max:400});
@@ -179,7 +178,7 @@ export function paint(canvas, d, editor) {
     label(name,px,Y+203,66,ink,N,{font:nf,weight:nw,align:'center'}); label(job,px,Y+256,38,jc,J,{font:jf,weight:jw,align:'center'});
     phoneRow(40,Y+130,42,ink,'left',370); socials(990,Y+130);
   } else if (pill) {
-    px=198; label(name,X(350),Y+145,68,ink,N,{font:nf,weight:nw,align:mirror?'right':'left',max:420}); label(job,X(350),Y+205,40,jc,J,{font:jf,weight:jw,align:mirror?'right':'left',max:440});
+    px=142; label(name,X(350),Y+145,68,ink,N,{font:nf,weight:nw,align:mirror?'right':'left',max:420}); label(job,X(350),Y+205,40,jc,J,{font:jf,weight:jw,align:mirror?'right':'left',max:440});
     phoneRow(X(960),Y+130,42,ink,'center',360); socials(X(960),Y+200);
   } else if (L==='ribbon') {
     ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);} poly([[260,Y+75],[840,Y+75],[790,Y+135],[840,Y+195],[260,Y+195]],GOLD); ctx.restore();
@@ -195,6 +194,7 @@ export function paint(canvas, d, editor) {
   if (d.water) { ctx.fillStyle=`hsl(${h},${s}%,8%)`; ctx.fillRect(0,H,W,44); text('Made with postbnao.com',W/2,H+31,25,'rgba(255,255,255,.92)',{weight:600,align:'center'}); }
   ctx.restore();
 }
+const loadFA=()=>Promise.all([document.fonts.load('400 20px "Font Awesome 6 Brands"','\uf232\uf16d\uf099\uf39e'),document.fonts.load('900 20px "Font Awesome 6 Free"','\uf0b1')]).then(()=>{queue();document.querySelectorAll('[data-bnx]').forEach(drawFeed);}).catch(()=>{});
 function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
 
 function init() {
@@ -203,6 +203,7 @@ function init() {
   link.href='https://fonts.googleapis.com/css2?family=Courgette&family=Poppins:wght@400;600;700&family=Playfair+Display:wght@700&family=Pacifico&family=Quicksand:wght@500;700&family=Montserrat:wght@700&family=Meow+Script&family=Baloo+2:wght@700&family=Kalam:wght@400;700&display=swap';
   link.onload=()=>Promise.all(['400 20px Courgette','700 20px Poppins','700 20px "Playfair Display"','400 20px Pacifico','700 20px Quicksand','700 20px Montserrat','400 20px "Meow Script"','700 20px "Baloo 2"','400 20px Kalam','700 20px Kalam'].map(f=>document.fonts.load(f,'Aआ'))).then(()=>{queue();document.querySelectorAll('[data-bnx]').forEach(drawFeed);});
   document.head.appendChild(link);
+  loadFA();
   cv=document.createElement('canvas'); cv.id='bannerCanvas'; cv.width=W; cv.height=H-60; ctx=cv.getContext('2d');
   cv.style.cssText=`width:100%;display:block;position:relative;z-index:20;cursor:pointer;margin-top:-${(Y-40)/W*100}%`;
   area.insertBefore(cv,ov);
@@ -234,7 +235,7 @@ function feedData(card) {
   const vis=sc.visible!==false;
   return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, name:u.name, job:u.extra, phone:u.contact,
     nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
-    socials:vis?[sc.insta?.visible&&'IG',sc.twitter?.visible&&'X',sc.fb?.visible&&'f'].filter(Boolean):[], size:80,
+    socials:vis?[['insta','IG'],['twitter','X'],['fb','f']].filter(([k])=>sc[k]?.visible).map(([k,t])=>({t,v:(sc[k].val||'').trim()})):[], size:80,
     water:!window.__postyIsPro?.() };
 }
 export function drawFeed(card) {
@@ -249,7 +250,7 @@ function hydrate() {
     c.style.cssText=`display:block;width:100%;pointer-events:none;position:relative;z-index:25;margin-top:-${(Y-40)/W*100}%`;
     ov.style.display='none'; card.appendChild(c);
     const go=()=>drawFeed(card); go(); if(!img.complete) img.addEventListener('load',go);
-    document.fonts?.ready.then(go);
+    document.fonts?.ready.then(go); loadFA();
   });
 }
 export function cycleFeedBanner(card, dir) {
