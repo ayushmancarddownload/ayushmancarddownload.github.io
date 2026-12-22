@@ -3,8 +3,20 @@ const W = 1200, H = 460, Y = 170, GOLD = '#ffc45a', CREAM = '#fff4e6';
 export const LAYOUTS = { curve:'Curve', center:'Center Photo', pill:'Floating Pill', slant:'Slant', ribbon:'Ribbon', scallop:'Scallop', arch:'Arch', square:'Square', hexagon:'Hexagon', ccurve:'Curve Center', cpill:'Pill Center', cslant:'Slant Center', carch:'Arch Center', old:'Purana Banner' };
 export const STYLES = { plain:'Plain', diwali:'Diwali', holi:'Holi', tiranga:'Tiranga', mor:'Mor Pankh', galaxy:'Galaxy', barish:'Barish', sardi:'Sardi', marble:'Marble Gold', geo:'Geometric', lehar:'Lehar', sakura:'Sakura', patang:'Patang' };
 const COLORS = { auto:'Poster jaisa', '25,58':'Brown', '222,55':'Blue', '155,55':'Green', '340,55':'Maroon', '268,45':'Purple', '0,0':'Black' };
+export const FONTS = {
+  poppins:{l:'Poppins',n:['Poppins',700],j:['Courgette',400]},
+  playfair:{l:'Playfair',n:['Playfair Display',700],j:['Poppins',400]},
+  pacifico:{l:'Pacifico',n:['Pacifico',400],j:['Quicksand',700]},
+  meow:{l:'Meow Script',n:['Meow Script',400],j:['Quicksand',700]},
+  montserrat:{l:'Montserrat',n:['Montserrat',700],j:['Courgette',400]},
+  quicksand:{l:'Quicksand',n:['Quicksand',700],j:['Poppins',400]},
+  baloo:{l:'Baloo (Hindi)',n:['Baloo 2',700],j:['Kalam',400]},
+  kalam:{l:'Kalam (Hindi)',n:['Kalam',700],j:['Quicksand',700]}
+};
+const STYLE_FONT = { plain:'poppins', diwali:'playfair', holi:'baloo', tiranga:'baloo', mor:'pacifico', galaxy:'montserrat', barish:'quicksand', sardi:'playfair', marble:'playfair', geo:'montserrat', lehar:'kalam', sakura:'meow', patang:'baloo' };
+const fontLabels = { auto:'Auto (style jaisa)', ...Object.fromEntries(Object.entries(FONTS).map(([k,v])=>[k,v.l])) };
 const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
-const state = { layout: read('bnLayout','curve'), style: read('bnStyle','diwali'), color: read('bnColor','auto') };
+const state = { layout: read('bnLayout','curve'), style: read('bnStyle','diwali'), color: read('bnColor','auto'), font: read('bnFont','auto') };
 const $ = id => document.getElementById(id);
 let cv, ctx, hits = [], pic = new Image(), queued = false;
 const picCache = new Map();
@@ -27,7 +39,7 @@ const circle = (x,y,r,c) => { ctx.beginPath(); ctx.arc(x,y,r,0,7); fill(c); };
 const poly = (pts,c) => { ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(...p):ctx.moveTo(...p)); ctx.closePath(); fill(c); };
 const stroke = (c,w) => { ctx.strokeStyle=c; ctx.lineWidth=w; ctx.stroke(); };
 function text(s,x,y,size,color,{font='Poppins',weight=700,align='left',max=520}={}) {
-  ctx.textAlign=align;
+  ctx.textAlign=align; if(!/[",]/.test(font)) font=`"${font}"`;
   do ctx.font=`${weight} ${size}px ${font}, Poppins, sans-serif`; while (ctx.measureText(s).width>max && (size-=2)>18);
   ctx.fillStyle=color; ctx.fillText(s,x,y);
 }
@@ -91,11 +103,11 @@ function gather() {
   const src=img.getAttribute('src')||'';
   const pt=document.querySelector('#modal .profile-text');
   const custom=pt.style.fontFamily||/font-(playfair|meow|pacifico|quicksand|poppins)/.test(pt.className);
-  const nf=custom?getComputedStyle(pt).fontFamily:'Poppins';
+  const nf=custom?getComputedStyle(pt).fontFamily:null;
   const hide=ov.querySelector('.social-media-section').classList.contains('hidden');
   return { layout:state.layout, style:state.style, color:state.color, poster:$('modalImage'), overlap:Y-40, crop:60,
     name:$('modalProfileName').textContent, job:$('modalProfileExtra').textContent, phone:$('modalProfileContact').textContent,
-    nf, jf:custom?nf:'Courgette', tc:ov.style.color||'#fff', pic:src?getPic(src,queue):null,
+    nf, fontKey:state.font==='auto'?STYLE_FONT[state.style]:state.font, tc:ov.style.color||'#fff', pic:src?getPic(src,queue):null,
     mirror:ov.classList.contains('theme-right'), opacity:+($('cardOpacitySlider')?.value??80),
     socials:hide?[]:[['fa-instagram','IG'],['fa-twitter','X'],['fa-facebook-f','f']].filter(([c])=>document.querySelector('#socialsContainer .'+c)).map(a=>a[1]),
     ringCls:img.classList, ringColor:getComputedStyle(img).borderTopColor, size:parseInt(img.style.width)||80, water:!$('editorWatermark').classList.contains('hidden') };
@@ -116,7 +128,8 @@ export function paint(canvas, d, editor) {
   const X=x=>mirror?W-x:x;
   const [h,s]=d.color==='auto'?posterColor(d.poster):d.color.split(',').map(Number);
   const dark=`hsl(${h},${s}%,14%)`, mid=`hsl(${h},${s+15}%,42%)`;
-  const {name,job,phone,nf,jf,tc,socials:soc}=d, state={style:d.style};
+  const {name,job,phone,tc,socials:soc}=d, state={style:d.style};
+  const F=FONTS[d.fontKey]||FONTS.poppins, nf=d.nf||F.n[0], nw=d.nf?700:F.n[1], jf=d.nf||F.j[0], jw=d.nf?400:F.j[1];
   const ring=d.ringCls?.contains('ring-none')?dark:d.ringCls?.contains('ring-white')?GOLD:(d.ringColor||GOLD);
   const R=115*Math.min(1.12,Math.max(.75,d.size/80));
   const shape=L==='square'?'square':L==='hexagon'?'hex':d.ringCls?.contains('rounded-none')||d.ringCls?.contains('rounded-2xl')?'square':'circle';
@@ -142,22 +155,22 @@ export function paint(canvas, d, editor) {
     hits.push([x-(a==='center'?w/2:a==='right'?w:0),y-size,w,size+10,sel]); };
   const N='#modalProfileName', J='#modalProfileExtra', P='#modalProfileContact', jc=pill?'#6b3518':GOLD;
   if (sym) {
-    label(name,270,Y+135,68,ink,N,{font:nf,align:'center',max:400}); label(job,270,Y+200,42,jc,J,{font:jf,weight:400,align:'center',max:400});
+    label(name,270,Y+135,68,ink,N,{font:nf,weight:nw,align:'center',max:400}); label(job,270,Y+200,42,jc,J,{font:jf,weight:jw,align:'center',max:400});
     label(phone,930,Y+135,54,ink,P,{align:'center',max:400}); socials(930,Y+200);
   } else if (L==='center') {
-    label(name,px,Y+195,66,ink,N,{font:nf,align:'center'}); label(job,px,Y+250,38,jc,J,{font:jf,weight:400,align:'center'});
+    label(name,px,Y+195,66,ink,N,{font:nf,weight:nw,align:'center'}); label(job,px,Y+250,38,jc,J,{font:jf,weight:jw,align:'center'});
     label(phone,210,Y+130,44,ink,P,{align:'center',max:340}); socials(990,Y+130);
   } else if (pill) {
-    px=170; label(name,X(310),Y+145,68,ink,N,{font:nf,align:mirror?'right':'left',max:450}); label(job,X(310),Y+205,40,jc,J,{font:jf,weight:400,align:mirror?'right':'left',max:450});
+    px=170; label(name,X(310),Y+145,68,ink,N,{font:nf,weight:nw,align:mirror?'right':'left',max:450}); label(job,X(310),Y+205,40,jc,J,{font:jf,weight:jw,align:mirror?'right':'left',max:450});
     label(phone,X(960),Y+130,44,ink,P,{align:'center',max:330}); socials(X(960),Y+195);
   } else if (L==='ribbon') {
     ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);} poly([[220,Y+75],[830,Y+75],[780,Y+135],[830,Y+195],[220,Y+195]],GOLD); ctx.restore();
     const al=mirror?'right':'left';
-    label(name,X(300),Y+160,70,'#3a1f10',N,{font:nf,align:al,max:460}); label(job,X(300),Y+255,42,GOLD,J,{font:jf,weight:400,align:al});
+    label(name,X(300),Y+160,70,'#3a1f10',N,{font:nf,weight:nw,align:al,max:460}); label(job,X(300),Y+255,42,GOLD,J,{font:jf,weight:jw,align:al});
     label(phone,X(1020),Y+120,40,tc,P,{align:'center',max:320}); socials(X(1020),Y+190);
   } else {
     const tx=right?(L==='slant'?60:880):310, al=(right&&L==='hexagon')!==mirror?'right':'left';
-    label(name,X(tx),Y+130,74,tc,N,{font:nf,align:al,max:600}); label(job,X(tx),Y+188,42,GOLD,J,{font:jf,weight:400,align:al});
+    label(name,X(tx),Y+130,74,tc,N,{font:nf,weight:nw,align:al,max:600}); label(job,X(tx),Y+188,42,GOLD,J,{font:jf,weight:jw,align:al});
     label(phone,X(60),Y+260,40,tc,P,{align:mirror?'right':'left'}); socials(X(1040),Y+248);
   }
   photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+25+(pill?100:0):right?Y+60:Y+65, pill?95:R, shape, ring);
@@ -169,8 +182,8 @@ function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
 function init() {
   const ov=$('profileOverlay'), area=$('captureArea'); if(!ov||!area) return;
   const link=document.createElement('link'); link.rel='stylesheet';
-  link.href='https://fonts.googleapis.com/css2?family=Courgette&family=Poppins:wght@400;600;700&display=swap';
-  link.onload=()=>Promise.all([document.fonts.load('400 20px Courgette'),document.fonts.load('700 20px Poppins')]).then(queue);
+  link.href='https://fonts.googleapis.com/css2?family=Courgette&family=Poppins:wght@400;600;700&family=Playfair+Display:wght@700&family=Pacifico&family=Quicksand:wght@500;700&family=Montserrat:wght@700&family=Meow+Script&family=Baloo+2:wght@700&family=Kalam:wght@400;700&display=swap';
+  link.onload=()=>Promise.all(['400 20px Courgette','700 20px Poppins','700 20px "Playfair Display"','400 20px Pacifico','700 20px Quicksand','700 20px Montserrat','400 20px "Meow Script"','700 20px "Baloo 2"','400 20px Kalam','700 20px Kalam'].map(f=>document.fonts.load(f,'Aआ'))).then(()=>{queue();document.querySelectorAll('[data-bnx]').forEach(drawFeed);});
   document.head.appendChild(link);
   cv=document.createElement('canvas'); cv.id='bannerCanvas'; cv.width=W; cv.height=H-60; ctx=cv.getContext('2d');
   cv.style.cssText=`width:100%;display:block;position:relative;z-index:20;cursor:pointer;margin-top:-${(Y-40)/W*100}%`;
@@ -183,7 +196,7 @@ function init() {
   $('modalImage').addEventListener('load',queue);
   $('cardOpacitySlider')?.addEventListener('input',queue);
   const panel=$('bannerPanel');
-  [['layout','bnLayout','Design',LAYOUTS],['style','bnStyle','Style / Festival',STYLES],['color','bnColor','Rang',COLORS]].forEach(([key,store,title,list])=>{
+  [['layout','bnLayout','Design',LAYOUTS],['font','bnFont','Font',fontLabels],['style','bnStyle','Style / Festival',STYLES],['color','bnColor','Rang',COLORS]].forEach(([key,store,title,list])=>{
     const box=panel.querySelector(`[data-list="${key}"]`);
     Object.entries(list).forEach(([v,n])=>{ const b=document.createElement('button'); b.type='button'; b.textContent=n; b.dataset.v=v;
       const mark=()=>[...box.children].forEach(c=>c.style.outline=c.dataset.v===state[key]?'2px solid #10b981':'');
@@ -202,7 +215,7 @@ function feedData(card) {
   const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], sc=u.socials||{};
   const vis=sc.visible!==false;
   return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, name:u.name, job:u.extra, phone:u.contact,
-    nf:'Poppins', jf:'Courgette', tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
+    nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
     socials:vis?[sc.insta?.visible&&'IG',sc.twitter?.visible&&'X',sc.fb?.visible&&'f'].filter(Boolean):[], size:80,
     water:!window.__postyIsPro?.() };
 }
