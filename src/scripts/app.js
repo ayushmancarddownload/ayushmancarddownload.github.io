@@ -706,12 +706,14 @@ function setupPWA() {
 
   document.getElementById('installBtn')?.addEventListener('click', async () => {
     if (deferredPrompt) {
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      document.getElementById('installBanner')?.classList.add('hidden');
-    } else {
-      alert('To install: Tap Share/Menu icon in browser -> Add to Home Screen');
+      const p = deferredPrompt;
+      deferredPrompt = window.__bip = null; // ek prompt sirf ek baar chalta hai
+      p.prompt();
+      await p.userChoice;
+      checkDisplayMode();
+    } else if (isAndroidInApp()) {
+      // Instagram / Facebook ke andar install nahi hota, isliye Chrome me kholo
+      location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
     }
   });
 
@@ -720,12 +722,18 @@ function setupPWA() {
   });
 }
 
+function isAndroidInApp() {
+  return /Android/i.test(navigator.userAgent) && /FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent);
+}
+
 function checkDisplayMode() {
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const banner = document.getElementById('installBanner');
   if (!banner) return;
-  if (isStandalone) {
+  // Banner tabhi dikhe jab seedha install ho sakta ho
+  if (isStandalone || !(deferredPrompt || isAndroidInApp())) {
     banner.classList.add('hidden');
+    banner.classList.remove('flex');
   } else {
     banner.classList.remove('hidden');
     banner.classList.add('flex');
