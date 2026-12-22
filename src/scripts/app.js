@@ -1107,9 +1107,6 @@ function getPosterHTML(url, category, index) {
           <img src="${escapeAttr(url)}" loading="lazy" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <img src="${escapeAttr(user.logo || SITE_LOGO_URL)}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
 
-          <div class="capture-hide absolute bottom-1 right-2 z-20 pointer-events-none opacity-40 text-[8px] text-white font-bold flex items-center gap-1">
-            <span>👈 Slide Style 👉</span>
-          </div>
         </div>
 
         <!-- Profile Overlay (Watermark ab isi ke andar niche hai, bina black patti ke!) -->

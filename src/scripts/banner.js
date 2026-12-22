@@ -86,6 +86,20 @@ function smoothFade(d, h, s) {
   [[0,0],[.35,.12],[.7,.45],[1,.9]].forEach(([a,al])=>f.addColorStop(a,`hsla(${h},${s}%,14%,${al})`));
   ctx.fillStyle=f; ctx.fillRect(0,c,W,H-c);
 }
+function ring(x,y,r,c='rgba(255,255,255,.9)'){ ctx.beginPath(); ctx.arc(x,y,r,0,7); stroke(c,2.5); }
+function wa(x,y,r) { // WhatsApp icon
+  circle(x,y,r,'#25D366'); ctx.lineCap='round'; ctx.strokeStyle='#fff'; ctx.lineWidth=r*.12;
+  ctx.beginPath(); ctx.arc(x,y,r*.6,.75*Math.PI,2.5*Math.PI); ctx.lineTo(x+r*.62,y+r*.62); ctx.lineTo(x+r*.18,y+r*.5); ctx.stroke();
+  ctx.lineWidth=r*.26; ctx.beginPath(); ctx.arc(x+r*.5,y-r*.5,r*.7,.55*Math.PI,.95*Math.PI); ctx.stroke(); ctx.lineCap='butt';
+}
+function soc_(t,x,y,r) { // brand social icons
+  if (t==='IG') { const g=ctx.createLinearGradient(x-r,y+r,x+r,y-r); [[0,'#fdc468'],[.35,'#f5426c'],[.7,'#c13584'],[1,'#5851db']].forEach(a=>g.addColorStop(...a)); circle(x,y,r,g);
+    ctx.strokeStyle='#fff'; ctx.lineWidth=r*.11; ctx.beginPath(); ctx.roundRect(x-r*.48,y-r*.48,r*.96,r*.96,r*.28); ctx.stroke(); ctx.beginPath(); ctx.arc(x,y,r*.23,0,7); ctx.stroke(); circle(x+r*.3,y-r*.3,r*.07,'#fff'); }
+  else if (t==='f') { circle(x,y,r,'#1877F2'); text('f',x+r*.04,y+r*.45,r*1.35,'#fff',{align:'center',max:80}); }
+  else if (t==='X') { circle(x,y,r,'#000'); ctx.strokeStyle='#fff'; ctx.lineCap='round'; ctx.lineWidth=r*.13; ctx.beginPath(); ctx.moveTo(x-r*.34,y-r*.38); ctx.lineTo(x+r*.34,y+r*.38); ctx.moveTo(x+r*.34,y-r*.38); ctx.lineTo(x-r*.34,y+r*.38); ctx.stroke(); ctx.lineCap='butt'; }
+  else { circle(x,y,r,'#ff0000'); poly([[x-r*.2,y-r*.28],[x+r*.34,y],[x-r*.2,y+r*.28]],'#fff'); }
+  ring(x,y,r);
+}
 function photo(x,y,r,shape,ring) {
   const path = R => { ctx.beginPath();
     if (shape==='hex') for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2; ctx.lineTo(x+Math.cos(a)*R*1.08,y+Math.sin(a)*R*1.08);}
@@ -121,6 +135,7 @@ function draw() {
 }
 // Feed aur editor dono isi se banner banate hain
 export function paint(canvas, d, editor) {
+  const hh=(d.crop?H-d.crop:H)+(d.water?44:0); if(canvas.height!==hh) canvas.height=hh;
   ctx=canvas.getContext('2d'); pic=d.pic||new Image();
   const L=d.layout;
   const sym=L.startsWith('c')&&L!=='curve', right=L==='slant'||L==='hexagon';
@@ -131,11 +146,11 @@ export function paint(canvas, d, editor) {
   const {name,job,phone,tc,socials:soc}=d, state={style:d.style};
   const F=FONTS[d.fontKey]||FONTS.poppins, nf=d.nf||F.n[0], nw=d.nf?700:F.n[1], jf=d.nf||F.j[0], jw=d.nf?400:F.j[1];
   const ring=d.ringCls?.contains('ring-none')?dark:d.ringCls?.contains('ring-white')?GOLD:(d.ringColor||GOLD);
-  const R=115*Math.min(1.12,Math.max(.75,d.size/80));
+  const sc=Math.min(1.12,Math.max(.75,d.size/80)), R=135*sc, Rc=118*sc;
   const shape=L==='square'?'square':L==='hexagon'?'hex':d.ringCls?.contains('rounded-none')||d.ringCls?.contains('rounded-2xl')?'square':'circle';
   const centred=sym||L==='center';
-  let px=centred?W/2:right?1040:160;
-  hits=[]; ctx.clearRect(0,0,W,H); ctx.save(); if(d.crop) ctx.translate(0,-d.crop);
+  let px=centred?W/2:right?1025:175;
+  hits=[]; ctx.clearRect(0,0,W,H+44); ctx.save(); if(d.crop) ctx.translate(0,-d.crop);
   ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
   smoothFade(d,h,s);
   const g=ctx.createLinearGradient(0,Y-60,0,Y+110); g.addColorStop(0,`hsla(${h},${s}%,14%,.35)`); g.addColorStop(1,dark);
@@ -148,33 +163,36 @@ export function paint(canvas, d, editor) {
     xs.forEach((x,i)=>{ motif(d.style,x,Y-35,i); if(sym) motif(d.style,W-x,Y-35,i); }); }
   const pill=L==='pill'||L==='cpill', ink=pill?'#3a1f10':tc;
   if (pill) { ctx.beginPath(); ctx.roundRect(30,Y+40,1140,220,110); fill(CREAM); stroke(GOLD,7); }
-  const socials=(cx,y)=>{ if(!soc.length) return;
-    soc.forEach((t,i)=>{ const x=cx+(i-(soc.length-1)/2)*70; circle(x,y,27,pill?'#3a1f10':'#fff'); text(t,x,y+8,23,pill?'#fff':'#3a1f10',{align:'center'}); });
-    hits.push([cx-110,y-30,220,60,'.social-media-section']); };
+  const socials=(cx,y)=>{ if(!soc.length) return; const r=29;
+    soc.forEach((t,i)=>soc_(t,cx+(i-(soc.length-1)/2)*76,y,r));
+    hits.push([cx-120,y-32,240,64,'.social-media-section']); };
   const label=(s,x,y,size,color,sel,o={})=>{ text(s,x,y,size,color,o); const w=Math.min(ctx.measureText(s).width,520); const a=o.align||'left';
     hits.push([x-(a==='center'?w/2:a==='right'?w:0),y-size,w,size+10,sel]); };
+  const phoneRow=(x,y,size,color,align,max)=>{ const ir=size*.5, off=ir*2+14; const px0=align==='left'?x+off:align==='center'?x+off/2:x;
+    label(phone,px0,y,size,color,P,{align,max:max-off}); const w=Math.min(ctx.measureText(phone).width,max-off);
+    const cx=align==='left'?x+ir:align==='center'?px0-w/2-ir-14:x-w-ir-14; wa(cx,y-size*.36,ir); };
   const N='#modalProfileName', J='#modalProfileExtra', P='#modalProfileContact', jc=pill?'#6b3518':GOLD;
   if (sym) {
     label(name,270,Y+135,68,ink,N,{font:nf,weight:nw,align:'center',max:400}); label(job,270,Y+200,42,jc,J,{font:jf,weight:jw,align:'center',max:400});
-    label(phone,930,Y+135,54,ink,P,{align:'center',max:400}); socials(930,Y+200);
+    phoneRow(930,Y+135,50,ink,'center',420); socials(930,Y+205);
   } else if (L==='center') {
-    label(name,px,Y+195,66,ink,N,{font:nf,weight:nw,align:'center'}); label(job,px,Y+250,38,jc,J,{font:jf,weight:jw,align:'center'});
-    label(phone,210,Y+130,44,ink,P,{align:'center',max:340}); socials(990,Y+130);
+    label(name,px,Y+203,66,ink,N,{font:nf,weight:nw,align:'center'}); label(job,px,Y+256,38,jc,J,{font:jf,weight:jw,align:'center'});
+    phoneRow(40,Y+130,42,ink,'left',370); socials(990,Y+130);
   } else if (pill) {
-    px=170; label(name,X(310),Y+145,68,ink,N,{font:nf,weight:nw,align:mirror?'right':'left',max:450}); label(job,X(310),Y+205,40,jc,J,{font:jf,weight:jw,align:mirror?'right':'left',max:450});
-    label(phone,X(960),Y+130,44,ink,P,{align:'center',max:330}); socials(X(960),Y+195);
+    px=198; label(name,X(350),Y+145,68,ink,N,{font:nf,weight:nw,align:mirror?'right':'left',max:420}); label(job,X(350),Y+205,40,jc,J,{font:jf,weight:jw,align:mirror?'right':'left',max:440});
+    phoneRow(X(960),Y+130,42,ink,'center',360); socials(X(960),Y+200);
   } else if (L==='ribbon') {
-    ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);} poly([[220,Y+75],[830,Y+75],[780,Y+135],[830,Y+195],[220,Y+195]],GOLD); ctx.restore();
+    ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);} poly([[260,Y+75],[840,Y+75],[790,Y+135],[840,Y+195],[260,Y+195]],GOLD); ctx.restore();
     const al=mirror?'right':'left';
-    label(name,X(300),Y+160,70,'#3a1f10',N,{font:nf,weight:nw,align:al,max:460}); label(job,X(300),Y+255,42,GOLD,J,{font:jf,weight:jw,align:al});
-    label(phone,X(1020),Y+120,40,tc,P,{align:'center',max:320}); socials(X(1020),Y+190);
+    label(name,X(335),Y+160,66,'#3a1f10',N,{font:nf,weight:nw,align:al,max:430}); label(job,X(335),Y+255,42,GOLD,J,{font:jf,weight:jw,align:al});
+    phoneRow(X(1030),Y+120,38,tc,'center',330); socials(X(1030),Y+195);
   } else {
-    const tx=right?(L==='slant'?60:880):310, al=(right&&L==='hexagon')!==mirror?'right':'left';
-    label(name,X(tx),Y+130,74,tc,N,{font:nf,weight:nw,align:al,max:600}); label(job,X(tx),Y+188,42,GOLD,J,{font:jf,weight:jw,align:al});
-    label(phone,X(60),Y+260,40,tc,P,{align:mirror?'right':'left'}); socials(X(1040),Y+248);
+    const tx=right?(L==='slant'?60:845):345, al=(right&&L==='hexagon')!==mirror?'right':'left';
+    label(name,X(tx),Y+130,74,tc,N,{font:nf,weight:nw,align:al,max:520}); label(job,X(tx),Y+188,42,GOLD,J,{font:jf,weight:jw,align:al});
+    phoneRow(X(60),Y+262,40,tc,mirror?'right':'left',420); socials(X(1040),Y+248);
   }
-  photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+25+(pill?100:0):right?Y+60:Y+65, pill?95:R, shape, ring);
-  if (d.water) text('Made with postbnao.com',W/2,H-7,20,pill?CREAM:'rgba(255,255,255,.75)',{weight:600,align:'center'});
+  photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+22:right?Y+60:Y+65, pill?112:(L==='center'||sym)?Rc:R, shape, ring);
+  if (d.water) { ctx.fillStyle=`hsl(${h},${s}%,8%)`; ctx.fillRect(0,H,W,44); text('Made with postbnao.com',W/2,H+31,25,'rgba(255,255,255,.92)',{weight:600,align:'center'}); }
   ctx.restore();
 }
 function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
