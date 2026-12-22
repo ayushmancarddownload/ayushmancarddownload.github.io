@@ -230,12 +230,29 @@ init();
 
 // ---------- Feed ----------
 export const FEED_PRESETS = [['curve','diwali'],['center','holi'],['pill','tiranga'],['slant','mor'],['ribbon','galaxy'],['scallop','barish'],['arch','sardi'],['square','marble'],['hexagon','geo'],['curve','lehar'],['center','sakura'],['pill','patang'],['slant','diwali'],['ribbon','holi'],['scallop','tiranga'],['arch','mor'],['square','galaxy'],['hexagon','barish'],['ccurve','diwali'],['cpill','patang'],['cslant','mor'],['carch','sardi']];
+// Har poster par alag design: left / center / right baari-baari (random kram me), layout aur festival theme bhi random
+const rnd = (n) => Math.floor(Math.random() * n);
+const shuffled = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const bags = {};
+const draw1 = (key, list) => { if (!bags[key]?.length) bags[key] = shuffled(list); return bags[key].pop(); };
+// layout + mirror se pata chalta hai profile kis taraf aayegi
+function sideOf(layout, mirror) {
+  if (layout === 'center' || (layout.startsWith('c') && layout !== 'curve')) return 'center';
+  const right = layout === 'slant' || layout === 'hexagon';
+  return right !== mirror ? 'right' : 'left';
+}
+function randomLook() {
+  const side = draw1('side', ['left', 'center', 'right']);
+  const looks = FEED_PRESETS.flatMap(([l], i) => [false, true].filter((m) => sideOf(l, m) === side && !(m && side === 'center')).map((m) => [i, m]));
+  return draw1(side, looks);
+}
+
 function feedData(card) {
   const u=window.__postyUser?.(); if(!u) return null;
-  const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], sc=u.socials||{};
+  const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], mirror=card.dataset.mirror==='1', sc=u.socials||{};
   const vis=sc.visible!==false;
   return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, res:.75, name:u.name, job:u.extra, phone:u.contact,
-    nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
+    nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror, opacity:80,
     socials:vis?[['insta','IG'],['twitter','X'],['fb','f']].filter(([k])=>sc[k]?.visible).map(([k,t])=>({t,v:(sc[k].val||'').trim()})):[], size:80,
     water:!window.__postyIsPro?.() };
 }
@@ -246,7 +263,7 @@ export function drawFeed(card) {
 function hydrate() {
   document.querySelectorAll('[id^="print-area-"]:not([data-bnx])').forEach(card=>{
     const img=card.querySelector('.main-img'), ov=card.querySelector('.poster-overlay-container'); if(!img||!ov) return;
-    card.dataset.bnx='1'; card.dataset.bn=card.dataset.styleIndex||'0';
+    card.dataset.bnx='1'; const [bn,mir]=randomLook(); card.dataset.bn=bn; card.dataset.mirror=mir?'1':'';
     const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H-60;
     c.style.cssText=`display:block;width:100%;pointer-events:none;position:relative;z-index:25;margin-top:-${(Y-40)/W*100}%`;
     ov.style.display='none'; card.appendChild(c);
@@ -256,7 +273,7 @@ function hydrate() {
 }
 export function cycleFeedBanner(card, dir) {
   if(!card.querySelector('canvas.feed-banner')) return false;
-  const n=FEED_PRESETS.length; card.dataset.bn=(+card.dataset.bn+(dir==='next'?1:n-1))%n; drawFeed(card); return true;
+  const n=FEED_PRESETS.length; card.dataset.bn=(+card.dataset.bn+(dir==='next'?1:n-1))%n; card.dataset.mirror=rnd(2)?'1':''; drawFeed(card); return true;
 }
 let hq=0; new MutationObserver(()=>{ cancelAnimationFrame(hq); hq=requestAnimationFrame(hydrate); }).observe(document.getElementById('gallery')||document.body,{childList:true,subtree:true});
 hydrate();
