@@ -1106,6 +1106,8 @@ function getPosterHTML(url, category, index) {
         <div class="relative w-full h-full">
           <img src="${escapeAttr(url)}" loading="lazy" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <img src="${escapeAttr(user.logo || SITE_LOGO_URL)}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
+          <button title="Pichhla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'prev')" class="capture-hide style-arrow left-2"><i class="fas fa-chevron-left"></i></button>
+          <button title="Agla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'next')" class="capture-hide style-arrow right-2"><i class="fas fa-chevron-right"></i></button>
 
         </div>
 
@@ -1658,7 +1660,7 @@ Object.assign(window, {
   isProUser, requirePro, loginWithGoogle, logoutGoogle, openPricingModal,
   closePricingModal, selectPlan, startInstamojoPayment, toggleWatermark, shareReferralOnWhatsApp,
   triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
-  selectCustomFont, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
+  selectCustomFont, cycleFeedStyle, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
 });
 
 // Profile page se aaye links: ?openPricing=true  /  ?cat=Favorites

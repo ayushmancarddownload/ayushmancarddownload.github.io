@@ -27,9 +27,24 @@ const localPosters = getLocalPosters();
     </div>
   </main>
 
+  <!-- Category Sheet (mobile: neeche se, PC: beech me) -->
+  <div id="categorySheetBackdrop" onclick="closeCategorySheet()" class="fixed inset-0 bg-black/40 z-[60] opacity-0 pointer-events-none transition-opacity duration-300"></div>
+  <div id="categorySheet" class="fixed left-0 right-0 bottom-0 z-[70] translate-y-full transition-transform duration-300 bg-white rounded-t-3xl shadow-2xl p-5 pb-8 max-h-[75vh] overflow-y-auto md:w-[640px] md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 md:rounded-3xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold text-emerald-700"><i class="fas fa-th-large mr-2"></i>Category chunein</h3>
+      <button onclick="closeCategorySheet()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="categoryCloud" class="flex flex-wrap gap-2"></div>
+  </div>
+
   <InstallBanner />
   <EditorModal />
   <PricingModal />
 
   <script src="../scripts/app.js"></script>
+  <script>
+    // PC par category bar kitni line ki hai uske hisab se feed ki upar ki jagah set hoti hai
+    const bar = document.getElementById('categoryBar');
+    if (bar && 'ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', (57 + bar.offsetHeight) + 'px')).observe(bar);
+  </script>
 </Layout>

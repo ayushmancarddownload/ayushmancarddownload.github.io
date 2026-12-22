@@ -5,12 +5,21 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   : `${import.meta.env.BASE_URL}/`;
 ---
 
-<nav id="mainNav" class="fixed top-0 left-0 right-0 bg-emerald-50/90 backdrop-blur-md z-40 px-4 py-2.5 flex justify-between items-center border-b border-emerald-100 shadow-sm hidden">
+<nav id="mainNav" class="fixed top-0 left-0 right-0 bg-emerald-50/90 backdrop-blur-md z-40 px-4 md:px-8 py-2.5 flex justify-between items-center border-b border-emerald-100 shadow-sm hidden">
   <div class="flex items-center gap-2 cursor-pointer" onclick="filterCategory('All')">
     <div class="bg-gradient-to-tr from-emerald-500 to-teal-500 p-2 rounded-xl rotate-3 shadow-sm">
       <i class="fab fa-pinterest text-white text-lg"></i>
     </div>
     <span class="text-xl font-bold tracking-tight italic text-emerald-600">Posty<span class="text-teal-500">.</span></span>
+  </div>
+
+  <!-- PC par menu links (mobile me neeche footer me hain) -->
+  <div class="hidden md:flex items-center gap-1 text-sm font-bold text-emerald-700">
+    <button onclick="filterCategory('All')" class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-home mr-1.5"></i>Home</button>
+    <button onclick="openCategorySheet()" class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-th-large mr-1.5"></i>Categories</button>
+    <a href={`${baseUrl}profile/`} class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-user-circle mr-1.5"></i>Profile</a>
+    <a href={`${baseUrl}pricing/`} class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-crown mr-1.5 text-amber-500"></i>Pricing</a>
+    <a href={`${baseUrl}help/`} class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-question-circle mr-1.5"></i>Help</a>
   </div>
 
   <div class="flex items-center gap-2">
@@ -42,6 +51,9 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
 <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 bg-emerald-50/95 backdrop-blur-md border-t border-emerald-100 flex justify-around items-center py-3 z-40 md:hidden">
   <button onclick="filterCategory('All')" class="flex flex-col items-center text-emerald-600 min-w-[56px]">
     <i class="fas fa-home text-lg"></i><span class="text-[9px] font-bold">Home</span>
+  </button>
+  <button onclick="openCategorySheet()" class="flex flex-col items-center text-teal-600 min-w-[56px]">
+    <i class="fas fa-th-large text-lg"></i><span class="text-[9px] font-bold">Category</span>
   </button>
   <button onclick="requirePro(() => document.getElementById('customPosterInput').click())" class="flex flex-col items-center text-amber-500 min-w-[56px]">
     <i class="fas fa-plus-circle text-xl"></i><span class="text-[9px] font-bold">Create 👑</span>
