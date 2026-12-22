@@ -71,20 +71,6 @@ function pattern(s,col) {
 // Poster ke neeche ka hissa dheere dheere blur + dark hota hai, taaki koi hard line na dikhe
 function smoothFade(d, dark) {
   const p=d.poster, o=d.overlap;
-  if (d.crop) { // feed: banner poster ke neeche hai; poster ki blur (ulti) copy se jod smooth hota hai
-    ctx.fillStyle=dark; ctx.fillRect(0,0,W,H);
-    if (p && p.naturalWidth) { try {
-      const k=p.naturalWidth/W, hh=Y+30, sh=Math.min(p.naturalHeight,hh*k), sy=p.naturalHeight-sh;
-      const t=document.createElement('canvas'); t.width=36; t.height=Math.max(2,Math.round(36*sh/p.naturalWidth));
-      const tx=t.getContext('2d'); tx.imageSmoothingQuality='high'; tx.drawImage(p,0,sy,p.naturalWidth,sh,0,0,t.width,t.height);
-      const b=document.createElement('canvas'); b.width=W; b.height=hh; const bx=b.getContext('2d');
-      bx.imageSmoothingQuality='high'; bx.translate(0,hh); bx.scale(1,-1); bx.drawImage(t,0,0,W,hh); bx.setTransform(1,0,0,1,0,0);
-      const m=bx.createLinearGradient(0,d.crop,0,hh); m.addColorStop(0,'#000'); m.addColorStop(.45,'rgba(0,0,0,.6)'); m.addColorStop(1,'rgba(0,0,0,0)');
-      bx.globalCompositeOperation='destination-in'; bx.fillStyle=m; bx.fillRect(0,0,W,hh);
-      ctx.drawImage(b,0,0);
-    } catch {} }
-    return;
-  }
   if (p && p.naturalWidth) { try {
     const k=p.naturalWidth/W, sy=Math.max(0,p.naturalHeight-o*k), sh=p.naturalHeight-sy, hh=Math.round(o);
     const t=document.createElement('canvas'); t.width=40; t.height=Math.max(2,Math.round(40*sh/p.naturalWidth));
@@ -147,7 +133,7 @@ export function paint(canvas, d, editor) {
   const shape=L==='square'?'square':L==='hexagon'?'hex':d.ringCls?.contains('rounded-none')||d.ringCls?.contains('rounded-2xl')?'square':'circle';
   const centred=sym||L==='center';
   let px=centred?W/2:right?1040:160;
-  hits=[]; ctx.clearRect(0,0,W,H); ctx.save(); if(d.crop) ctx.translate(0,-d.crop);
+  hits=editor?[]:[]; ctx.clearRect(0,0,W,H);
   ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
   smoothFade(d,dark);
   const g=ctx.createLinearGradient(0,Y-60,0,Y+110); g.addColorStop(0,`hsl(${h} ${s}% 14% / .35)`); g.addColorStop(1,dark);
@@ -187,7 +173,6 @@ export function paint(canvas, d, editor) {
   }
   photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+25+(pill?100:0):right?Y+60:Y+65, pill?95:R, shape, ring);
   if (d.water) text('Made with postbnao.com',W/2,H-7,20,pill?CREAM:'rgba(255,255,255,.75)',{weight:600,align:'center'});
-  ctx.restore();
 }
 function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
 
@@ -226,7 +211,7 @@ function feedData(card) {
   const u=window.__postyUser?.(); if(!u) return null;
   const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], sc=u.socials||{};
   const vis=sc.visible!==false;
-  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:H, crop:70, name:u.name, job:u.extra, phone:u.contact,
+  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:H, name:u.name, job:u.extra, phone:u.contact,
     nf:'Poppins', jf:'Courgette', tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
     socials:vis?[sc.insta?.visible&&'IG',sc.twitter?.visible&&'X',sc.fb?.visible&&'f'].filter(Boolean):[], size:80,
     water:!window.__postyIsPro?.() };
@@ -239,8 +224,8 @@ function hydrate() {
   document.querySelectorAll('[id^="print-area-"]:not([data-bnx])').forEach(card=>{
     const img=card.querySelector('.main-img'), ov=card.querySelector('.poster-overlay-container'); if(!img||!ov) return;
     card.dataset.bnx='1'; card.dataset.bn=card.dataset.styleIndex||'0';
-    const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H-70;
-    c.style.cssText='display:block;width:100%;pointer-events:none';
+    const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H;
+    c.style.cssText='position:absolute;left:0;right:0;bottom:0;width:100%;z-index:25;pointer-events:none';
     ov.style.display='none'; card.appendChild(c);
     const go=()=>drawFeed(card); go(); if(!img.complete) img.addEventListener('load',go);
     document.fonts?.ready.then(go);
