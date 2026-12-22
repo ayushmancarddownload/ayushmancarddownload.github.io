@@ -166,8 +166,8 @@ img {
   min-height: 85px;
   position: relative;
   z-index: 10;
-  /* Image strip ko bhare, bina stretch ke (extra hissa crop hoga) */
-  background-size: cover !important;
+  /* Poori background image profile strip me fit ho (crop/zoom nahi) */
+  background-size: 100% 100% !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   text-shadow: 0 1px 3px rgba(0,0,0,0.7);
@@ -279,12 +279,3 @@ button:active { transform: scale(0.96); }
     scroll-behavior: auto !important;
   }
 }
-
-/* ===== Profile strip designs ===== */
-.poster-overlay-container.has-design { padding-top: 1.9rem; padding-bottom: 1.6rem; background-size: 100% 100% !important; }
-.poster-overlay-container.has-design::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; background: linear-gradient(to top, var(--strip), transparent); pointer-events: none; }
-.has-design .profile-pic-container img { border-color: var(--accent) !important; }
-.design-pill { padding-left: 1.1rem !important; padding-right: 1.1rem !important; }
-.design-pill, .design-pill h3 { color: var(--strip); text-shadow: none; }
-.design-pill .watermark-strip { color: #fff; }
-.design-ribbon h3 { color: var(--strip); text-shadow: none; filter: none; }

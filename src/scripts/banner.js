@@ -1,24 +1,26 @@
 // Code se banne wale profile banners (Canvas). Data purane #profileOverlay se hi padha jata hai.
-const W = 1200, H = 420, Y = 130, GOLD = '#ffc45a', CREAM = '#fff4e6';
+const W = 1200, H = 460, Y = 170, GOLD = '#ffc45a', CREAM = '#fff4e6';
 export const LAYOUTS = { curve:'Curve', center:'Center Photo', pill:'Floating Pill', slant:'Slant', ribbon:'Ribbon', scallop:'Scallop', arch:'Arch', square:'Square', hexagon:'Hexagon', ccurve:'Curve Center', cpill:'Pill Center', cslant:'Slant Center', carch:'Arch Center', old:'Purana Banner' };
 export const STYLES = { plain:'Plain', diwali:'Diwali', holi:'Holi', tiranga:'Tiranga', mor:'Mor Pankh', galaxy:'Galaxy', barish:'Barish', sardi:'Sardi', marble:'Marble Gold', geo:'Geometric', lehar:'Lehar', sakura:'Sakura', patang:'Patang' };
 const COLORS = { auto:'Poster jaisa', '25,58':'Brown', '222,55':'Blue', '155,55':'Green', '340,55':'Maroon', '268,45':'Purple', '0,0':'Black' };
 const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const state = { layout: read('bnLayout','curve'), style: read('bnStyle','diwali'), color: read('bnColor','auto') };
 const $ = id => document.getElementById(id);
-let cv, ctx, hits = [], pic = new Image(), autoHS = [25,58], queued = false;
+let cv, ctx, hits = [], pic = new Image(), queued = false;
+const picCache = new Map();
+function getPic(src, cb) { let i = picCache.get(src); if (!i) { i = new Image(); i.crossOrigin = 'anonymous'; i.onload = cb; i.src = src; picCache.set(src, i); } return i; }
 
-function posterColor() {
+function posterColor(el) {
   try {
     const c = document.createElement('canvas'); c.width = c.height = 16;
-    const x = c.getContext('2d'); x.drawImage($('modalImage'),0,0,16,16);
+    const x = c.getContext('2d'); x.drawImage(el,0,0,16,16);
     const d = x.getImageData(0,10,16,6).data; let r=0,g=0,b=0;
     for (let i=0;i<d.length;i+=4){ r+=d[i]; g+=d[i+1]; b+=d[i+2]; }
     const n=d.length/4; r/=n*255; g/=n*255; b/=n*255;
     const max=Math.max(r,g,b), df=max-Math.min(r,g,b);
     let h = !df ? 0 : max===r ? ((g-b)/df)%6 : max===g ? (b-r)/df+2 : (r-g)/df+4;
-    autoHS = [Math.round((h*60+360)%360), df<0.06 ? 8 : 55];
-  } catch { autoHS = [25,58]; }
+    return [Math.round((h*60+360)%360), df<0.06 ? 8 : 55];
+  } catch { return [25,58]; }
 }
 const fill = c => { ctx.fillStyle = c; ctx.fill(); };
 const circle = (x,y,r,c) => { ctx.beginPath(); ctx.arc(x,y,r,0,7); fill(c); };
@@ -66,6 +68,23 @@ function pattern(s,col) {
     else circle(x,y,2+rnd()*(s==='holi'?16:6),col); }
   ctx.restore();
 }
+// Poster ke neeche ka hissa dheere dheere blur + dark hota hai, taaki koi hard line na dikhe
+function smoothFade(d, dark) {
+  const p=d.poster, o=d.overlap;
+  if (p && p.naturalWidth) { try {
+    const k=p.naturalWidth/W, sy=Math.max(0,p.naturalHeight-o*k), sh=p.naturalHeight-sy, hh=Math.round(o);
+    const t=document.createElement('canvas'); t.width=40; t.height=Math.max(2,Math.round(40*sh/p.naturalWidth));
+    const tx=t.getContext('2d'); tx.imageSmoothingQuality='high'; tx.drawImage(p,0,sy,p.naturalWidth,sh,0,0,t.width,t.height);
+    const b=document.createElement('canvas'); b.width=W; b.height=hh; const bx=b.getContext('2d');
+    bx.imageSmoothingQuality='high'; bx.drawImage(t,0,0,W,hh);
+    const m=bx.createLinearGradient(0,0,0,hh); m.addColorStop(0,'rgba(0,0,0,0)'); m.addColorStop(.6,'rgba(0,0,0,.7)'); m.addColorStop(1,'#000');
+    bx.globalCompositeOperation='destination-in'; bx.fillStyle=m; bx.fillRect(0,0,W,hh);
+    ctx.drawImage(b,0,0);
+  } catch {} }
+  const f=ctx.createLinearGradient(0,0,0,Y+70);
+  [[0,0],[.3,.08],[.6,.3],[.85,.6],[1,.85]].forEach(([a,al])=>f.addColorStop(a,dark.replace('hsl(','hsl(').replace(')',` / ${al})`)));
+  ctx.fillStyle=f; ctx.fillRect(0,0,W,H);
+}
 function photo(x,y,r,shape,ring) {
   const path = R => { ctx.beginPath();
     if (shape==='hex') for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2; ctx.lineTo(x+Math.cos(a)*R*1.08,y+Math.sin(a)*R*1.08);}
@@ -78,42 +97,56 @@ function photo(x,y,r,shape,ring) {
   ctx.restore();
   hits.push([x-r,y-r,r*2,r*2,'.profile-pic-container']);
 }
-function draw() {
-  queued=false;
-  const ov=$('profileOverlay'), img=$('modalProfilePic'); if(!cv||!ov||!img) return;
-  const L=state.layout, old=L==='old';
-  if(ov.style.display!==(old?'':'none')) ov.style.display=old?'':'none'; cv.style.display=old?'none':'block'; if(old) return;
+function gather() {
+  const ov=$('profileOverlay'), img=$('modalProfilePic'); if(!cv||!ov||!img) return null;
   const src=img.getAttribute('src')||'';
-  if (src && pic.dataset.src!==src) { pic=new Image(); pic.crossOrigin='anonymous'; pic.dataset.src=src; pic.onload=queue; pic.src=src; }
-  const sym=L.startsWith('c')&&L!=='curve', right=L==='slant'||L==='hexagon';
-  const mirror=!sym && L!=='center' && ov.classList.contains('theme-right');
-  const X=x=>mirror?W-x:x;
-  const [h,s]=state.color==='auto'?autoHS:state.color.split(',').map(Number);
-  const dark=`hsl(${h} ${s}% 14%)`, mid=`hsl(${h} ${s+15}% 42%)`;
-  const name=$('modalProfileName').textContent, job=$('modalProfileExtra').textContent, phone=$('modalProfileContact').textContent;
   const pt=document.querySelector('#modal .profile-text');
   const custom=pt.style.fontFamily||/font-(playfair|meow|pacifico|quicksand|poppins)/.test(pt.className);
-  const nf=custom?getComputedStyle(pt).fontFamily:'Poppins', jf=custom?nf:'Courgette';
-  const tc=ov.style.color||'#fff';
-  const ring=img.classList.contains('ring-none')?dark:img.classList.contains('ring-white')?GOLD:getComputedStyle(img).borderTopColor;
-  const R=115*Math.min(1.12,Math.max(.75,(parseInt(img.style.width)||80)/80));
-  const shape=L==='square'?'square':L==='hexagon'?'hex':img.classList.contains('rounded-none')||img.classList.contains('rounded-2xl')?'square':'circle';
+  const nf=custom?getComputedStyle(pt).fontFamily:'Poppins';
+  const hide=ov.querySelector('.social-media-section').classList.contains('hidden');
+  return { layout:state.layout, style:state.style, color:state.color, poster:$('modalImage'), overlap:Y-40,
+    name:$('modalProfileName').textContent, job:$('modalProfileExtra').textContent, phone:$('modalProfileContact').textContent,
+    nf, jf:custom?nf:'Courgette', tc:ov.style.color||'#fff', pic:src?getPic(src,queue):null,
+    mirror:ov.classList.contains('theme-right'), opacity:+($('cardOpacitySlider')?.value??80),
+    socials:hide?[]:[['fa-instagram','IG'],['fa-twitter','X'],['fa-facebook-f','f']].filter(([c])=>document.querySelector('#socialsContainer .'+c)).map(a=>a[1]),
+    ringCls:img.classList, ringColor:getComputedStyle(img).borderTopColor, size:parseInt(img.style.width)||80, water:!$('editorWatermark').classList.contains('hidden') };
+}
+function draw() {
+  queued=false; const ov=$('profileOverlay'); if(!cv||!ov) return;
+  const old=state.layout==='old';
+  if(ov.style.display!==(old?'':'none')) ov.style.display=old?'':'none';
+  cv.style.display=old?'none':'block'; if(old) return;
+  const d=gather(); if(d) paint(cv,d,true);
+}
+// Feed aur editor dono isi se banner banate hain
+export function paint(canvas, d, editor) {
+  ctx=canvas.getContext('2d'); pic=d.pic||new Image();
+  const L=d.layout;
+  const sym=L.startsWith('c')&&L!=='curve', right=L==='slant'||L==='hexagon';
+  const mirror=!sym && L!=='center' && !!d.mirror;
+  const X=x=>mirror?W-x:x;
+  const [h,s]=d.color==='auto'?posterColor(d.poster):d.color.split(',').map(Number);
+  const dark=`hsl(${h} ${s}% 14%)`, mid=`hsl(${h} ${s+15}% 42%)`;
+  const {name,job,phone,nf,jf,tc,socials:soc}=d, state={style:d.style};
+  const ring=d.ringCls?.contains('ring-none')?dark:d.ringCls?.contains('ring-white')?GOLD:(d.ringColor||GOLD);
+  const R=115*Math.min(1.12,Math.max(.75,d.size/80));
+  const shape=L==='square'?'square':L==='hexagon'?'hex':d.ringCls?.contains('rounded-none')||d.ringCls?.contains('rounded-2xl')?'square':'circle';
   const centred=sym||L==='center';
   let px=centred?W/2:right?1040:160;
-  hits=[]; ctx.clearRect(0,0,W,H);
+  hits=editor?[]:[]; ctx.clearRect(0,0,W,H);
   ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
-  const g=ctx.createLinearGradient(0,Y-30,0,Y+90); g.addColorStop(0,`hsl(${h} ${s}% 14% / .55)`); g.addColorStop(1,dark);
+  smoothFade(d,dark);
+  const g=ctx.createLinearGradient(0,Y-60,0,Y+110); g.addColorStop(0,`hsl(${h} ${s}% 14% / .35)`); g.addColorStop(1,dark);
   ctx.beginPath(); edge(L,px); ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
-  ctx.save(); ctx.globalAlpha=.5+.5*(+($('cardOpacitySlider')?.value??80))/100; fill(g); ctx.clip(); pattern(state.style,mid); ctx.restore();
+  ctx.save(); ctx.globalAlpha=.55+.45*d.opacity/100; fill(g); ctx.clip(); pattern(d.style,mid); ctx.restore();
   if (L!=='pill'&&L!=='cpill'&&L!=='ribbon') { ctx.beginPath(); edge(L,px); stroke(GOLD,L==='slant'?14:5); }
   ctx.restore();
   // Festival icons upar
-  if (state.style!=='plain') { const xs=[0,1,2,3].map(i=>(sym||right!==mirror?60:860)+i*88);
-    xs.forEach((x,i)=>{ motif(state.style,x,Y-35,i); if(sym) motif(state.style,W-x,Y-35,i); }); }
+  if (d.style!=='plain') { const xs=[0,1,2,3].map(i=>(sym||right!==mirror?60:860)+i*88);
+    xs.forEach((x,i)=>{ motif(d.style,x,Y-35,i); if(sym) motif(d.style,W-x,Y-35,i); }); }
   const pill=L==='pill'||L==='cpill', ink=pill?'#3a1f10':tc;
   if (pill) { ctx.beginPath(); ctx.roundRect(30,Y+40,1140,220,110); fill(CREAM); stroke(GOLD,7); }
-  const soc=[['fa-instagram','IG'],['fa-twitter','X'],['fa-facebook-f','f']].filter(([c])=>document.querySelector('#socialsContainer .'+c)).map(a=>a[1]);
-  const socials=(cx,y)=>{ if(ov.querySelector('.social-media-section').classList.contains('hidden')||!soc.length) return;
+  const socials=(cx,y)=>{ if(!soc.length) return;
     soc.forEach((t,i)=>{ const x=cx+(i-(soc.length-1)/2)*70; circle(x,y,27,pill?'#3a1f10':'#fff'); text(t,x,y+8,23,pill?'#fff':'#3a1f10',{align:'center'}); });
     hits.push([cx-110,y-30,220,60,'.social-media-section']); };
   const label=(s,x,y,size,color,sel,o={})=>{ text(s,x,y,size,color,o); const w=Math.min(ctx.measureText(s).width,520); const a=o.align||'left';
@@ -139,7 +172,7 @@ function draw() {
     label(phone,X(60),Y+260,40,tc,P,{align:mirror?'right':'left'}); socials(X(1040),Y+248);
   }
   photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+25+(pill?100:0):right?Y+60:Y+65, pill?95:R, shape, ring);
-  if (!$('editorWatermark').classList.contains('hidden')) text('Made with postbnao.com',W/2,H-7,20,pill?CREAM:'rgba(255,255,255,.75)',{weight:600,align:'center'});
+  if (d.water) text('Made with postbnao.com',W/2,H-7,20,pill?CREAM:'rgba(255,255,255,.75)',{weight:600,align:'center'});
 }
 function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
 
@@ -157,7 +190,7 @@ function init() {
   // draw() sirf tab display badalta hai jab zarurat ho, isliye loop nahi banta
   new MutationObserver(m=>{ if(m.some(r=>r.attributeName!=='style'||r.oldValue!==r.target.getAttribute('style'))) queue(); })
     .observe(ov,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true});
-  $('modalImage').addEventListener('load',()=>{posterColor();queue();});
+  $('modalImage').addEventListener('load',queue);
   $('cardOpacitySlider')?.addEventListener('input',queue);
   const panel=$('bannerPanel');
   [['layout','bnLayout','Design',LAYOUTS],['style','bnStyle','Style / Festival',STYLES],['color','bnColor','Rang',COLORS]].forEach(([key,store,title,list])=>{
@@ -171,3 +204,36 @@ function init() {
   queue();
 }
 init();
+
+// ---------- Feed ----------
+export const FEED_PRESETS = [['curve','diwali'],['center','holi'],['pill','tiranga'],['slant','mor'],['ribbon','galaxy'],['scallop','barish'],['arch','sardi'],['square','marble'],['hexagon','geo'],['curve','lehar'],['center','sakura'],['pill','patang'],['slant','diwali'],['ribbon','holi'],['scallop','tiranga'],['arch','mor'],['square','galaxy'],['hexagon','barish'],['ccurve','diwali'],['cpill','patang'],['cslant','mor'],['carch','sardi']];
+function feedData(card) {
+  const u=window.__postyUser?.(); if(!u) return null;
+  const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], sc=u.socials||{};
+  const vis=sc.visible!==false;
+  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:H, name:u.name, job:u.extra, phone:u.contact,
+    nf:'Poppins', jf:'Courgette', tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
+    socials:vis?[sc.insta?.visible&&'IG',sc.twitter?.visible&&'X',sc.fb?.visible&&'f'].filter(Boolean):[], size:80,
+    water:!window.__postyIsPro?.() };
+}
+export function drawFeed(card) {
+  const c=card.querySelector('canvas.feed-banner'), d=feedData(card); if(!c||!d) return;
+  paint(c,d,false);
+}
+function hydrate() {
+  document.querySelectorAll('[id^="print-area-"]:not([data-bnx])').forEach(card=>{
+    const img=card.querySelector('.main-img'), ov=card.querySelector('.poster-overlay-container'); if(!img||!ov) return;
+    card.dataset.bnx='1'; card.dataset.bn=card.dataset.styleIndex||'0';
+    const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H;
+    c.style.cssText='position:absolute;left:0;right:0;bottom:0;width:100%;z-index:25;pointer-events:none';
+    ov.style.display='none'; card.appendChild(c);
+    const go=()=>drawFeed(card); go(); if(!img.complete) img.addEventListener('load',go);
+    document.fonts?.ready.then(go);
+  });
+}
+export function cycleFeedBanner(card, dir) {
+  if(!card.querySelector('canvas.feed-banner')) return false;
+  const n=FEED_PRESETS.length; card.dataset.bn=(+card.dataset.bn+(dir==='next'?1:n-1))%n; drawFeed(card); return true;
+}
+let hq=0; new MutationObserver(()=>{ cancelAnimationFrame(hq); hq=requestAnimationFrame(hydrate); }).observe(document.body,{childList:true,subtree:true});
+hydrate();
