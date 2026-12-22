@@ -1,6 +1,6 @@
 // Posty service worker: app offline bhi khulta hai, login / payment kabhi cache nahi hote
-const CORE = 'posty-core-v3', MEDIA = 'posty-media-v3', MAX = 160;
-const SHELL = ['/', '/offline.html', '/manifest.json', '/icons/icon-192.png'];
+const CORE = 'posty-core-v4', MEDIA = 'posty-media-v4', MAX = 160;
+const SHELL = ['/', '/offline.html', '/manifest.json', '/app-icon-192.png'];
 const LIB_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

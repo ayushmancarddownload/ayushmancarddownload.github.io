@@ -23,12 +23,13 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Posty" />
-  <link rel="apple-touch-icon" href={`${baseUrl}icons/icon-192.png`} />
+  <link rel="apple-touch-icon" href={`${baseUrl}app-icon-192.png`} />
   <link rel="manifest" href={`${baseUrl}manifest.json`} />
 
   <script is:inline>
     // Install prompt jaldi aata hai, isliye yahin pakad lete hain
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
     // Bhaari libraries sirf zarurat par (ya page khulne ke baad) load hoti hain
     (function () {
       var base = 'https://cdnjs.cloudflare.com/ajax/libs/';
