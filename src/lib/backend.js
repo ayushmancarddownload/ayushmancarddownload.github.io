@@ -42,12 +42,29 @@ async function freshToken(sb) {
   return s?.access_token || null;
 }
 
-// profiles table se Pro expiry. Row na mile ya koi field na ho to bhi crash nahi hota.
+// Pro expiry: DB me do tarike ke tables mil sakte hain (profiles.plan_expiry ya subscriptions.pro_until).
+// Dono padhte hain aur jo zyada door ki date ho wahi lete hain, taaki Pro status sahi dikhe chahe webhook/admin kisi me bhi likhe.
+// Koi table / column na ho ya padhne ki permission na ho to usse ignore karte hain (crash nahi).
 export async function getPlanExpiry(sb, userId) {
-  const { data, error } = await sb.from('profiles').select('plan_expiry').eq('id', userId).maybeSingle();
-  if (error) return { ok: false, error: error.message };
-  const until = data?.plan_expiry ? new Date(data.plan_expiry).getTime() : 0;
-  return { ok: true, until: Number.isFinite(until) ? until : 0 };
+  const ms = (v) => { if (v == null || v === '') return 0; const n = Number(v); const t = Number.isFinite(n) && n > 1e9 ? (n < 1e12 ? n * 1000 : n) : new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
+  const [a, b] = await Promise.all([
+    sb.from('profiles').select('plan_expiry').eq('id', userId).maybeSingle().then(r => r, e => ({ error: e })),
+    sb.from('subscriptions').select('pro_until').eq('user_id', userId).maybeSingle().then(r => r, e => ({ error: e })),
+  ]);
+  if (a.error && b.error) return { ok: false, error: `${a.error.message || a.error} | ${b.error.message || b.error}` };
+  return { ok: true, until: Math.max(ms(a.data?.plan_expiry), ms(b.data?.pro_until)) };
+}
+
+// Login ke baad ya koi bhi galat redirect se URL me error aaye (jaise "Database error granting user") to usko dikha deta hai.
+export function readAuthRedirectError() {
+  try {
+    const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const desc = q.get('error_description') || h.get('error_description');
+    const code = q.get('error_code') || h.get('error_code') || q.get('error') || h.get('error');
+    if (!desc && !code) return null;
+    history.replaceState(null, '', location.pathname);
+    return `${(desc || code).replace(/\+/g, ' ')}${code && desc ? ` (${code})` : ''}`;
+  } catch { return null; }
 }
 
 // Payment link banata hai. Fail ho to Error me saaf wajah aur .code ('AUTH' | 'PHONE_REQUIRED' | 'NETWORK' | 'SERVER') deta hai.
@@ -59,6 +76,11 @@ export async function startPaymentRequest(sb, { planId, phone }) {
   let res;
   try {
     res = await fetch(`${FUNCTIONS_URL}/${PAYMENT_FUNCTION}`, { method: 'POST', headers, body });
+    if (res.status === 401) { // token purana ho sakta hai: ek baar naya lekar dobara
+      const r = await sb.auth.refreshSession();
+      const t2 = r.data?.session?.access_token;
+      if (t2) res = await fetch(`${FUNCTIONS_URL}/${PAYMENT_FUNCTION}`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${t2}` }, body });
+    }
   } catch {
     throw Object.assign(new Error('Server tak request nahi pahunchi. Internet check karein. (Agar baar baar aaye to Edge Function deploy / CORS check karein.)'), { code: 'NETWORK' });
   }

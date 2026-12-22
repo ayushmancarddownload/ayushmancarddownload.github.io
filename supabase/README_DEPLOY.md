@@ -14,3 +14,9 @@
 2. Table / Function ke naam aur jo data wo wapas deti hain, wo na badlein. Naya chahiye to naya field jodein.
 3. `Layout.astro` me supabase-js ka version fixed hai (2.120.0). Jab update karna ho to naya version test karke hi badlein.
 4. Authentication -> URL Configuration me Site URL aur Redirect URLs me apna domain hona chahiye.
+
+## Update ke baad login / payment toote to
+1. Login fail par ab site khud error dikhati hai (jaise "Database error granting user"). Wo line note karein.
+2. `supabase/CHECK_DB.sql` ke 4 queries chalakar result dekhein.
+3. Supabase -> Edge Functions -> create-instamojo-payment -> Logs, aur Authentication -> Logs dekhein.
+4. User ko kabhi delete na karein.

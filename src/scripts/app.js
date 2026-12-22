@@ -1,5 +1,5 @@
 import { cycleFeedBanner } from './banner.js';
-import { createBackendClient, ensureValidSession, getPlanExpiry, startPaymentRequest, FUNCTIONS_URL } from '../lib/backend.js';
+import { createBackendClient, ensureValidSession, getPlanExpiry, startPaymentRequest, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
@@ -80,6 +80,8 @@ const filters = ['', 'grayscale(100%)', 'sepia(80%)', 'contrast(150%)', 'hue-rot
 const fonts = ['font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand'];
 
 function initSupabaseAuth() {
+  const authErr = readAuthRedirectError();
+  if (authErr) setTimeout(() => alert('Login nahi ho paya: ' + authErr + '\n\nDobara try karein. Phir bhi na ho to ye message support ko bhejein.'), 300);
   sb = createBackendClient();
   if (!sb) return;
 
@@ -692,6 +694,13 @@ function setupPWA() {
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register(`${baseUrl}sw.js`).catch(() => {});
+    // Naya SW aate hi page ek baar apne aap naya ho jata hai (purana code + naya server mismatch nahi hoga)
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded || !navigator.serviceWorker.controller) return;
+      reloaded = true;
+      if (!document.getElementById('payNowBtn')?.disabled) location.reload();
+    });
   }
 
   if (window.__bip) deferredPrompt = window.__bip;

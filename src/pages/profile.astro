@@ -413,9 +413,13 @@ const groups = [
 
     async function fetchPlanInfo(userId) {
       if (!sb || !userId) return;
-      const { data, error } = await sb.from('profiles').select('plan_expiry').eq('id', userId).maybeSingle();
-      if (error) { console.warn('plan fetch failed', error.message); return; }
-      const until = data?.plan_expiry ? new Date(data.plan_expiry).getTime() : 0;
+      const ms = (v) => { if (v == null || v === '') return 0; const n = Number(v); const t = Number.isFinite(n) && n > 1e9 ? (n < 1e12 ? n * 1000 : n) : new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
+      const [a, b] = await Promise.all([
+        sb.from('profiles').select('plan_expiry').eq('id', userId).maybeSingle().then(r => r, e => ({ error: e })),
+        sb.from('subscriptions').select('pro_until').eq('user_id', userId).maybeSingle().then(r => r, e => ({ error: e })),
+      ]);
+      if (a.error && b.error) { console.warn('plan fetch failed', a.error.message || a.error); return; }
+      const until = Math.max(ms(a.data?.plan_expiry), ms(b.data?.pro_until));
       const now = Date.now();
 
       const badge = $('planBadge');
