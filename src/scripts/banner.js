@@ -127,8 +127,9 @@ function draw() {
 }
 // Feed aur editor dono isi se banner banate hain
 export function paint(canvas, d, editor) {
-  const hh=(d.crop?H-d.crop:H)+(d.water?44:0); if(canvas.height!==hh) canvas.height=hh;
-  ctx=canvas.getContext('2d'); pic=d.pic||new Image();
+  const res=d.res||1, hh=(d.crop?H-d.crop:H)+(d.water?44:0), cw=Math.round(W*res), ch=Math.round(hh*res);
+  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+  ctx=canvas.getContext('2d'); ctx.setTransform(res,0,0,res,0,0); pic=d.pic||new Image();
   const L=d.layout;
   const sym=L.startsWith('c')&&L!=='curve', right=L==='slant'||L==='hexagon';
   const mirror=!sym && L!=='center' && !!d.mirror;
@@ -233,7 +234,7 @@ function feedData(card) {
   const u=window.__postyUser?.(); if(!u) return null;
   const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], sc=u.socials||{};
   const vis=sc.visible!==false;
-  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, name:u.name, job:u.extra, phone:u.contact,
+  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, res:.75, name:u.name, job:u.extra, phone:u.contact,
     nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror:false, opacity:80,
     socials:vis?[['insta','IG'],['twitter','X'],['fb','f']].filter(([k])=>sc[k]?.visible).map(([k,t])=>({t,v:(sc[k].val||'').trim()})):[], size:80,
     water:!window.__postyIsPro?.() };
@@ -257,5 +258,5 @@ export function cycleFeedBanner(card, dir) {
   if(!card.querySelector('canvas.feed-banner')) return false;
   const n=FEED_PRESETS.length; card.dataset.bn=(+card.dataset.bn+(dir==='next'?1:n-1))%n; drawFeed(card); return true;
 }
-let hq=0; new MutationObserver(()=>{ cancelAnimationFrame(hq); hq=requestAnimationFrame(hydrate); }).observe(document.body,{childList:true,subtree:true});
+let hq=0; new MutationObserver(()=>{ cancelAnimationFrame(hq); hq=requestAnimationFrame(hydrate); }).observe(document.getElementById('gallery')||document.body,{childList:true,subtree:true});
 hydrate();

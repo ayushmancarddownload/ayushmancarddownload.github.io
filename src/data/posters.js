@@ -1,4 +1,6 @@
-export const SITE_LOGO_URL = "https://cdn-icons-png.flaticon.com/512/2917/2917995.png";
+// LOGO BADALNA HAI? public/logo.jpg ko apni jpg se replace kar do (naam wahi "logo.jpg" rakhna). Bas.
+const _base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+export const SITE_LOGO_URL = `${_base}logo.jpg`;
 // Posters / backgrounds jis DUSRE repo (GitHub Pages) me rakhe hain uska address.
 // End me "/" zaroor rakhein. Khali ('') rakhoge to sirf is repo ke public/posters use honge.
 export const ASSETS_BASE_URL = "https://postbnao.com/posty-assets/";

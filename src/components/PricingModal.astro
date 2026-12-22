@@ -16,6 +16,16 @@
     </div>
 
     <div class="p-4 space-y-3">
+      <!-- Pro active card (sirf Pro user ko dikhta hai) -->
+      <div id="proActiveCard" class="hidden rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-300 p-3.5 text-center">
+        <p class="text-sm font-extrabold text-emerald-700">🎉 Congratulations! Your Pro Pass is active</p>
+        <div class="grid grid-cols-2 gap-2 mt-2.5">
+          <div class="bg-white rounded-xl py-2 border border-emerald-100"><p class="text-[10px] font-bold text-gray-500 uppercase">Bache hue din</p><p id="proDaysLeft" class="text-lg font-extrabold text-emerald-600">-</p></div>
+          <div class="bg-white rounded-xl py-2 border border-emerald-100"><p class="text-[10px] font-bold text-gray-500 uppercase">Khatam hoga</p><p id="proEndDate" class="text-sm font-extrabold text-emerald-600 mt-1">-</p></div>
+        </div>
+        <p class="text-[10px] text-gray-500 mt-2">Chahein to neeche se plan badha sakte hain.</p>
+      </div>
+
       <!-- Login status (compact) -->
       <div id="authStatusBox" class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
         <div id="loggedOutView" class="w-full flex items-center justify-between gap-2">
@@ -26,7 +36,7 @@
         </div>
         <div id="loggedInView" class="hidden w-full flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 overflow-hidden">
-            <img id="authUserAvatar" src="" alt="" class="w-7 h-7 rounded-full border border-emerald-300 object-cover shrink-0" />
+            <span class="relative shrink-0"><img id="authUserAvatar" src="" alt="" class="w-7 h-7 rounded-full border border-emerald-300 object-cover" /><span class="pro-mini hidden absolute -top-1.5 -right-2 bg-amber-500 text-white text-[7px] font-extrabold px-1 rounded-full leading-[11px] border border-white">PRO</span></span>
             <div class="truncate">
               <p id="authUserEmail" class="text-[11px] font-bold text-emerald-900 truncate"></p>
               <p id="authPlanStatus" class="text-[10px] font-bold text-amber-600">Free Plan</p>
@@ -57,6 +67,8 @@
           <p class="text-[11px] font-bold text-amber-600">90 Days Validity</p>
         </div>
       </div>
+
+      <p class="text-[11px] text-center text-gray-700 leading-snug"><b>Auto-payment nahi hai.</b> Plan khatam hone par account apne aap Free ho jayega, koi paise nahi katenge.</p>
 
       <!-- Features (2 x 2) -->
       <div class="grid grid-cols-2 gap-x-2 gap-y-1.5 bg-gray-50 rounded-xl p-3 text-[11px] text-gray-700 font-semibold">

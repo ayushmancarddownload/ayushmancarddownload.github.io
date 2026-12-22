@@ -516,18 +516,25 @@ function updateProUI() {
   const badge = document.getElementById('navProBadge');
   const badgeText = document.getElementById('navProText');
   const planStatus = document.getElementById('authPlanStatus');
+  const card = document.getElementById('proActiveCard');
+  const BADGE_CLS = "bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm hover:scale-105 transition flex items-center gap-1";
 
   const proActive = isProUser();
+  document.querySelectorAll('.pro-mini').forEach(el => el.classList.toggle('hidden', !proActive));
+  card?.classList.toggle('hidden', !proActive);
   if (proActive) {
     const daysLeft = Math.max(1, Math.ceil((userSubscription.proUntil - Date.now()) / (1000 * 60 * 60 * 24)));
-    if (badgeText) badgeText.innerText = `PRO (${daysLeft}d)`;
-    if (badge) badge.className = "hidden";
+    const endDate = new Date(userSubscription.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const d1 = document.getElementById('proDaysLeft'); if (d1) d1.innerText = `${daysLeft} din`;
+    const d2 = document.getElementById('proEndDate'); if (d2) d2.innerText = endDate;
+    if (badgeText) badgeText.innerText = `PRO • ${daysLeft}d`;
+    if (badge) badge.className = BADGE_CLS; // pehle hide ho jata tha, ab click karke status dikhega
     if (planStatus) planStatus.innerText = `PRO ACTIVE • ${daysLeft} Days Left 👑`;
     document.querySelectorAll('.pro-lock-badge').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.watermark-strip').forEach(el => el.classList.add('hidden'));
   } else {
     if (badgeText) badgeText.innerText = "Get Pro";
-    if (badge) badge.className = "bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm hover:scale-105 transition flex items-center gap-1";
+    if (badge) badge.className = BADGE_CLS;
     if (planStatus) planStatus.innerText = "Free Plan (Upgrade to Pro)";
     document.querySelectorAll('.pro-lock-badge').forEach(el => el.classList.remove('hidden'));
     document.querySelectorAll('.watermark-strip').forEach(el => el.classList.remove('hidden'));
@@ -1022,6 +1029,7 @@ function toggleFavorite(url, btn) {
   if (activeCategory === 'Favorites') loadFeed();
 }
 
+let feedObserver = null;
 function loadFeed() {
   const gallery = document.getElementById('gallery');
   if (!gallery) return;
@@ -1050,14 +1058,37 @@ function loadFeed() {
     [displayList[i], displayList[j]] = [displayList[j], displayList[i]];
   }
   gallery.innerHTML = '';
+  feedObserver?.disconnect();
 
-  displayList.forEach((item, index) => {
-    const div = document.createElement('div');
-    div.className = 'gallery-item';
-    div.id = `feed-item-${index}`;
-    div.innerHTML = getPosterHTML(item.url, item.category, index);
-    gallery.appendChild(div);
-  });
+  // Saare posters ek saath nahi: pehle 6, phir scroll karne par 6-6 aur aate hain (site tez rehti hai)
+  const BATCH = 6;
+  let rendered = 0;
+  const sentinel = document.createElement('div');
+  sentinel.style.cssText = 'grid-column:1/-1;height:1px;';
+  gallery.appendChild(sentinel);
+
+  const renderMore = () => {
+    const end = Math.min(rendered + BATCH, displayList.length);
+    const frag = document.createDocumentFragment();
+    for (let index = rendered; index < end; index++) {
+      const item = displayList[index];
+      const div = document.createElement('div');
+      div.className = 'gallery-item';
+      div.id = `feed-item-${index}`;
+      div.innerHTML = getPosterHTML(item.url, item.category, index);
+      frag.appendChild(div);
+    }
+    gallery.insertBefore(frag, sentinel);
+    rendered = end;
+    if (rendered >= displayList.length) { feedObserver?.disconnect(); sentinel.remove(); }
+  };
+  renderMore();
+  if (rendered < displayList.length && 'IntersectionObserver' in window) {
+    feedObserver = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) renderMore();
+    }, { rootMargin: '1400px 0px' });
+    feedObserver.observe(sentinel);
+  } else { while (rendered < displayList.length) renderMore(); }
 
   document.getElementById('loadingGallery')?.classList.add('hidden');
 }
@@ -1090,7 +1121,7 @@ function getPosterHTML(url, category, index) {
         
         <!-- Image Container (Clean, koi side watermark nahi) -->
         <div class="relative w-full h-full">
-          <img src="${escapeAttr(url)}" loading="lazy" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
+          <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <img src="${escapeAttr(user.logo || SITE_LOGO_URL)}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
           <button title="Pichhla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'prev')" class="capture-hide style-arrow left-2"><i class="fas fa-chevron-left"></i></button>
           <button title="Agla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'next')" class="capture-hide style-arrow right-2"><i class="fas fa-chevron-right"></i></button>

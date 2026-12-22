@@ -62,6 +62,6 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
     <i class="fas fa-crown text-lg"></i><span class="text-[9px] font-bold">Pro Pass</span>
   </button>
   <a href={`${baseUrl}profile/`} class="flex flex-col items-center text-emerald-500 min-w-[56px]">
-    <i class="fas fa-user-circle text-lg"></i><span class="text-[9px] font-bold">Profile</span>
+    <span class="relative"><i class="fas fa-user-circle text-lg"></i><span class="pro-mini hidden absolute -top-1 -right-3 bg-amber-500 text-white text-[7px] font-extrabold px-1 rounded-full leading-[11px]">PRO</span></span><span class="text-[9px] font-bold">Profile</span>
   </a>
 </nav>

@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
   --pastel-green: #f0fdf4;
   --accent-green: #10b981;
@@ -300,3 +304,8 @@ button:active { transform: scale(0.96); }
   #modal-content-area { max-width: 32rem; }
 }
 @media (min-width: 1280px) { #gallery { grid-template-columns: repeat(4, 1fr); } }
+
+/* ===== Speed / touch ===== */
+html { -webkit-tap-highlight-color: transparent; }
+button, a, [onclick], input, select, label { touch-action: manipulation; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
