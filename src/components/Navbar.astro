@@ -7,10 +7,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
 
 <nav id="mainNav" class="fixed top-0 left-0 right-0 bg-emerald-50/90 backdrop-blur-md z-40 px-4 md:px-8 py-2.5 flex justify-between items-center border-b border-emerald-100 shadow-sm hidden">
   <div class="flex items-center gap-2 cursor-pointer" onclick="location.replace('/')">
-    <div class="bg-gradient-to-tr from-emerald-500 to-teal-500 p-2 rounded-xl rotate-3 shadow-sm">
-      <i class="fab fa-pinterest text-white text-lg"></i>
-    </div>
-    <span class="text-xl font-bold tracking-tight italic text-emerald-600">Posty<span class="text-teal-500">.</span></span>
+    <img src={`${baseUrl}logo.png`} alt="Posty" width="36" height="36" class="w-9 h-9 object-contain drop-shadow-sm" />
+    <span class="text-xl font-extrabold tracking-tight italic bg-gradient-to-r from-emerald-600 via-purple-600 to-teal-500 bg-clip-text text-transparent">Posty<span class="text-teal-500">.</span></span>
   </div>
 
   <!-- PC par menu links (mobile me neeche footer me hain) -->

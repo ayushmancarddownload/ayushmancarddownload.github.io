@@ -1,6 +1,6 @@
 // ---- Edit here ----
 export const SITE_NAME = 'Mysite.com';
-export const LOGO = '/favicon.svg';
+export const LOGO = '/favicon.png';
 // Add your poster image links here (empty = demo images)
 export const IMAGES = [
   'https://guglaa.com/img/20250130_120410-1024x1024.jpg',
@@ -9,7 +9,7 @@ export const IMAGES = [
 export const FEED_OPACITY_BOTTOM = 0.55;
 export const FEED_OPACITY_TOP = 0.05;
 export const BANNERS = [
-  'linear-gradient(135deg,#065f46,#0f766e)',
+  'linear-gradient(135deg,#880e4f,#c2410c)',
   'linear-gradient(135deg,#1e1b4b,#7c3aed)',
   'linear-gradient(135deg,#7c2d12,#f59e0b)',
   'linear-gradient(135deg,#0f172a,#0ea5e9)',

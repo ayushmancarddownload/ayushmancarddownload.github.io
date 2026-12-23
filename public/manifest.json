@@ -3,8 +3,8 @@
   "short_name": "Posty",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f0fdf4",
-  "theme_color": "#10b981",
+  "background_color": "#fff1f5",
+  "theme_color": "#d81b60",
   "orientation": "portrait",
   "icons": [
     {

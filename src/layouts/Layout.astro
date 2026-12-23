@@ -19,11 +19,12 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   <title>{title}</title>
 
   <!-- PWA Meta Tags -->
-  <meta name="theme-color" content="#f0fdf4" />
+  <meta name="theme-color" content="#fff1f5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Posty" />
   <link rel="apple-touch-icon" href={`${baseUrl}app-icon-192.png`} />
+  <link rel="icon" type="image/png" href={`${baseUrl}favicon.png`} />
   <link rel="manifest" href={`${baseUrl}manifest.json`} />
 
   <script is:inline>

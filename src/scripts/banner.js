@@ -219,10 +219,10 @@ function init() {
   [['layout','bnLayout','Design',LAYOUTS],['font','bnFont','Font',fontLabels],['style','bnStyle','Style / Festival',STYLES],['color','bnColor','Rang',COLORS]].forEach(([key,store,title,list])=>{
     const box=panel.querySelector(`[data-list="${key}"]`);
     Object.entries(list).forEach(([v,n])=>{ const b=document.createElement('button'); b.type='button'; b.textContent=n; b.dataset.v=v;
-      const mark=()=>[...box.children].forEach(c=>c.style.outline=c.dataset.v===state[key]?'2px solid #10b981':'');
+      const mark=()=>[...box.children].forEach(c=>c.style.outline=c.dataset.v===state[key]?'2px solid #d81b60':'');
       b.className='py-2 px-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200';
       b.onclick=()=>{ state[key]=v; try{localStorage.setItem(store,v);}catch{} mark(); queue(); };
-      box.appendChild(b); if(v===state[key]) b.style.outline='2px solid #10b981'; });
+      box.appendChild(b); if(v===state[key]) b.style.outline='2px solid #d81b60'; });
   });
   queue();
 }
