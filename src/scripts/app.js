@@ -1095,7 +1095,8 @@ function loadFeed() {
   const BATCH = 6;
   let rendered = 0;
   const sentinel = document.createElement('div');
-  sentinel.style.cssText = 'grid-column:1/-1;height:1px;';
+  sentinel.className = 'feed-more';
+  sentinel.innerHTML = '<div class="cute-emoji">🌸</div><div class="cute-dots"><span></span><span></span><span></span></div><p class="cute-text">Aur posters la rahe hain…</p>';
   gallery.appendChild(sentinel);
 
   const renderMore = () => {
@@ -1152,8 +1153,14 @@ function getPosterHTML(url, category, index) {
       <div id="print-area-${index}" data-style-index="${index % SWIPE_STYLE_PRESETS.length}" class="poster-capture-area relative w-full" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
         
         <!-- Image Container (Clean, koi side watermark nahi) -->
-        <div class="relative w-full h-full">
-          <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="window.fitTall && fitTall(this)" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
+        <div class="relative w-full h-full img-pending">
+          <div class="img-loader capture-hide" aria-hidden="true">
+            <div class="cute-emoji">🖼️</div>
+            <div class="cute-dots"><span></span><span></span><span></span></div>
+            <p class="cute-text">Poster aa raha hai…</p>
+            <p class="cute-fail">Poster nahi aaya 😅 — dobara try ho raha hai</p>
+          </div>
+          <img src="${escapeAttr(url)}" loading="eager" ${index < 2 ? 'fetchpriority="high"' : ''} decoding="async" onload="this.parentElement.classList.remove('img-pending','img-failed'); window.fitTall && fitTall(this)" onerror="if(!this.dataset.r||this.dataset.r<3){this.dataset.r=(+this.dataset.r||0)+1;var u=this.src.split('#')[0];setTimeout(()=>{this.src=u+(u.includes('?')?'&':'?')+'r='+this.dataset.r},1500*this.dataset.r)}else{this.parentElement.classList.add('img-failed')}" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <img src="${escapeAttr(user.logo || SITE_LOGO_URL)}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
           <button title="Pichhla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'prev')" class="capture-hide style-arrow left-2"><i class="fas fa-chevron-left"></i></button>
           <button title="Agla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'next')" class="capture-hide style-arrow right-2"><i class="fas fa-chevron-right"></i></button>
