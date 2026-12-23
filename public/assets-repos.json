@@ -4,5 +4,7 @@
   "repos": [
     "https://postbnao.com/posty-assets/",
     "https://postbnao.com/p2/"
-  ]
+  ],
+  "jsonLinks": [],
+  "_help_json": "https://postbnao.com/posty-assets/posters/data.json"
 }

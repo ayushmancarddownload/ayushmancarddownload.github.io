@@ -908,27 +908,30 @@ async function fetchJsonWithTimeout(url, ms = 7000) {
 
 // [{ base, manifest }] — jis repo ka posters.json nahi mila uska pichla saved copy use hota hai
 async function loadAllManifests() {
-  let bases = [];
+  let bases = [], links = []; // links = bahar rakhi JSON files
   try {
     const reg = await fetchJsonWithTimeout(`${APP_BASE}assets-repos.json`, 5000);
     const username = reg.username || defaultAssetsUsername();
     if (Array.isArray(reg.repos)) bases = reg.repos.map((r) => repoBaseUrl(r, username)).filter(Boolean);
+    if (Array.isArray(reg.jsonLinks)) links = reg.jsonLinks.map((u) => String(u).trim()).filter((u) => /^https:\/\//i.test(u));
   } catch (e) {
     console.warn('assets-repos.json nahi mila, default repo use ho raha hai');
   }
   if (bases.length === 0 && ASSETS_BASE_URL) bases = [ASSETS_BASE_URL];
-  bases = [...new Set(bases)];
+  bases = [...new Set([...bases, ...links])];
 
   let cache = {};
   try { cache = JSON.parse(localStorage.getItem(MANIFEST_CACHE_KEY) || '{}') || {}; } catch (e) {}
 
   const results = await Promise.all(bases.map(async (base) => {
     try {
-      const manifest = await fetchJsonWithTimeout(`${base}posters.json`);
+      let manifest = await fetchJsonWithTimeout(links.includes(base) ? base : `${base}posters.json`);
+      // JSON me sirf links ki list [ ... ] ho to bhi chalega
+      if (Array.isArray(manifest)) manifest = { posters: manifest };
       cache[base] = manifest;
       return { base, manifest };
     } catch (e) {
-      console.warn(`${base}posters.json load nahi hua:`, e.message || e);
+      console.warn(`${base} load nahi hua:`, e.message || e);
       return cache[base] ? { base, manifest: cache[base] } : null;
     }
   }));
@@ -939,7 +942,7 @@ async function loadAllManifests() {
   return results.filter(Boolean);
 }
 
-const assetUrl = (u, base) => (/^(https?:)?\/\//.test(u) ? u : `${base}${String(u).replace(/^\//, '')}`);
+const assetUrl = (u, base) => (/^(https?:)?\/\//.test(u) ? u : new URL(String(u).replace(/^\//, ''), base).href);
 
 async function initPostersData() {
   const gallery = document.getElementById('gallery');
@@ -951,7 +954,9 @@ async function initPostersData() {
   const seen = new Set(raw.map((r) => (typeof r === 'string' ? r : r.url)));
   const backgrounds = [];
   for (const { base, manifest } of await loadAllManifests()) {
-    for (const p of manifest?.posters || []) {
+    for (const entry of manifest?.posters || []) {
+      // sirf link likha ho to bhi chalega
+      const p = typeof entry === 'string' ? { url: entry } : entry;
       if (!p || !p.url) continue;
       const url = assetUrl(p.url, base);
       if (!seen.has(url)) { raw.push({ url, category: p.category || 'Trending' }); seen.add(url); }
