@@ -124,7 +124,6 @@ const localFonts = getLocalFonts();
     <div id="captureArea" class="relative shadow-2xl">
       <div class="relative">
         <img id="modalImage" class="w-full h-auto block" src="" crossorigin="anonymous" />
-        <img id="userLogoImg" class="absolute top-2 right-2 w-12 h-12 object-contain drop-shadow-xl z-30 transition-all duration-300" src="" crossorigin="anonymous" alt="Logo" />
 
         <!-- Optional Quote Overlay on Poster -->
         <div id="posterQuoteBox" onclick="requirePro(() => openQuotePanel())" class="hidden absolute inset-x-4 top-1/2 -translate-y-1/2 z-30 text-center cursor-pointer">
@@ -166,6 +165,9 @@ const localFonts = getLocalFonts();
           </p>
           <div id="socialsContainer" class="social-inner-block flex flex-col gap-0.5 text-[10px] font-medium opacity-90"></div>
         </div>
+
+        <!-- Logo banner ke andar, photo ke upar nahi -->
+        <img id="userLogoImg" class="w-10 h-10 shrink-0 order-4 object-contain rounded-lg bg-white/95 p-0.5" src="" crossorigin="anonymous" alt="Logo" />
 
         <!-- Profile ke andar hi niche chhota clean text -->
         <div id="editorWatermark" class="absolute bottom-1 left-0 right-0 text-center pointer-events-none">
