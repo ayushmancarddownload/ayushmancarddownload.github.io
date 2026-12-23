@@ -14,15 +14,17 @@ export function canShow(rec, now = Date.now()) {
   return now - last >= (count === 2 ? 90 : 180) * DAY;
 }
 
-// Har refresh par naya order: jo kabhi nahi dikha wo pehle, fir jo sabse pehle dikha tha.
-// Ek hi page par category badalne se order nahi badalta.
+// Har refresh par poori list random: kisi bhi number wali photo sabse upar aa sakti hai.
+// Pehle kabhi na dikhi photos aage, aur abhi-abhi dikhi 4 photos sabse peeche.
 const start = read();
-const keys = new Map();
+const at = (url) => start[url]?.[2] || start[url]?.[1] || 0;
+const recent = new Set(Object.keys(start).sort((a, b) => at(b) - at(a)).slice(0, 4));
+const keys = new Map(); // ek page par order wahi rahe
 const key = (url) => {
-  if (!keys.has(url)) keys.set(url, [start[url]?.[2] || start[url]?.[1] || 0, Math.random()]);
+  if (!keys.has(url)) keys.set(url, (recent.has(url) ? 2 : at(url) ? 1 : 0) + Math.random());
   return keys.get(url);
 };
-const order = (a, b) => key(a.url)[0] - key(b.url)[0] || key(a.url)[1] - key(b.url)[1];
+const order = (a, b) => key(a.url) - key(b.url);
 
 export function rotate(list) {
   const seen = read();
