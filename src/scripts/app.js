@@ -947,7 +947,25 @@ async function loadAllManifests() {
   return results.filter(Boolean);
 }
 
-const assetUrl = (u, base) => (/^(https?:)?\/\//.test(u) ? u : new URL(String(u).replace(/^\//, ''), base).href);
+// Share wale link ko seedhe image link me badalta hai (GitHub, Google Drive, Dropbox)
+function directLink(u) {
+  u = String(u).trim();
+  let m = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/i);
+  if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3].replace(/\?raw=true$/, '')}`;
+  m = u.match(/^https?:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:.*&)?id=)([\w-]+)/i);
+  if (m) return `https://lh3.googleusercontent.com/d/${m[1]}`;
+  if (/^https?:\/\/(www\.)?dropbox\.com\//i.test(u)) return u.replace(/([?&])dl=0/, '$1raw=1');
+  return u;
+}
+// Kuch websites doosri site par image use karne nahi deti: tab image proxy se laate hain
+window.imgFallback = (img) => {
+  const u = img.getAttribute('src');
+  if (img.dataset.orig || !/^https?:/i.test(u) || new URL(u).origin === location.origin) return false;
+  img.dataset.orig = u.split('#')[0];
+  img.src = `https://images.weserv.nl/?url=${encodeURIComponent(img.dataset.orig)}`;
+  return true;
+};
+const assetUrl = (u, base) => { const d = directLink(u); if (/^https?:\/\/i\.pinimg\.com\//i.test(d)) return `https://images.weserv.nl/?url=${encodeURIComponent(d)}`; return /^(https?:)?\/\//.test(d) ? d : new URL(d.replace(/^\//, ''), base).href; };
 
 async function initPostersData() {
   const gallery = document.getElementById('gallery');
@@ -1172,7 +1190,7 @@ function getPosterHTML(url, category, index) {
             <p class="cute-text">Poster aa raha hai…</p>
             <p class="cute-fail">Poster nahi aaya 😅 — dobara try ho raha hai</p>
           </div>
-          <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="this.parentElement.classList.remove('img-pending','img-failed'); window.fitTall && fitTall(this)" onerror="if(!this.dataset.r||this.dataset.r<3){this.dataset.r=(+this.dataset.r||0)+1;var u=this.src.split('#')[0];setTimeout(()=>{this.src=u+(u.includes('?')?'&':'?')+'r='+this.dataset.r},1500*this.dataset.r)}else{this.parentElement.classList.add('img-failed')}" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
+          <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="this.parentElement.classList.remove('img-pending','img-failed'); window.fitTall && fitTall(this)" onerror="if(window.imgFallback(this))return;if(!this.dataset.r||this.dataset.r<3){this.dataset.r=(+this.dataset.r||0)+1;var u=this.src.split('#')[0];setTimeout(()=>{this.src=u+(u.includes('?')?'&':'?')+'r='+this.dataset.r},1500*this.dataset.r)}else{this.parentElement.classList.add('img-failed')}" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <button title="Pichhla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'prev')" class="capture-hide style-arrow left-2"><i class="fas fa-chevron-left"></i></button>
           <button title="Agla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'next')" class="capture-hide style-arrow right-2"><i class="fas fa-chevron-right"></i></button>
 
@@ -1424,6 +1442,9 @@ function adjustNameSize() {
 }
 
 function openEditor(src) {
+  // Feed me image proxy se aayi ho to editor me bhi wahi use ho
+  const proxied = [...document.querySelectorAll('img.main-img[data-orig]')].find((i) => i.dataset.orig === src);
+  if (proxied) src = proxied.src;
   if (didHorizontalSwipe) {
     didHorizontalSwipe = false;
     return;
