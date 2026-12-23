@@ -1,4 +1,3 @@
-import { SITE_LOGO_URL } from '../data/posters.js';
 // Code se banne wale profile banners (Canvas). Data purane #profileOverlay se hi padha jata hai.
 const W = 1200, H = 460, Y = 170, GOLD = '#ffc45a', CREAM = '#fff4e6';
 export const LAYOUTS = { curve:'Curve', center:'Center Photo', pill:'Floating Pill', slant:'Slant', ribbon:'Ribbon', scallop:'Scallop', arch:'Arch', square:'Square', hexagon:'Hexagon', ccurve:'Curve Center', cpill:'Pill Center', cslant:'Slant Center', carch:'Arch Center', old:'Purana Banner' };
@@ -21,7 +20,7 @@ const state = { layout: read('bnLayout','curve'), style: read('bnStyle','diwali'
 const $ = id => document.getElementById(id);
 let cv, ctx, hits = [], pic = new Image(), queued = false;
 const picCache = new Map();
-function getPic(src, cb) { let i = picCache.get(src); if (!i) { i = new Image(); i.crossOrigin = 'anonymous'; i.onload = cb; i.src = src; picCache.set(src, i); } return i; }
+function getPic(src, cb) { let i = picCache.get(src); if (!i) { i = new Image(); i.crossOrigin = 'anonymous'; i.src = src; picCache.set(src, i); } if (!i.complete) i.addEventListener('load', cb, { once: true }); return i; }
 
 function posterColor(el) {
   try {
@@ -105,13 +104,6 @@ function photo(x,y,r,shape,ring) {
   ctx.restore();
   hits.push([x-r,y-r,r*2,r*2,'.profile-pic-container']);
 }
-// Logo: safed badge par, taaki har rang ke banner par saaf dikhe
-function badge(img,x,y,size) {
-  if (!img?.complete || !img.naturalWidth) return;
-  const r=size/2, k=size*.82/Math.max(img.naturalWidth,img.naturalHeight), w=img.naturalWidth*k, h=img.naturalHeight*k;
-  ctx.beginPath(); ctx.roundRect(x-r,y-r,size,size,size*.26); fill('rgba(255,255,255,.95)'); stroke(GOLD,3);
-  ctx.drawImage(img,x-w/2,y-h/2,w,h);
-}
 function gather() {
   const ov=$('profileOverlay'), img=$('modalProfilePic'); if(!cv||!ov||!img) return null;
   const src=img.getAttribute('src')||'';
@@ -124,7 +116,6 @@ function gather() {
     nf, fontKey:state.font==='auto'?STYLE_FONT[state.style]:state.font, tc:ov.style.color||'#fff', pic:src?getPic(src,queue):null,
     mirror:ov.classList.contains('theme-right'), opacity:+($('cardOpacitySlider')?.value??80),
     socials:hide?[]:[['fa-instagram','IG'],['fa-twitter','X'],['fa-facebook-f','f']].map(([c,t])=>[document.querySelector('#socialsContainer .'+c),t]).filter(a=>a[0]).map(([el,t])=>({t,v:(el.parentElement.querySelector('span')?.textContent||'').trim()})),
-    logo:$('userLogoImg')?.getAttribute('src')?getPic($('userLogoImg').getAttribute('src'),queue):null,
     ringCls:img.classList, ringColor:getComputedStyle(img).borderTopColor, size:parseInt(img.style.width)||80, water:!$('editorWatermark').classList.contains('hidden') };
 }
 function draw() {
@@ -136,9 +127,7 @@ function draw() {
 }
 // Feed aur editor dono isi se banner banate hain
 export function paint(canvas, d, editor) {
-  const res=d.res||1, isPill=d.layout==='pill'||d.layout==='cpill',
-  // Pill design me khali jagah nahi hoti, to logo ke liye neeche alag patti
-  foot=isPill&&d.logo?100:d.water?44:0, hh=(d.crop?H-d.crop:H)+foot, cw=Math.round(W*res), ch=Math.round(hh*res);
+  const res=d.res||1, hh=(d.crop?H-d.crop:H)+(d.water?44:0), cw=Math.round(W*res), ch=Math.round(hh*res);
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
   ctx=canvas.getContext('2d'); ctx.setTransform(res,0,0,res,0,0); pic=d.pic||new Image();
   const L=d.layout;
@@ -154,7 +143,7 @@ export function paint(canvas, d, editor) {
   const shape=L==='square'?'square':L==='hexagon'?'hex':d.ringCls?.contains('rounded-none')||d.ringCls?.contains('rounded-2xl')?'square':'circle';
   const centred=sym||L==='center';
   let px=centred?W/2:right?1025:175;
-  hits=[]; ctx.clearRect(0,0,W,H+100); ctx.save(); if(d.crop) ctx.translate(0,-d.crop);
+  hits=[]; ctx.clearRect(0,0,W,H+44); ctx.save(); if(d.crop) ctx.translate(0,-d.crop);
   ctx.save(); if(mirror){ctx.translate(W,0);ctx.scale(-1,1);}
   smoothFade(d,h,s);
   const g=ctx.createLinearGradient(0,Y-60,0,Y+110); g.addColorStop(0,`hsla(${h},${s}%,14%,.35)`); g.addColorStop(1,dark);
@@ -203,25 +192,22 @@ export function paint(canvas, d, editor) {
     phoneRow(X(60),Y+262,40,tc,mirror?'right':'left',420); socials(X(1040),Y+248);
   }
   photo(X(px), pill?Y+150:L==='ribbon'?Y+135:L==='center'||sym?Y+22:right?Y+60:Y+65, pill?112:(L==='center'||sym)?Rc:R, shape, ring);
-  if (foot) { ctx.fillStyle=`hsl(${h},${s}%,8%)`; ctx.fillRect(0,H,W,foot); }
-  if (d.water) text('Made with postbnao.com',W/2,H+foot/2+9,25,'rgba(255,255,255,.92)',{weight:600,align:'center'});
-  // Har design me logo wahan, jahan naam, photo, number ya socials nahi aate
-  if (isPill) badge(d.logo,1100,H+50,86);
-  else if (sym) badge(d.logo,W/2,405,96);
-  else if (L==='center') badge(d.logo,120,398,100);
-  else if (L==='ribbon') badge(d.logo,X(1110),423,72);
-  else if (L==='slant') badge(d.logo,X(750),395,100);
-  else badge(d.logo,X(right?130:1070),250,100);
+  if (d.water) { ctx.fillStyle=`hsl(${h},${s}%,8%)`; ctx.fillRect(0,H,W,44); text('Made with postbnao.com',W/2,H+31,25,'rgba(255,255,255,.92)',{weight:600,align:'center'}); }
   ctx.restore();
 }
-const loadFA=()=>Promise.all([document.fonts.load('400 20px "Font Awesome 6 Brands"','\uf232\uf16d\uf099\uf39e'),document.fonts.load('900 20px "Font Awesome 6 Free"','\uf0b1')]).then(()=>{queue();document.querySelectorAll('[data-bnx]').forEach(drawFeed);}).catch(()=>{});
+let fa; const loadFA=()=>fa||(fa=Promise.all([document.fonts.load('400 20px "Font Awesome 6 Brands"','\uf232\uf16d\uf099\uf39e'),document.fonts.load('900 20px "Font Awesome 6 Free"','\uf0b1')]).then(()=>{queue();redrawFeed();}).catch(()=>{}));
+// Ek frame me ek card ek hi baar banta hai
+const pending=new Set();
+function schedule(card){ if(!pending.size) requestAnimationFrame(()=>{ const l=[...pending]; pending.clear(); l.forEach(drawFeed); }); pending.add(card); }
+function redrawFeed(){ document.querySelectorAll('[data-bnx]').forEach(schedule); }
+window.__redrawFeed=()=>{ redrawFeed(); queue(); };
 function queue(){ if(!queued){queued=true; requestAnimationFrame(draw);} }
 
 function init() {
   const ov=$('profileOverlay'), area=$('captureArea'); if(!ov||!area) return;
   const link=document.createElement('link'); link.rel='stylesheet';
   link.href='https://fonts.googleapis.com/css2?family=Courgette&family=Poppins:wght@400;600;700&family=Playfair+Display:wght@700&family=Pacifico&family=Quicksand:wght@500;700&family=Montserrat:wght@700&family=Meow+Script&family=Baloo+2:wght@700&family=Kalam:wght@400;700&display=swap';
-  link.onload=()=>Promise.all(['400 20px Courgette','700 20px Poppins','700 20px "Playfair Display"','400 20px Pacifico','700 20px Quicksand','700 20px Montserrat','400 20px "Meow Script"','700 20px "Baloo 2"','400 20px Kalam','700 20px Kalam'].map(f=>document.fonts.load(f,'Aआ'))).then(()=>{queue();document.querySelectorAll('[data-bnx]').forEach(drawFeed);});
+  link.onload=()=>Promise.all(['400 20px Courgette','700 20px Poppins','700 20px "Playfair Display"','400 20px Pacifico','700 20px Quicksand','700 20px Montserrat','400 20px "Meow Script"','700 20px "Baloo 2"','400 20px Kalam','700 20px Kalam'].map(f=>document.fonts.load(f,'Aआ'))).then(()=>{queue();redrawFeed();});
   document.head.appendChild(link);
   loadFA();
   cv=document.createElement('canvas'); cv.id='bannerCanvas'; cv.width=W; cv.height=H-60; ctx=cv.getContext('2d');
@@ -271,8 +257,7 @@ function feedData(card) {
   const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], mirror=card.dataset.mirror==='1', sc=u.socials||{};
   const vis=sc.visible!==false;
   return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, res:+(card.dataset.bnres||.75), name:u.name, job:u.extra, phone:u.contact,
-    logo:getPic(u.logo||SITE_LOGO_URL,()=>drawFeed(card)),
-    nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror, opacity:80,
+    nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>schedule(card)):null, mirror, opacity:80,
     socials:vis?[['insta','IG'],['twitter','X'],['fb','f']].filter(([k])=>sc[k]?.visible).map(([k,t])=>({t,v:(sc[k].val||'').trim()})):[], size:80,
     water:!window.__postyIsPro?.() };
 }
@@ -287,7 +272,7 @@ function hydrate() {
     const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H-60;
     c.style.cssText=`display:block;width:100%;pointer-events:none;position:relative;z-index:25;margin-top:-${(Y-40)/W*100}%`;
     ov.style.display='none'; card.appendChild(c);
-    const go=()=>drawFeed(card); go(); if(!img.complete) img.addEventListener('load',go);
+    const go=()=>schedule(card); go(); if(!img.complete) img.addEventListener('load',go);
     document.fonts?.ready.then(go); loadFA();
   });
 }

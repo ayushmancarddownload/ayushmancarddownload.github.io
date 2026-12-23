@@ -524,6 +524,7 @@ function updateProUI() {
   const BADGE_CLS = "bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm hover:scale-105 transition flex items-center gap-1";
 
   const proActive = isProUser();
+  window.__redrawFeed?.();
   document.querySelectorAll('.pro-mini').forEach(el => el.classList.toggle('hidden', !proActive));
   card?.classList.toggle('hidden', !proActive);
   if (proActive) {
@@ -792,6 +793,7 @@ function updateAppImage(src) {
     if (el) el.src = src;
   });
   localStorage.setItem('aestheticUser', JSON.stringify(user));
+  window.__redrawFeed?.();
 }
 
 function initManualCrop() { openCropper(user.pic); }
@@ -1160,7 +1162,7 @@ function getPosterHTML(url, category, index) {
             <p class="cute-text">Poster aa raha hai…</p>
             <p class="cute-fail">Poster nahi aaya 😅 — dobara try ho raha hai</p>
           </div>
-          <img src="${escapeAttr(url)}" loading="eager" ${index < 2 ? 'fetchpriority="high"' : ''} decoding="async" onload="this.parentElement.classList.remove('img-pending','img-failed'); window.fitTall && fitTall(this)" onerror="if(!this.dataset.r||this.dataset.r<3){this.dataset.r=(+this.dataset.r||0)+1;var u=this.src.split('#')[0];setTimeout(()=>{this.src=u+(u.includes('?')?'&':'?')+'r='+this.dataset.r},1500*this.dataset.r)}else{this.parentElement.classList.add('img-failed')}" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
+          <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="this.parentElement.classList.remove('img-pending','img-failed'); window.fitTall && fitTall(this)" onerror="if(!this.dataset.r||this.dataset.r<3){this.dataset.r=(+this.dataset.r||0)+1;var u=this.src.split('#')[0];setTimeout(()=>{this.src=u+(u.includes('?')?'&':'?')+'r='+this.dataset.r},1500*this.dataset.r)}else{this.parentElement.classList.add('img-failed')}" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <button title="Pichhla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'prev')" class="capture-hide style-arrow left-2"><i class="fas fa-chevron-left"></i></button>
           <button title="Agla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'next')" class="capture-hide style-arrow right-2"><i class="fas fa-chevron-right"></i></button>
 
