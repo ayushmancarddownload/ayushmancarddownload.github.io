@@ -124,7 +124,7 @@ const categories = getCategories();
       if (!box) return;
       const counts = {};
       try { JSON.parse(box.dataset.local || '[]').forEach((c) => { counts[c.name] = (counts[c.name] || 0) + c.count; }); } catch (e) {}
-      let bases = [];
+      let bases = [], links = [];
       try {
         const reg = await (await fetch(box.dataset.registry, { cache: 'no-cache' })).json();
         let user = reg.username || '';
@@ -135,12 +135,15 @@ const categories = getCategories();
           if (!/^https?:\/\//i.test(r)) r = 'https://' + user + '.github.io/' + r.replace(/^\/+|\/+$/g, '') + '/';
           return r.endsWith('/') ? r : r + '/';
         }).filter(Boolean);
+        links = (reg.jsonLinks || []).map((u) => String(u).trim()).filter((u) => /^https:\/\//i.test(u));
       } catch (e) {}
       if (!bases.length && box.dataset.assets) bases = [box.dataset.assets];
-      await Promise.all([...new Set(bases)].map(async (base) => {
+      await Promise.all([...new Set([...bases, ...links])].map(async (base) => {
         try {
-          const m = await (await fetch(base + 'posters.json', { cache: 'no-cache' })).json();
-          (m.posters || []).forEach((p) => { const n = p.category || 'Trending'; counts[n] = (counts[n] || 0) + 1; });
+          const m = await (await fetch(links.includes(base) ? base : base + 'posters.json', { cache: 'no-cache' })).json();
+          const add = (n) => { counts[n] = (counts[n] || 0) + 1; };
+          if (Array.isArray(m) || m.posters || m.backgrounds) (Array.isArray(m) ? m : m.posters || []).forEach((p) => add(p.category || 'Trending'));
+          else Object.entries(m).forEach(([name, list]) => { if (Array.isArray(list)) list.forEach(() => add(name)); });
         } catch (e) { console.warn(base + 'posters.json nahi mila', e); }
       }));
       const names = Object.keys(counts).sort();

@@ -1,0 +1,47 @@
+// Ek poster 2 baar dikhta hai, fir 3 mahine baad, uske baad har 6 mahine me ek baar.
+// Record isi phone/browser (localStorage) me rehta hai.
+const KEY = 'postySeen';
+const DAY = 864e5;
+const VISIT = 6 * 36e5; // 6 ghante ke andar dobara dekhna = wahi ek baar
+const MIN = 6;          // feed kabhi khali na ho
+
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+
+export function canShow(rec, now = Date.now()) {
+  if (!rec) return true;
+  const [count, last] = rec;
+  if (count < 2 || now - last < VISIT) return true;
+  return now - last >= (count === 2 ? 90 : 180) * DAY;
+}
+
+export function rotate(list) {
+  const seen = read();
+  const fresh = list.filter((p) => canShow(seen[p.url]));
+  if (fresh.length >= MIN) return fresh;
+  // naye kam pad gaye: sabse purane dekhe hue wapas jodo
+  const rest = list.filter((p) => !canShow(seen[p.url])).sort((a, b) => seen[a.url][1] - seen[b.url][1]);
+  return fresh.concat(rest.slice(0, MIN - fresh.length));
+}
+
+function markSeen(url) {
+  const seen = read(), now = Date.now(), [count, last] = seen[url] || [0, 0];
+  if (now - last < VISIT) return;
+  seen[url] = [count + 1, now];
+  try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch (e) {}
+}
+
+// Sirf wahi poster gino jo screen par kam se kam 1 second dikha aur load hua
+if ('IntersectionObserver' in window) {
+  const timers = new Map();
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+    const card = e.target;
+    clearTimeout(timers.get(card));
+    if (e.isIntersecting) timers.set(card, setTimeout(() => {
+      if (card.querySelector('img.main-img')?.naturalWidth) markSeen(card.dataset.url);
+    }, 1000));
+  }), { threshold: 0.5 });
+  const watch = () => document.querySelectorAll('.poster-capture-area[data-url]:not([data-seen-watch])')
+    .forEach((c) => { c.dataset.seenWatch = '1'; io.observe(c); });
+  new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
+  watch();
+}

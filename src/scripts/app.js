@@ -1,3 +1,4 @@
+import { rotate } from './rotate.js';
 import { cycleFeedBanner } from './banner.js';
 import './tall.js';
 import { fitTallImage } from './tallfit.js';
@@ -1101,6 +1102,8 @@ function loadFeed() {
   } else if (activeCategory !== 'All') {
     filtered = allPosters.filter(p => p.category === activeCategory);
   }
+  // Saved posters hamesha dikhte hain
+  if (activeCategory !== 'Favorites') filtered = rotate(filtered);
 
   if (filtered.length === 0) {
     gallery.innerHTML = `
