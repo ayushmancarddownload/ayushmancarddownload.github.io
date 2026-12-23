@@ -14,19 +14,29 @@ export function canShow(rec, now = Date.now()) {
   return now - last >= (count === 2 ? 90 : 180) * DAY;
 }
 
+// Har refresh par naya order: jo kabhi nahi dikha wo pehle, fir jo sabse pehle dikha tha.
+// Ek hi page par category badalne se order nahi badalta.
+const start = read();
+const keys = new Map();
+const key = (url) => {
+  if (!keys.has(url)) keys.set(url, [start[url]?.[2] || start[url]?.[1] || 0, Math.random()]);
+  return keys.get(url);
+};
+const order = (a, b) => key(a.url)[0] - key(b.url)[0] || key(a.url)[1] - key(b.url)[1];
+
 export function rotate(list) {
   const seen = read();
-  const fresh = list.filter((p) => canShow(seen[p.url]));
+  const fresh = list.filter((p) => canShow(seen[p.url])).sort(order);
   if (fresh.length >= MIN) return fresh;
   // naye kam pad gaye: sabse purane dekhe hue wapas jodo
-  const rest = list.filter((p) => !canShow(seen[p.url])).sort((a, b) => seen[a.url][1] - seen[b.url][1]);
+  const rest = list.filter((p) => !canShow(seen[p.url])).sort(order);
   return fresh.concat(rest.slice(0, MIN - fresh.length));
 }
 
 function markSeen(url) {
   const seen = read(), now = Date.now(), [count, last] = seen[url] || [0, 0];
-  if (now - last < VISIT) return;
-  seen[url] = [count + 1, now];
+  // [kitni baari, pichhli baari ka time, aakhri baar kab dikha]
+  seen[url] = now - last < VISIT ? [count, last, now] : [count + 1, now, now];
   try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch (e) {}
 }
 
