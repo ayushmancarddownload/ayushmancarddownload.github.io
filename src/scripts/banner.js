@@ -251,7 +251,7 @@ function feedData(card) {
   const u=window.__postyUser?.(); if(!u) return null;
   const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], mirror=card.dataset.mirror==='1', sc=u.socials||{};
   const vis=sc.visible!==false;
-  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, res:.75, name:u.name, job:u.extra, phone:u.contact,
+  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, res:+(card.dataset.bnres||.75), name:u.name, job:u.extra, phone:u.contact,
     nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>drawFeed(card)):null, mirror, opacity:80,
     socials:vis?[['insta','IG'],['twitter','X'],['fb','f']].filter(([k])=>sc[k]?.visible).map(([k,t])=>({t,v:(sc[k].val||'').trim()})):[], size:80,
     water:!window.__postyIsPro?.() };
@@ -277,3 +277,11 @@ export function cycleFeedBanner(card, dir) {
 }
 let hq=0; new MutationObserver(()=>{ cancelAnimationFrame(hq); hq=requestAnimationFrame(hydrate); }).observe(document.getElementById('gallery')||document.body,{childList:true,subtree:true});
 hydrate();
+
+// Download / share ke time banner poori quality (1200px) me banta hai, uske baad wapas halka (feed ke liye tez)
+window.__bannerHiRes = (el) => {
+  const card = el?.querySelector?.('canvas.feed-banner') ? el : el?.closest?.('[data-bnx]');
+  if (!card || !card.querySelector('canvas.feed-banner')) return () => {};
+  card.dataset.bnres = '1'; drawFeed(card);
+  return () => { delete card.dataset.bnres; drawFeed(card); };
+};

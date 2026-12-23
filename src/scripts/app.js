@@ -1194,8 +1194,8 @@ function getPosterHTML(url, category, index) {
           <button onclick="shareFeedItem('print-area-${index}', this)" class="bg-[#25D366] text-white p-2 rounded-full hover:scale-105 transition shadow-sm w-9 h-9 flex items-center justify-center">
             <i class="fab fa-whatsapp"></i>
           </button>
-          <button onclick="requirePro(() => downloadFeedItem('print-area-${index}', this))" class="relative bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-2 rounded-full hover:scale-105 transition shadow-md w-9 h-9 flex items-center justify-center">
-            <i class="fas fa-download"></i>
+          <button onclick="requirePro(() => downloadFeedItem('print-area-${index}', this))" class="relative bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-2 rounded-full hover:scale-105 transition shadow-md min-w-9 h-9 px-3 gap-1 flex items-center justify-center">
+            <i class="fas fa-download"></i><span class="text-[10px] font-extrabold tracking-wide">HD</span>
             <span class="pro-lock-badge absolute -top-1 -right-1 text-[8px]">👑</span>
           </button>
         </div>
@@ -1255,11 +1255,22 @@ async function triggerPendingShare() {
   }
 }
 
+// Share ke liye image kam se kam ~1080px chaudi banti hai (pehle ~600px thi, isliye WhatsApp me blur dikhti thi)
+function shareScale(el) {
+  const w = el?.offsetWidth || 400;
+  return Math.min(3, Math.max(2.5, 1080 / w));
+}
+
 async function handleShareCanvas(canvas) {
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  // JPEG 95%: dikhne me PNG jaisi, par file chhoti, to share jaldi hota hai aur WhatsApp bhi kam bigadta hai
+  const flat = document.createElement('canvas');
+  flat.width = canvas.width; flat.height = canvas.height;
+  const fx = flat.getContext('2d'); fx.fillStyle = '#ffffff'; fx.fillRect(0, 0, flat.width, flat.height); fx.drawImage(canvas, 0, 0);
+  canvas = flat;
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
   if (!blob) throw new Error('Image generate nahi ho payi');
 
-  const file = new File([blob], 'postbnao-poster.png', { type: 'image/png' });
+  const file = new File([blob], 'postbnao-poster.jpg', { type: 'image/jpeg' });
 
   if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
     try {
@@ -1304,7 +1315,7 @@ async function shareFeedItem(containerId, btn) {
 
   try {
     const canvas = await capturePoster(captureTarget, {
-      scale: 1.5,
+      scale: shareScale(captureTarget),
       useCORS: true,
       allowTaint: false,
       imageTimeout: 5000,
@@ -1350,7 +1361,7 @@ async function sharePoster(btn) {
 
   try {
     const canvas = await capturePoster(captureArea, {
-      scale: 1.5,
+      scale: shareScale(captureArea),
       useCORS: true,
       allowTaint: false,
       imageTimeout: 5000,
@@ -1603,7 +1614,8 @@ async function selectCustomFont(family) {
 async function capturePoster(el, options) {
   try { if (document.fonts?.ready) await document.fonts.ready; } catch (e) {}
   await window.loadLib('html2canvas');
-  return window.html2canvas(el, options);
+  const restoreBanner = window.__bannerHiRes?.(el) || (() => {});
+  try { return await window.html2canvas(el, options); } finally { restoreBanner(); }
 }
 
 function setTheme(alignment) {
