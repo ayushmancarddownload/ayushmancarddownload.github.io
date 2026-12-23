@@ -5,6 +5,6 @@
     "https://postbnao.com/posty-assets/",
     "https://postbnao.com/p2/"
   ],
-  "jsonLinks": [],
+  "jsonLinks": ["https://postbnao.com/posty-assets/posters/data.json"],
   "_help_json": "https://postbnao.com/posty-assets/posters/data.json"
 }
