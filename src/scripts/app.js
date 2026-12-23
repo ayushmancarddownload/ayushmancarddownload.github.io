@@ -1,5 +1,6 @@
-import { cycleFeedBanner, redrawEditor } from './banner.js';
-import { showProSamples, closeProZoom } from './propage.js';
+import { cycleFeedBanner } from './banner.js';
+import './tall.js';
+import { fitTallImage } from './tallfit.js';
 import { createBackendClient, ensureValidSession, getPlanExpiry, startPaymentRequest, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
@@ -51,8 +52,6 @@ let user = {
 
 window.__postyUser = () => user;
 window.__postyIsPro = () => isProUser();
-window.__postyPosters = () => allPosters;
-window.__postyHasProfile = () => Boolean(localStorage.getItem('aestheticUser'));
 let currentOpacity = 0.5;
 let currentBgIndex = 0;
 let currentShapeIndex = 0;
@@ -472,8 +471,6 @@ function requirePro(callback) {
 }
 
 async function loginWithGoogle() {
-  const proPage = document.getElementById('pricingModal');
-  if (proPage && !proPage.classList.contains('hidden')) sessionStorage.setItem('posty_reopen_pro', '1');
   if (!sb) {
     alert("Pehle app.js me apna SUPABASE_URL aur SUPABASE_ANON_KEY daalein!");
     return;
@@ -550,29 +547,15 @@ function updateProUI() {
   }
 }
 
-// Pro page: history me entry dalte hain taaki phone ka Back button sirf ye page band kare
 function openPricingModal() {
-  const page = document.getElementById('pricingModal');
-  if (!page) return;
   updateAuthUI();
   updateProUI();
   refreshSubscription(true);
-  if (!page.classList.contains('hidden')) return;
-  page.classList.remove('hidden');
-  page.scrollTop = 0;
-  window.history.pushState({ ...window.history.state, proOpen: true }, '');
-  showProSamples();
-}
-
-function hidePricingUI() {
-  closeProZoom();
-  document.getElementById('pricingModal')?.classList.add('hidden');
-  redrawEditor(); // samples banane ke baad editor ka banner (tap areas) dobara banao
+  document.getElementById('pricingModal')?.classList.remove('hidden');
 }
 
 function closePricingModal() {
-  if (window.history.state?.proOpen) window.history.back();
-  else hidePricingUI();
+  document.getElementById('pricingModal')?.classList.add('hidden');
 }
 
 function selectPlan(planId) {
@@ -769,8 +752,6 @@ function checkDisplayMode() {
 }
 
 window.addEventListener('popstate', () => {
-  const pro = document.getElementById('pricingModal');
-  if (pro && !pro.classList.contains('hidden')) { hidePricingUI(); return; }
   const modal = document.getElementById('modal');
   if (modal && !modal.classList.contains('hidden')) hideModalUI();
 });
@@ -1126,6 +1107,7 @@ function loadFeed() {
       div.className = 'gallery-item';
       div.id = `feed-item-${index}`;
       div.innerHTML = getPosterHTML(item.url, item.category, index);
+      fitTallImage(div);
       frag.appendChild(div);
     }
     gallery.insertBefore(frag, sentinel);
@@ -1171,7 +1153,7 @@ function getPosterHTML(url, category, index) {
         
         <!-- Image Container (Clean, koi side watermark nahi) -->
         <div class="relative w-full h-full">
-          <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
+          <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="window.fitTall && fitTall(this)" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <img src="${escapeAttr(user.logo || SITE_LOGO_URL)}" class="absolute top-2 right-2 w-10 h-10 object-contain drop-shadow-xl z-30" crossorigin="anonymous">
           <button title="Pichhla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'prev')" class="capture-hide style-arrow left-2"><i class="fas fa-chevron-left"></i></button>
           <button title="Agla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'next')" class="capture-hide style-arrow right-2"><i class="fas fa-chevron-right"></i></button>
@@ -1735,12 +1717,11 @@ Object.assign(window, {
 document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const cat = params.get('cat');
-  const wantPricing = params.get('openPricing') === 'true' || sessionStorage.getItem('posty_reopen_pro') === '1';
-  sessionStorage.removeItem('posty_reopen_pro');
+  const wantPricing = params.get('openPricing') === 'true';
   if (!cat && !wantPricing) return;
   setTimeout(() => {
     if (cat) filterCategory(cat);
-    window.history.replaceState({}, document.title, window.location.pathname); // pehle URL saaf, phir page kholo
     if (wantPricing) openPricingModal();
+    window.history.replaceState({}, document.title, window.location.pathname);
   }, 350);
 });

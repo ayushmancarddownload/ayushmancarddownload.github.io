@@ -1,22 +1,21 @@
-<!-- Pro Pass: poora page (upar kharidne wala hissa, neeche app ke code se bane live samples) -->
-<div id="pricingModal" role="dialog" aria-modal="true" aria-label="Posty Pro Pass" class="fixed inset-0 z-[350] hidden overflow-y-auto overscroll-contain bg-gradient-to-b from-amber-50 via-white to-rose-50">
-  <header class="sticky top-0 z-20 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-md">
-    <div class="max-w-2xl mx-auto px-3 py-3 flex items-center gap-3">
-      <button onclick="closePricingModal()" aria-label="Wapas jayein" class="bg-white/20 hover:bg-white/30 w-9 h-9 rounded-full flex items-center justify-center shrink-0"><i class="fas fa-arrow-left"></i></button>
-      <div>
-        <h2 class="text-base font-extrabold leading-tight">Posty Pro Pass 👑</h2>
-        <p class="text-[11px] text-white/90">Apne naam wale sundar posters, bina watermark</p>
+<div id="pricingModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[350] hidden flex items-center justify-center p-3">
+  <div class="bg-white rounded-[1.75rem] w-full max-w-md overflow-hidden shadow-2xl border border-amber-200 max-h-[96dvh] overflow-y-auto">
+
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-3 text-white relative">
+      <button onclick="closePricingModal()" aria-label="Close" class="absolute top-2.5 right-3 bg-white/20 hover:bg-white/30 w-7 h-7 rounded-full flex items-center justify-center text-white">
+        <i class="fas fa-times text-[11px]"></i>
+      </button>
+      <div class="flex items-center gap-2.5 pr-8">
+        <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><i class="fas fa-crown text-yellow-200"></i></div>
+        <div>
+          <h2 class="text-base font-extrabold leading-tight">Posty Pro Pass ✨</h2>
+          <p class="text-[11px] text-white/90">Bina Watermark ke HD Posters & Pro Tools</p>
+        </div>
       </div>
     </div>
-  </header>
 
-  <div class="max-w-2xl mx-auto px-4 pt-4 pb-32 space-y-6">
-    <div class="space-y-3">
-      <div class="text-center">
-        <p class="text-xl font-extrabold text-gray-900 leading-snug">Har subah, har tyohaar —<br/>aapka apna poster ✨</p>
-        <p class="text-[11px] font-bold text-amber-700 mt-1">₹99 wale plan me sirf lagbhag ₹1.10 roz 🪔</p>
-      </div>
-
+    <div class="p-4 space-y-3">
       <!-- Pro active card (sirf Pro user ko dikhta hai) -->
       <div id="proActiveCard" class="hidden rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-300 p-3.5 text-center">
         <p class="text-sm font-extrabold text-emerald-700">🎉 Congratulations! Your Pro Pass is active</p>
@@ -71,6 +70,14 @@
 
       <p class="text-[11px] text-center text-gray-700 leading-snug"><b>Auto-payment nahi hai.</b> Plan khatam hone par account apne aap Free ho jayega, koi paise nahi katenge.</p>
 
+      <!-- Features (2 x 2) -->
+      <div class="grid grid-cols-2 gap-x-2 gap-y-1.5 bg-gray-50 rounded-xl p-3 text-[11px] text-gray-700 font-semibold">
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Saare Posters Unlocked</div>
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> HD Download, No Watermark</div>
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Pro Frames, Fonts & Layouts</div>
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Custom Photo Maker</div>
+      </div>
+
       <!-- Mobile number (Instamojo ke liye zaroori) — hamesha dikhta hai -->
       <div id="payPhoneWrap">
         <label for="payPhoneInput" class="block text-[11px] font-bold text-gray-700 mb-1">📱 Mobile Number <span class="font-normal text-gray-400">(payment receipt ke liye)</span></label>
@@ -88,63 +95,5 @@
       </button>
       <p class="text-[10px] text-center text-gray-400 leading-snug">Secure UPI / PhonePe / GPay / Cards via Instamojo • One-time payment, no auto-renewal</p>
     </div>
-
-    <section class="space-y-2">
-      <h3 class="text-sm font-extrabold text-gray-800">👀 Free aur Pro me farak</h3>
-      <div data-pp="compare" class="grid grid-cols-2 gap-2.5"></div>
-    </section>
-
-    <div class="grid grid-cols-2 gap-2 text-[11px] font-semibold text-gray-700">
-      <div class="bg-white rounded-2xl p-3 border border-amber-100 shadow-sm">📥 HD aur 4K download</div>
-      <div class="bg-white rounded-2xl p-3 border border-amber-100 shadow-sm">🚫 Watermark hata sakte hain</div>
-      <div class="bg-white rounded-2xl p-3 border border-amber-100 shadow-sm">🎨 Apni pasand ka design, rang, font</div>
-      <div class="bg-white rounded-2xl p-3 border border-amber-100 shadow-sm">🖼️ Apni photo se poster</div>
-      <div class="bg-white rounded-2xl p-3 border border-amber-100 shadow-sm">✍️ Apna quote / shayari</div>
-      <div class="bg-white rounded-2xl p-3 border border-amber-100 shadow-sm">✂️ Photo crop, size aur shape</div>
-    </div>
-
-    <p class="text-center text-[11px] text-gray-500">👇 Neeche ke sab sample app ke asli designs se bane hain. Bada dekhne ke liye tap karein.</p>
-
-      <section class="space-y-2">
-        <h3 class="text-sm font-extrabold text-gray-800">🧩 Banner Designs</h3>
-        <p class="text-[11px] text-gray-500">Apne hisaab se chunein</p>
-        <div data-pp="layout" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-      </section>
-      <section class="space-y-2">
-        <h3 class="text-sm font-extrabold text-gray-800">🪔 Festival & Mausam Themes</h3>
-        <p class="text-[11px] text-gray-500">Diwali, Holi, Tiranga aur bahut kuch</p>
-        <div data-pp="style" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-      </section>
-      <section class="space-y-2">
-        <h3 class="text-sm font-extrabold text-gray-800">🔤 Sundar Fonts</h3>
-        <p class="text-[11px] text-gray-500">Hindi fonts bhi shaamil</p>
-        <div data-pp="font" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-      </section>
-      <section class="space-y-2">
-        <h3 class="text-sm font-extrabold text-gray-800">🌈 Banner ke Rang</h3>
-        <p class="text-[11px] text-gray-500">Poster jaisa auto rang, ya apni pasand</p>
-        <div data-pp="color" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-      </section>
-      <section class="space-y-2">
-        <h3 class="text-sm font-extrabold text-gray-800">💛 Photo Frame</h3>
-        <p class="text-[11px] text-gray-500">Ring ka rang aur shape badlein</p>
-        <div data-pp="frame" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-      </section>
-
-    <div class="rounded-3xl bg-white border-2 border-amber-200 p-4 text-center shadow-sm space-y-2">
-      <p class="text-sm font-extrabold text-gray-900">Pasand aaya? Apna poster aaj hi banayein 🌸</p>
-      <p class="text-[11px] text-gray-500">Ek baar ki payment • Auto-payment nahi</p>
-      <button type="button" data-pp-buy class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-bold text-sm shadow-lg active:scale-95 transition"></button>
-    </div>
-  </div>
-
-  <!-- Upar wala button scroll se chhup jaye tab ye dikhta hai -->
-  <div id="ppSticky" class="hidden fixed bottom-0 left-0 right-0 z-20 bg-white/95 backdrop-blur border-t border-amber-200 p-3">
-    <button type="button" data-pp-buy class="max-w-2xl mx-auto block w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-bold text-sm shadow-lg active:scale-95 transition"></button>
-  </div>
-
-  <div id="ppZoom" class="hidden fixed inset-0 z-30 bg-black/85 flex flex-col items-center justify-center p-4">
-    <div id="ppZoomBody" class="w-full max-w-sm"></div>
-    <p class="text-white/80 text-xs mt-3">Band karne ke liye tap karein</p>
   </div>
 </div>

@@ -309,3 +309,7 @@ button:active { transform: scale(0.96); }
 html { -webkit-tap-highlight-color: transparent; }
 button, a, [onclick], input, select, label { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Lambi image: poori dikhe (crop nahi), beech me; aas-paas pattern background */
+.tall-fit { text-align: center; }
+.tall-fit img.main-img { width: auto !important; max-width: 100%; max-height: none !important; object-fit: contain !important; display: block; margin: 0 auto; box-shadow: 0 0 28px rgba(0,0,0,.35); }
