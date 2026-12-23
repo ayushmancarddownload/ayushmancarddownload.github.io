@@ -928,6 +928,11 @@ async function loadAllManifests() {
       let manifest = await fetchJsonWithTimeout(links.includes(base) ? base : `${base}posters.json`);
       // JSON me sirf links ki list [ ... ] ho to bhi chalega
       if (Array.isArray(manifest)) manifest = { posters: manifest };
+      // { "Diwali": [links], "Holi": [links] } : naam hi category ban jata hai
+      else if (manifest && !manifest.posters && !manifest.backgrounds) {
+        manifest = { posters: Object.entries(manifest).flatMap(([category, list]) =>
+          Array.isArray(list) ? list.map((e) => ({ url: typeof e === 'string' ? e : e?.url, category })) : []) };
+      }
       cache[base] = manifest;
       return { base, manifest };
     } catch (e) {
