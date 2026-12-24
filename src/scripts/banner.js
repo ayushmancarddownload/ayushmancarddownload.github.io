@@ -252,7 +252,7 @@ function randomLook() {
   return draw1(side, looks);
 }
 
-function feedData(card) {
+export function feedData(card) {
   const u=window.__postyUser?.(); if(!u) return null;
   const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], mirror=card.dataset.mirror==='1', sc=u.socials||{};
   const vis=sc.visible!==false;
@@ -264,6 +264,8 @@ function feedData(card) {
 export function drawFeed(card) {
   const c=card.querySelector('canvas.feed-banner'), d=feedData(card); if(!c||!d) return;
   paint(c,d,false);
+  const free=window.__postyIsPro?.()||(['curve','center','old'].includes(d.layout)&&['plain','diwali'].includes(d.style));
+  card.toggleAttribute('data-pro',!free);
 }
 function hydrate() {
   document.querySelectorAll('[id^="print-area-"]:not([data-bnx])').forEach(card=>{

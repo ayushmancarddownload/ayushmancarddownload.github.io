@@ -366,3 +366,20 @@ html.dark-mode #mainNav, html.dark-mode #categoryBar, html.dark-mode #bottom-nav
 html.dark-mode #categoryBar button:not(.bg-emerald-500) { background: #262626; border-color: #363636; color: #f5f5f5; }
 html.dark-mode .poster-card-wrapper, html.dark-mode .poster-card-wrapper .action-bar { background: #000 !important; border-color: #262626 !important; }
 html.dark-mode .ig-head, html.dark-mode .ig .action-bar > div:first-child, html.dark-mode .ig .action-bar button:not(.text-rose-500) { color: #f5f5f5 !important; }
+
+/* Pro popup ab poora page */
+#pricingModal { padding: 0; background: #fff; }
+#pricingModal > div { width: 100%; max-width: 520px; height: 100%; max-height: 100%; overflow-y: auto; border-radius: 0; }
+#offerBox { text-align: center; border: 2px dashed #f43f5e; border-radius: 16px; padding: 12px; background: #fff1f2; color: #111; }
+#offerBox strong { font-size: 28px; color: #e11d48; }
+#offerBox button { width: 100%; padding: 10px; margin: 6px 0; border-radius: 12px; background: #e11d48; color: #fff; font-weight: 700; }
+#offerBox button:disabled { background: #bbb; }
+#offerBox small { display: block; }
+.pro-benefits { font-size: 13px; font-weight: 600; line-height: 2; color: #222; }
+#themeSamples { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#themeSamples canvas { width: 100%; border-radius: 10px; }
+.poster-capture-area[data-pro]::after { content: '👑 PRO'; position: absolute; top: 8px; left: 8px; z-index: 5; font: 700 11px sans-serif; padding: 3px 8px; border-radius: 99px; background: #f59e0b; color: #fff; }
+#upsell { position: fixed; inset: 0; z-index: 999; display: grid; place-items: center; background: rgba(0,0,0,.6); padding: 20px; }
+#upsell > div { background: #fff; color: #111; border-radius: 16px; padding: 18px; max-width: 320px; text-align: center; }
+#upsell button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 10px; font-weight: 700; }
+#upsell .buy { background: #f59e0b; color: #fff; }

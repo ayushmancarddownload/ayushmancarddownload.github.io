@@ -29,7 +29,7 @@
       <!-- Login status (compact) -->
       <div id="authStatusBox" class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
         <div id="loggedOutView" class="w-full flex items-center justify-between gap-2">
-          <p class="text-[11px] font-bold text-emerald-800 leading-tight">Pro Pass account me save hoga —<br/>pehle Google se login karein</p>
+          <p class="text-[11px] font-bold text-emerald-800 leading-tight">Naye user ko 30 din Pro FREE —<br/>Google se login karein</p>
           <button onclick="loginWithGoogle()" class="bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 text-[11px] font-bold text-gray-700 active:scale-95 transition shrink-0">
             <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-3.5 h-3.5" alt="G" /> Sign in
           </button>
@@ -47,12 +47,14 @@
       </div>
 
       <!-- Plans -->
+      <div id="offerBox"><b>🔥 Daily Offer: 1 Saal Pro</b><p><s>₹1999</s> <strong>₹99</strong></p><p id="offerTime"></p>
+        <button id="offerBtn" type="button" disabled onclick="selectPlan('365days'); startInstamojoPayment()">Offer Claim Karein</button><small>Roz dopahar 1:00 se 1:20 baje tak</small></div>
       <div class="grid grid-cols-2 gap-2.5">
         <div id="plan-card-30days" onclick="selectPlan('30days')" class="cursor-pointer rounded-2xl p-3 border-2 border-gray-200 bg-gray-50/50 transition relative">
           <span class="text-[10px] font-bold uppercase text-gray-500">Monthly</span>
           <div class="flex items-baseline gap-1.5">
             <span class="text-2xl font-extrabold text-gray-800">₹49</span>
-            <span class="text-xs line-through text-gray-400">₹99</span>
+            <span class="text-xs line-through text-gray-400">₹199</span>
           </div>
           <p class="text-[11px] font-bold text-emerald-600">30 Days Validity</p>
         </div>
@@ -61,8 +63,8 @@
           <span class="absolute -top-2.5 right-2.5 bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow">BEST VALUE 🔥</span>
           <span class="text-[10px] font-bold uppercase text-amber-700">Quarterly</span>
           <div class="flex items-baseline gap-1.5">
-            <span class="text-2xl font-extrabold text-gray-900">₹99</span>
-            <span class="text-xs line-through text-gray-400">₹299</span>
+            <span class="text-2xl font-extrabold text-gray-900">₹199</span>
+            <span class="text-xs line-through text-gray-400">₹599</span>
           </div>
           <p class="text-[11px] font-bold text-amber-600">90 Days Validity</p>
         </div>
@@ -91,8 +93,10 @@
       </div>
 
       <button id="payNowBtn" onclick="startInstamojoPayment()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-orange-200 active:scale-95 transition flex items-center justify-center gap-2">
-        <i class="fas fa-bolt"></i> <span id="payBtnText">Instant Buy: 90 Days Pass — ₹99</span>
+        <i class="fas fa-bolt"></i> <span id="payBtnText">Instant Buy: 90 Days Pass — ₹199</span>
       </button>
+      <ul class="pro-benefits"><li>✅ Saare themes, styles aur card layouts</li><li>✅ Naam aur photo jitni baar chaho badlo</li><li>✅ Bina watermark HD poster</li><li>✅ Apni photo par poster aur quotes</li></ul>
+      <b>Pro themes ke sample</b><div id="themeSamples"></div>
       <p class="text-[10px] text-center text-gray-400 leading-snug">Secure UPI / PhonePe / GPay / Cards via Instamojo • One-time payment, no auto-renewal</p>
     </div>
   </div>

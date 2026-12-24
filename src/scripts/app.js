@@ -1,3 +1,4 @@
+import './limits.js';
 import { rotate, reshuffle } from './rotate.js';
 window.refreshFeed = () => {
   reshuffle();
@@ -538,7 +539,7 @@ function updateProUI() {
     const endDate = new Date(userSubscription.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     const d1 = document.getElementById('proDaysLeft'); if (d1) d1.innerText = `${daysLeft} din`;
     const d2 = document.getElementById('proEndDate'); if (d2) d2.innerText = endDate;
-    if (badgeText) badgeText.innerText = `PRO • ${daysLeft}d`;
+    if (badgeText) badgeText.innerText = `${daysLeft}d`;
     if (badge) badge.className = BADGE_CLS; // pehle hide ho jata tha, ab click karke status dikhega
     if (planStatus) planStatus.innerText = `PRO ACTIVE • ${daysLeft} Days Left 👑`;
     document.querySelectorAll('.pro-lock-badge').forEach(el => el.classList.add('hidden'));
@@ -555,13 +556,17 @@ function updateProUI() {
 }
 
 function openPricingModal() {
+  window.renderSamples?.();
+  if (location.hash !== '#pro') history.pushState(null, '', '#pro');
   updateAuthUI();
   updateProUI();
   refreshSubscription(true);
   document.getElementById('pricingModal')?.classList.remove('hidden');
 }
 
+window.addEventListener('popstate', () => document.getElementById('pricingModal')?.classList.add('hidden'));
 function closePricingModal() {
+  if (location.hash === '#pro') history.replaceState(null, '', location.pathname);
   document.getElementById('pricingModal')?.classList.add('hidden');
 }
 
@@ -574,10 +579,12 @@ function selectPlan(planId) {
   const off = "cursor-pointer rounded-2xl p-3 border-2 border-gray-200 bg-gray-50/50 transition relative";
 
   if (c30) c30.className = planId === '30days' ? on : off;
-  if (c90) c90.className = planId === '30days' ? off : on;
-  if (btnText) btnText.innerText = planId === '30days'
-    ? "Instant Buy: 30 Days Pass — ₹49"
-    : "Instant Buy: 90 Days Pass — ₹99";
+  if (c90) c90.className = planId === '90days' ? on : off;
+  if (btnText) btnText.innerText = {
+    '30days': 'Instant Buy: 30 Days Pass — ₹49',
+    '90days': 'Instant Buy: 90 Days Pass — ₹199',
+    '365days': '1 Saal Offer — ₹99',
+  }[planId];
 }
 
 function showToast(msg, ms = 4500) {
@@ -1253,6 +1260,7 @@ function getPosterHTML(url, category, index) {
 }
 
 async function downloadFeedItem(containerId, btn) {
+  if (window.blockProDesign(containerId)) return;
   const captureTarget = document.getElementById(containerId);
   const originalIcon = btn.innerHTML;
   btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i>';
@@ -1345,6 +1353,7 @@ async function handleShareCanvas(canvas) {
 }
 
 async function shareFeedItem(containerId, btn) {
+  if (window.blockProDesign(containerId)) return;
   if (!hasProfileSetup()) {
     pendingUserAction = () => shareFeedItem(containerId, btn);
     document.getElementById('userDetailsModal')?.classList.remove('hidden');
@@ -1397,6 +1406,7 @@ async function shareFeedItem(containerId, btn) {
 }
 
 async function sharePoster(btn) {
+  if (window.blockProDesign()) return;
   const captureArea = document.getElementById('captureArea');
   if (!captureArea) return;
 
@@ -1713,6 +1723,7 @@ function changeProfileBackground() {
 }
 
 async function downloadPoster(scale, btn) {
+  if (window.blockProDesign()) return;
   const originalText = btn.innerHTML;
   const originalClass = btn.className;
   btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Saving...';
