@@ -1182,7 +1182,11 @@ function getPosterHTML(url, category, index) {
   const defaultPreset = SWIPE_STYLE_PRESETS[index % SWIPE_STYLE_PRESETS.length];
 
   return `
-    <div class="poster-card-wrapper relative">
+    <div class="poster-card-wrapper ig relative">
+      <div class="ig-head">
+        <span class="ig-ring"><img src="${escapeAttr(SITE_LOGO_URL)}" alt=""></span>
+        <div><b>postbnao</b><small>${escapeAttr(category)}</small></div>
+      </div>
       <div id="print-area-${index}" data-style-index="${index % SWIPE_STYLE_PRESETS.length}" class="poster-capture-area relative w-full" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
         
         <!-- Image Container (Clean, koi side watermark nahi) -->
@@ -1224,7 +1228,7 @@ function getPosterHTML(url, category, index) {
 
       <div class="action-bar poster-actions-area bg-white p-3 border-t border-gray-100 flex justify-between items-center mt-auto">
         <div class="flex items-center gap-1.5 text-emerald-600 text-xs font-bold italic cursor-pointer hover:underline" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
-          <i class="fas fa-magic"></i> Tap to Edit
+          <i class="far fa-pen-to-square"></i> Edit
         </div>
         <div class="flex gap-2">
           <button data-url="${escapeAttr(url)}" onclick="toggleFavorite(this.dataset.url, this)" class="${isFav ? 'text-rose-500 bg-rose-50' : 'text-emerald-600 bg-emerald-50'} p-2 rounded-full transition shadow-sm w-9 h-9 flex items-center justify-center">
