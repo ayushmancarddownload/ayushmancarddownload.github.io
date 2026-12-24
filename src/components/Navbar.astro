@@ -21,6 +21,9 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   </div>
 
   <div class="flex items-center gap-2">
+    <button type="button" id="darkBtn" aria-label="Dark mode" class="w-9 h-9 rounded-full flex items-center justify-center text-lg"
+      onclick="const d=document.documentElement.classList.toggle('dark-mode');this.textContent=d?'☀️':'🌙';try{localStorage.setItem('postyDark',d?'1':'0')}catch(e){}">🌙</button>
+
     <!-- Pro Pass Button -->
     <button id="navProBadge" onclick="openPricingModal()" class="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm hover:scale-105 transition flex items-center gap-1">
       <i class="fas fa-crown text-yellow-200"></i> <span id="navProText">Get Pro</span>
@@ -50,8 +53,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   <button onclick="location.replace('/')" class="flex flex-col items-center text-emerald-600 min-w-[56px]">
     <i class="fas fa-home text-lg"></i><span class="text-[9px] font-bold">Home</span>
   </button>
-  <button onclick="openCategorySheet()" class="flex flex-col items-center text-teal-600 min-w-[56px]">
-    <i class="fas fa-th-large text-lg"></i><span class="text-[9px] font-bold">Category</span>
+  <button onclick="refreshFeed()" class="flex flex-col items-center text-teal-600 min-w-[56px]">
+    <i class="fas fa-rotate-right text-lg"></i><span class="text-[9px] font-bold">Refresh</span>
   </button>
   <button onclick="requirePro(() => document.getElementById('customPosterInput').click())" class="flex flex-col items-center text-amber-500 min-w-[56px]">
     <i class="fas fa-plus-circle text-xl"></i><span class="text-[9px] font-bold">Create 👑</span>
@@ -63,3 +66,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
     <span class="relative"><i class="fas fa-user-circle text-lg"></i><span class="pro-mini hidden absolute -top-1 -right-3 bg-amber-500 text-white text-[7px] font-extrabold px-1 rounded-full leading-[11px]">PRO</span></span><span class="text-[9px] font-bold">Profile</span>
   </a>
 </nav>
+
+<script is:inline>
+  try { if (localStorage.getItem('postyDark') === '1') { document.documentElement.classList.add('dark-mode'); document.getElementById('darkBtn').textContent = '☀️'; } } catch (e) {}
+</script>

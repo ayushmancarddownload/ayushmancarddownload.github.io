@@ -1,4 +1,9 @@
-import { rotate } from './rotate.js';
+import { rotate, reshuffle } from './rotate.js';
+window.refreshFeed = () => {
+  reshuffle();
+  loadFeed();
+  document.getElementById('mainContent')?.scrollTo({ top: 0 });
+};
 import { cycleFeedBanner } from './banner.js';
 import './tall.js';
 import { fitTallImage } from './tallfit.js';
@@ -1228,7 +1233,7 @@ function getPosterHTML(url, category, index) {
 
       <div class="action-bar poster-actions-area bg-white p-3 border-t border-gray-100 flex justify-between items-center mt-auto">
         <div class="flex items-center gap-1.5 text-emerald-600 text-xs font-bold italic cursor-pointer hover:underline" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
-          <i class="far fa-pen-to-square"></i> Edit
+          <i class="fas fa-magic"></i> Tap to Edit
         </div>
         <div class="flex gap-2">
           <button data-url="${escapeAttr(url)}" onclick="toggleFavorite(this.dataset.url, this)" class="${isFav ? 'text-rose-500 bg-rose-50' : 'text-emerald-600 bg-emerald-50'} p-2 rounded-full transition shadow-sm w-9 h-9 flex items-center justify-center">

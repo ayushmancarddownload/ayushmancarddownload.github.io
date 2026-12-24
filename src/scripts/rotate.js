@@ -16,10 +16,13 @@ export function canShow(rec, now = Date.now()) {
 
 // Har refresh par poori list random: kisi bhi number wali photo sabse upar aa sakti hai.
 // Pehle kabhi na dikhi photos aage, aur abhi-abhi dikhi 4 photos sabse peeche.
-const start = read();
+let start = read();
 const at = (url) => start[url]?.[2] || start[url]?.[1] || 0;
-const recent = new Set(Object.keys(start).sort((a, b) => at(b) - at(a)).slice(0, 4));
+const lastFour = () => new Set(Object.keys(start).sort((a, b) => at(b) - at(a)).slice(0, 4));
 const keys = new Map(); // ek page par order wahi rahe
+let recent = lastFour();
+// Refresh button: naya random order
+export function reshuffle() { start = read(); recent = lastFour(); keys.clear(); }
 const key = (url) => {
   if (!keys.has(url)) keys.set(url, (recent.has(url) ? 2 : at(url) ? 1 : 0) + Math.random());
   return keys.get(url);
