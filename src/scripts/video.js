@@ -126,17 +126,17 @@ window.makeVideo = async (id, forShare = false) => {
   const audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
   document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><button class="no">Cancel</button></div></div>');
   const box = document.getElementById('upsell'), msg = document.getElementById('vMsg');
-  let cancelled = false, restore = () => {}, abort = () => {}, stream, c, lock, frameId = 0, poll = 0;
+  let cancelled = false, restore = () => {}, abort = () => {}, stream, c, lock, rafId = 0, poll = 0;
   const v = document.createElement('video');
   const rp = {};
   box.querySelector('.no').onclick = () => { cancelled = true; v.pause(); abort(); box.remove(); };
   // banner video par kitna chadha hai, screen se naapo (feed video hatane se pehle)
   const a = shown.getBoundingClientRect(), b = banner.getBoundingClientRect(), viaP = shown.dataset.proxy === '1';
   const layout = (vw, vhSrc) => {
-    // kam RAM wale phone par thodi chhoti video
+    const aw = a.width || 360;
     const maxW = (navigator.deviceMemory || 8) <= 4 ? 600 : 720;
-    const tall = vhSrc / vw, extra = (b.height - (a.bottom - b.top)) / a.width;
-    const W = Math.round(Math.min(maxW, Math.sqrt(1.2e6 / (tall + extra)))) & ~1, k = W / a.width;
+    const tall = vhSrc / vw, extra = (b.height - (a.bottom - b.top)) / aw;
+    const W = Math.round(Math.min(maxW, Math.sqrt(1.2e6 / (tall + extra)))) & ~1, k = W / aw;
     const vh = Math.round(W * tall), top = Math.round(vh - (a.bottom - b.top) * k), bh = Math.round(b.height * k);
     // banner ek hi baar sahi size me bana lo
     const hi = window.__bannerHiRes?.(card);
@@ -168,16 +168,16 @@ window.makeVideo = async (id, forShare = false) => {
         abort = () => {};
       }
     }
-    // 2) purana tareeka: chalate hue record
+    // 2) Fallback: chalate hue record (throttling aur pause-glitches se bachakar)
     v.crossOrigin = 'anonymous'; v.playsInline = true; v.preload = 'auto';
-    v.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:4px;opacity:.01;pointer-events:none;z-index:1000';
+    // Size 320x320 aur viewport ke andar (upsell backdrop ke piche) rakho taaki Chrome decoding throttle na kare
+    v.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:320px;opacity:.01;pointer-events:none;z-index:990';
     document.body.appendChild(v);
     await new Promise((ok, no) => {
       const bad = () => no(new Error('video load nahi hua'));
       const timer = setTimeout(bad, 30000);
       abort = () => { clearTimeout(timer); no(new Error('cancel')); };
       v.onloadeddata = () => { clearTimeout(timer); ok(); };
-      // feed me jo raasta chala (seedha ya proxy), wahi yahan bhi
       attach(rp, v, card.dataset.url, REC_HLS, bad, viaP).catch(bad);
     });
     // 720p tak ki sabse achhi quality (isse badi mobile me crash karati hai)
@@ -200,11 +200,10 @@ window.makeVideo = async (id, forShare = false) => {
     // H.264 + AAC wali mp4 pehle: WhatsApp isi ko theek se chalata hai
     const type = ['video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1.4d0028,mp4a.40.2', 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 3e6, audioBitsPerSecond: 128e3 }), parts = [];
-    rec.ondataavailable = (e) => parts.push(e.data);
+    rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) parts.push(e.data); };
     const done = new Promise((ok) => (rec.onstop = ok));
-    // live stream me currentTime 0 se shuru nahi hota, isliye shuruaat se ginte hain
     const start = v.currentTime, len = Math.min(v.duration - start || MAX_SEC, MAX_SEC);
-    // pehle poora clip download (25 sec tak), taaki banate waqt internet ke liye na ruke
+    // Pehle poora clip buffer kar lo taaki recording ke beech buffering na ho
     const t0 = performance.now(), live = !isFinite(v.duration);
     while (!live && !cancelled && performance.now() - t0 < 25000) {
       const got = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - start : 0;
@@ -213,40 +212,42 @@ window.makeVideo = async (id, forShare = false) => {
       await new Promise((ok) => setTimeout(ok, 200));
     }
     if (cancelled) return;
-    // video atke (buffering) to recording bhi ruk jaye, warna file me atakna record ho jata hai
-    v.onwaiting = () => { if (rec.state === 'recording') rec.pause(); };
-    v.onplaying = () => { if (rec.state === 'paused') rec.resume(); };
-    await v.play(); rec.start(1000);
-    // video ka har naya frame aate hi banao (timer se nahi), taaki frames na chhooten / na dohrayein
-    if (v.requestVideoFrameCallback) {
-      const onFrame = () => { draw(); frameId = v.requestVideoFrameCallback(onFrame); };
-      frameId = v.requestVideoFrameCallback(onFrame);
-    }
+
+    // Video play shuru hote hi continuous RAF loop se draw + record start (bina pause/resume ke)
+    await v.play();
+    const renderLoop = () => {
+      if (cancelled || v.ended) return;
+      draw();
+      rafId = requestAnimationFrame(renderLoop);
+    };
+    rafId = requestAnimationFrame(renderLoop);
+    rec.start(250);
+
     await new Promise((ok, no) => {
       let last = start, movedAt = performance.now();
       poll = setInterval(() => {
         const t = v.currentTime, now = performance.now(), got = t - start, idle = now - movedAt;
         if (t !== last) { last = t; movedAt = now; }
-        // kai HLS video aakhri frame par atak jati hain aur "ended" nahi aata: ant ke paas ruke to poora maan lo
-        const done = cancelled || v.ended || got >= len - 0.1 || (idle > 2000 && got >= len * 0.85);
-        if (!v.requestVideoFrameCallback) draw();
-        if (!done && idle < 20000) { msg.textContent = `Video ban raha hai… ${Math.max(0, Math.min(99, Math.round((got / len) * 100)))}%`; return; }
+        const finished = cancelled || v.ended || got >= len - 0.1 || (idle > 2000 && got >= len * 0.85);
+        if (!finished && idle < 20000) {
+          msg.textContent = `Video ban raha hai… ${Math.max(0, Math.min(99, Math.round((got / len) * 100)))}%`;
+          return;
+        }
         clearInterval(poll);
-        done ? ok() : no(new Error('video beech me ruk gayi, internet check karke dobara try karein'));
-      }, v.requestVideoFrameCallback ? 100 : 33);
+        finished ? ok() : no(new Error('video beech me ruk gayi, internet check karke dobara try karein'));
+      }, 100);
     });
-    v.onwaiting = v.onplaying = null;
-    if (rec.state === 'paused') rec.resume();
+    cancelAnimationFrame(rafId);
     v.pause(); rec.stop(); await done;
     if (cancelled) return;
-    const mime = type.split(';')[0];
-    const file = new File(parts, `postbnao-${Date.now()}.${mime.split('/')[1]}`, { type: mime });
+    const mime = (type || rec.mimeType || 'video/mp4').split(';')[0];
+    const file = new File(parts, `postbnao-${Date.now()}.${mime.split('/')[1] || 'mp4'}`, { type: mime });
     finish(file);
   } catch (e) {
     msg.textContent = 'Video nahi ban paya: ' + e.message;
   } finally {
-    clearInterval(poll); if (frameId) v.cancelVideoFrameCallback?.(frameId);
-    v.onwaiting = v.onplaying = null; lock?.release().catch(() => {});
+    clearInterval(poll); cancelAnimationFrame(rafId);
+    lock?.release().catch(() => {});
     restore(); release(rp, v); v.remove(); audio.close();
     stream?.getTracks().forEach((t) => t.stop()); if (c) c.width = c.height = 0;
     recording = false;
