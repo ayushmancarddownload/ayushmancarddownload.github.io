@@ -18,44 +18,67 @@ const FEED_HLS = {
 };
 const REC_HLS = { startLevel: -1, maxBufferLength: MAX_SEC + 2, maxMaxBufferLength: MAX_SEC + 5, backBufferLength: 0, maxBufferSize: 30e6 };
 
-// hls.js ko ek hi baar import karke cache karein taaki har video par delay na ho
 let hlsPromise = null;
 const getHls = () => (hlsPromise ||= import('hls.js').then((m) => m.default));
 
-// Sirf video cards par feed-banner ko video ke andar bottom par overlay karein (photo cards par nahi)
+// Video UI + Loading + Overlay CSS (sirf video cards aur download popup ke liye)
 if (typeof document !== 'undefined' && !document.getElementById('videoBannerOverlayCss')) {
   document.head.insertAdjacentHTML(
     'beforeend',
-    '<style id="videoBannerOverlayCss">.poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;}</style>'
+    `<style id="videoBannerOverlayCss">
+      .poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;z-index:25;}
+      .vid-loader{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;background:linear-gradient(110deg,#18181b 8%,#27272a 18%,#18181b 33%);background-size:200% 100%;animation:vidShim 1.3s linear infinite;}
+      .is-vloading .vid-loader{display:flex;}
+      .vid-spin{width:38px;height:38px;border:3.5px solid rgba(255,255,255,.22);border-top-color:#f43f5e;border-radius:50%;animation:vidSpin .8s linear infinite;}
+      .vid-pause-badge{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;pointer-events:none;background:rgba(0,0,0,.22);}
+      .is-vpaused .vid-pause-badge{display:flex;}
+      .vid-pause-circle{width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;backdrop-filter:blur(4px);box-shadow:0 4px 16px rgba(0,0,0,.4);}
+      .vid-mute-btn{position:absolute;top:10px;right:10px;z-index:30;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.58);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.25);cursor:pointer;transition:transform .15s;}
+      .vid-mute-btn:active{transform:scale(.9);}
+      .v-spin{width:36px;height:36px;margin:0 auto;border:3.5px solid #ffe4e6;border-top-color:#e11d48;border-radius:50%;animation:vidSpin .8s linear infinite;}
+      .v-bar-wrap{width:100%;height:8px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:8px 0 4px;}
+      .v-bar{height:100%;background:linear-gradient(90deg,#f59e0b,#e11d48);border-radius:99px;transition:width .25s ease;}
+      @keyframes vidSpin{to{transform:rotate(360deg);}}
+      @keyframes vidShim{to{background-position-x:-200%;}}
+    </style>`
   );
 }
 
-// Default awaaz ON (user tap karke mute kare to mute rahega)
+// Default awaaz ON
 let soundOn = true;
 
+function syncMuteIcons() {
+  document.querySelectorAll('.vid-mute-btn i').forEach((icon) => {
+    icon.className = soundOn ? 'fas fa-volume-up' : 'fas fa-volume-mute';
+  });
+}
+
 async function playSmart(v) {
-  if (!v.dataset.visible || recording) return;
+  if (!v.dataset.visible || v.dataset.manualPause === '1' || recording) return;
   v.muted = !soundOn;
   try {
     await v.play();
+    v.closest('.poster-capture-area')?.classList.remove('is-vpaused');
   } catch {
-    // Agar browser ne bina interaction ke unmuted autoplay roka ho, to muted play chalao (video ruke nahi)
     if (!v.muted) {
       v.muted = true;
-      await v.play().catch(() => {});
+      try {
+        await v.play();
+        v.closest('.poster-capture-area')?.classList.remove('is-vpaused');
+      } catch {}
     }
   }
 }
 
-// User ke pehle kisi bhi tap par agar video browser-policy ki wajah se mute thi to awaaz chalu kar do
+// User ke pehle kisi bhi tap par agar browser ne awaaz roki thi to unmute kar do
 if (typeof document !== 'undefined') {
   document.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.target.closest('video.main-video')) return;
+      if (e.target.closest('video.main-video, .vid-mute-btn')) return;
       if (soundOn) {
         const vis = document.querySelector('video.main-video[data-visible="1"]');
-        if (vis && vis.muted) {
+        if (vis && vis.muted && vis.dataset.manualPause !== '1') {
           vis.muted = false;
           vis.play().catch(() => {});
         }
@@ -100,12 +123,21 @@ const BTN = 'class="w-10 h-10 flex items-center justify-center"';
 export function videoCard(index, url, category, attr) {
   return `<div class="poster-card-wrapper ig relative">
     <div class="ig-head"><span class="ig-ring"><img src="/logo.png" alt=""></span><div><b>postbnao</b><small>${attr(category)}</small></div></div>
-    <div id="print-area-${index}" class="poster-capture-area relative w-full bg-black" data-url="${attr(url)}">
-      <div class="vid-loader img-loader"><div class="cute-emoji">🎬</div><div class="cute-dots"><span></span><span></span><span></span></div><div class="cute-text">Video load ho rahi hai...</div></div>
-      <video class="main-video" crossorigin="anonymous" loop playsinline preload="auto" style="display:block;width:100%"></video>
+    <div id="print-area-${index}" class="poster-capture-area is-vloading relative w-full bg-black" data-url="${attr(url)}">
+      <div class="vid-loader">
+        <div class="vid-spin"></div>
+        <span style="color:#fff;font-size:12px;font-weight:700;opacity:.9">Video load ho rahi hai…</span>
+      </div>
+      <div class="vid-pause-badge">
+        <div class="vid-pause-circle"><i class="fas fa-play" style="margin-left:3px"></i></div>
+      </div>
+      <button type="button" class="vid-mute-btn" aria-label="Mute / Unmute">
+        <i class="${soundOn ? 'fas fa-volume-up' : 'fas fa-volume-mute'}"></i>
+      </button>
+      <video class="main-video" crossorigin="anonymous" loop playsinline preload="auto" style="display:block;width:100%;cursor:pointer"></video>
     </div>
     <div class="action-bar flex items-center justify-between p-3 bg-white">
-      <div class="text-xs font-bold">🔊 Video (tap = mute/unmute)</div>
+      <div class="text-xs font-bold">🎬 Video (tap = play/pause)</div>
       <div class="flex gap-2">
         <button aria-label="WhatsApp par share" onclick="makeVideo('print-area-${index}', true)" class="bg-[#25D366] text-white rounded-full shadow-sm w-9 h-9 flex items-center justify-center" style="background:#25D366;color:#fff"><i class="fab fa-whatsapp"></i></button>
         <button ${BTN} aria-label="Video download" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
@@ -120,9 +152,10 @@ let recording = false, nearIo;
 function load(v) {
   if (recording || players.has(v) || !v.isConnected) return;
   const card = v.closest('.poster-capture-area'), p = {};
+  card?.classList.add('is-vloading');
   players.set(v, p);
   attach(p, v, card.dataset.url, FEED_HLS, () => {
-    card.querySelector('.vid-loader')?.remove();
+    card?.classList.remove('is-vloading');
     if (!card.querySelector('.video-fail')) card.insertAdjacentHTML('afterbegin', '<p class="video-fail p-3 text-xs text-center text-white">Ye video load nahi hui (link band ya site ne roka hai)</p>');
   }, v.dataset.proxy === '1');
 }
@@ -132,38 +165,65 @@ function unload(v) {
 }
 
 const io = new IntersectionObserver((es) => es.forEach((e) => {
+  const v = e.target;
+  const card = v.closest('.poster-capture-area');
   if (e.isIntersecting) {
-    e.target.dataset.visible = '1';
-    load(e.target);
-    playSmart(e.target);
+    v.dataset.visible = '1';
+    load(v);
+    playSmart(v);
   } else {
-    delete e.target.dataset.visible;
-    e.target.muted = true;
-    e.target.pause();
+    delete v.dataset.visible;
+    delete v.dataset.manualPause;
+    card?.classList.remove('is-vpaused');
+    v.muted = true;
+    v.pause();
   }
 }), { threshold: 0.45 });
 
 function setup() {
   players.forEach((_, v) => { if (!v.isConnected) unload(v); });
   const list = document.querySelectorAll('video.main-video:not([data-on])');
-  if (list.length) getHls().catch(() => {}); // hls.js turant preload kar lo
+  if (list.length) getHls().catch(() => {});
   list.forEach((v) => {
     v.dataset.on = '1';
     v.style.aspectRatio = '4 / 5';
     const card = v.closest('.poster-capture-area');
-    const hideLoader = () => { const l = card?.querySelector('.vid-loader'); if (l) l.style.display = 'none'; };
+    const muteBtn = card?.querySelector('.vid-mute-btn');
+    const setLoading = (on) => card?.classList.toggle('is-vloading', on);
 
+    // Speaker icon button -> Sirf mute/unmute toggle
+    if (muteBtn) {
+      muteBtn.onclick = (e) => {
+        e.stopPropagation();
+        soundOn = !soundOn;
+        v.muted = !soundOn;
+        syncMuteIcons();
+        if (v.paused && v.dataset.manualPause !== '1') playSmart(v);
+      };
+    }
+
+    // Video par tap -> Pause / Play toggle
     v.onclick = () => {
-      v.muted = !v.muted;
-      soundOn = !v.muted;
-      if (v.paused) playSmart(v);
+      if (v.paused) {
+        delete v.dataset.manualPause;
+        card?.classList.remove('is-vpaused');
+        playSmart(v);
+      } else {
+        v.dataset.manualPause = '1';
+        v.pause();
+        card?.classList.add('is-vpaused');
+      }
     };
-    v.addEventListener('loadedmetadata', () => { if (v.videoWidth) v.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`; });
-    v.addEventListener('loadeddata', hideLoader);
-    v.addEventListener('playing', hideLoader);
-    v.addEventListener('canplay', () => { hideLoader(); playSmart(v); });
 
-    // Agle 1-2 videos pehle se background me ready rakho (1200px margin)
+    v.addEventListener('loadedmetadata', () => { if (v.videoWidth) v.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`; });
+    v.addEventListener('loadstart', () => setLoading(true));
+    v.addEventListener('waiting', () => { if (!v.paused) setLoading(true); });
+    v.addEventListener('stalled', () => { if (!v.paused && v.readyState < 3) setLoading(true); });
+    v.addEventListener('loadeddata', () => setLoading(false));
+    v.addEventListener('playing', () => { setLoading(false); card?.classList.remove('is-vpaused'); });
+    v.addEventListener('canplay', () => { setLoading(false); playSmart(v); });
+
+    // Agle 1-2 videos background me ready rakho
     nearIo ||= new IntersectionObserver((es) => es.forEach((e) => {
       const t = e.target;
       if (e.isIntersecting) { t.dataset.near = '1'; load(t); } else { delete t.dataset.near; unload(t); }
@@ -184,7 +244,10 @@ function setup() {
 new MutationObserver(setup).observe(document.body, { childList: true, subtree: true });
 setTimeout(setup);
 
-function showResult(file, forShare, box, msg) {
+function showResult(file, forShare, box, msg, bar, sub) {
+  if (bar) bar.style.width = '100%';
+  if (sub) sub.textContent = '100% Complete!';
+  box.querySelector('.v-spin')?.remove();
   msg.textContent = 'Video taiyaar hai!';
   const save = () => {
     const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name;
@@ -208,15 +271,43 @@ window.makeVideo = async (id, forShare = false) => {
   const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
   if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
   const audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-  document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><button class="no">Cancel</button></div></div>');
-  const box = document.getElementById('upsell'), msg = document.getElementById('vMsg');
-  let cancelled = false, restore = () => {}, abort = () => {}, stream, c, lock, rafId = 0, poll = 0;
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="upsell">
+      <div>
+        <div class="v-spin"></div>
+        <p id="vMsg" style="font-weight:700;margin:8px 0 4px">Video taiyaar ho raha hai… 5%</p>
+        <div class="v-bar-wrap"><div id="vBar" class="v-bar" style="width:5%"></div></div>
+        <p id="vSub" style="font-size:11px;color:#666;margin:4px 0 10px">Video file load ho rahi hai, screen band na karein…</p>
+        <button class="no">Cancel</button>
+      </div>
+    </div>
+  `);
+  const box = document.getElementById('upsell');
+  const msg = document.getElementById('vMsg');
+  const bar = document.getElementById('vBar');
+  const sub = document.getElementById('vSub');
+
+  let cancelled = false, restore = () => {}, abort = () => {}, stream, c, lock, rafId = 0, poll = 0, trickle = 0;
+  let realPct = 5;
+  const setProgress = (pct, label) => {
+    realPct = Math.max(realPct, Math.min(99, Math.round(pct)));
+    msg.textContent = `Video ban raha hai… ${realPct}%`;
+    bar.style.width = `${realPct}%`;
+    if (label) sub.textContent = label;
+  };
+  // Jab shuruat me metadata load ho raha ho (4-15%) to user ko atka hua na lage
+  trickle = setInterval(() => {
+    if (cancelled || realPct >= 18) return;
+    realPct += 1;
+    msg.textContent = `Video taiyaar ho raha hai… ${realPct}%`;
+    bar.style.width = `${realPct}%`;
+  }, 600);
+
   const v = document.createElement('video');
   const rp = {};
   box.querySelector('.no').onclick = () => { cancelled = true; v.pause(); abort(); box.remove(); };
   const viaP = shown.dataset.proxy === '1';
 
-  // Video ka exact WhatsApp/Insta aspect ratio rakhein aur profile banner ko bottom par overlay karein
   const layout = (vw, vhSrc) => {
     const maxW = (navigator.deviceMemory || 8) <= 4 ? 600 : 720;
     const tall = vhSrc / vw;
@@ -239,19 +330,26 @@ window.makeVideo = async (id, forShare = false) => {
     return { W, H, vh, top, art };
   };
 
-  const finish = (file) => showResult(file, forShare, box, msg);
+  const finish = (file) => {
+    clearInterval(trickle);
+    showResult(file, forShare, box, msg, bar, sub);
+  };
+
   recording = true;
   [...players.keys()].forEach(unload);
   try {
     navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
-    // 1) Fast WebCodecs + auto software-decoder fallback
+    // 1) Fast WebCodecs
     if (window.VideoEncoder) {
       try {
         const { renderVideo } = await import('./render.js');
         const url = card.dataset.url;
         const blob = await renderVideo({
           src: viaP ? viaProxy(url) : url, maxSec: MAX_SEC, layout,
-          onProgress: (p) => (msg.textContent = `Video ban raha hai… ${Math.max(1, Math.min(99, Math.round(p * 100)))}%`),
+          onProgress: (p) => {
+            const pct = Math.max(5, Math.min(99, Math.round(p * 100)));
+            setProgress(pct, pct < 15 ? 'Video stream load ho raha hai…' : 'Frames process ho rahe hain…');
+          },
           onCancel: (fn) => (abort = fn),
         });
         if (blob && !cancelled) {
@@ -262,6 +360,8 @@ window.makeVideo = async (id, forShare = false) => {
         console.warn('Fast video nahi bani, recording se bana rahe hain:', e.message || e);
         if (cancelled) return;
         abort = () => {};
+        realPct = 5;
+        setProgress(5, 'Video download karke record kiya ja raha hai…');
       }
     }
     // 2) Fallback: Smooth MediaRecorder
@@ -292,7 +392,7 @@ window.makeVideo = async (id, forShare = false) => {
     while (!live && !cancelled && performance.now() - t0 < 25000) {
       const got = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - start : 0;
       if (got >= len - 0.5) break;
-      msg.textContent = `Video download ho rahi hai… ${Math.max(0, Math.round((got / len) * 100))}%`;
+      setProgress(Math.round((got / len) * 35), 'Video download ho rahi hai…');
       await new Promise((ok) => setTimeout(ok, 150));
     }
     if (cancelled) return;
@@ -338,7 +438,7 @@ window.makeVideo = async (id, forShare = false) => {
         const finished = cancelled || v.ended || got >= len - 0.1 || (idle > 350 && got >= len * 0.90);
         if (finished) return endNow();
         if (idle >= 20000) return endNow(new Error('video beech me ruk gayi, internet check karke dobara try karein'));
-        msg.textContent = `Video ban raha hai… ${Math.max(0, Math.min(99, Math.round((got / len) * 100)))}%`;
+        setProgress(35 + Math.round((got / len) * 64), 'Banner ke saath video ban rahi hai…');
       }, 60);
     });
 
@@ -351,9 +451,12 @@ window.makeVideo = async (id, forShare = false) => {
     const file = new File(parts, `postbnao-${Date.now()}.${mime.split('/')[1] || 'mp4'}`, { type: mime });
     finish(file);
   } catch (e) {
+    clearInterval(trickle);
+    box.querySelector('.v-spin')?.remove();
     msg.textContent = 'Video nahi ban paya: ' + e.message;
+    sub.textContent = '';
   } finally {
-    clearInterval(poll); cancelAnimationFrame(rafId); v.onended = null;
+    clearInterval(trickle); clearInterval(poll); cancelAnimationFrame(rafId); v.onended = null;
     lock?.release().catch(() => {});
     restore(); release(rp, v); v.remove(); audio.close();
     stream?.getTracks().forEach((t) => t.stop()); if (c) c.width = c.height = 0;
