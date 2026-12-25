@@ -1,5 +1,6 @@
 import { HLS_PROXY_URL } from '../config.js';
 
+// Video poster: profile banner sirf video ke bottom par overlay hota hai (photos par nahi)
 export const isVideo = (u) => /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(u);
 const MAX_SEC = 30;
 
@@ -7,6 +8,14 @@ const viaProxy = (url) => `${HLS_PROXY_URL.replace(/\/+$/, '')}/?url=${encodeURI
 
 const FEED_HLS = { startLevel: -1, capLevelToPlayerSize: true, maxBufferLength: 8, maxMaxBufferLength: 12, backBufferLength: 0, maxBufferSize: 10e6 };
 const REC_HLS = { startLevel: -1, maxBufferLength: MAX_SEC + 2, maxMaxBufferLength: MAX_SEC + 5, backBufferLength: 0, maxBufferSize: 30e6 };
+
+// Sirf video cards par feed-banner ko video ke andar bottom par overlay karein (photo cards par nahi)
+if (typeof document !== 'undefined' && !document.getElementById('videoBannerOverlayCss')) {
+  document.head.insertAdjacentHTML(
+    'beforeend',
+    '<style id="videoBannerOverlayCss">.poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;}</style>'
+  );
+}
 
 async function attach(p, v, url, config, onFail, useProxy = false) {
   const src = useProxy ? viaProxy(url) : url;
@@ -85,7 +94,18 @@ function setup() {
       if (e.isIntersecting) { t.dataset.near = '1'; load(t); } else { delete t.dataset.near; unload(t); }
     }), { root: document.getElementById('mainContent'), rootMargin: '250px 0px' });
     nearIo.observe(v); io.observe(v);
-    window.__addBanner?.(v.closest('.poster-capture-area'));
+
+    const card = v.closest('.poster-capture-area');
+    window.__addBanner?.(card);
+    // Purane browsers (bina :has() support) ke liye bhi sirf video card ka banner bottom par overlay
+    const bn = card?.querySelector('canvas.feed-banner');
+    if (bn) {
+      bn.style.position = 'absolute';
+      bn.style.left = '0';
+      bn.style.right = '0';
+      bn.style.bottom = '0';
+      bn.style.marginTop = '0';
+    }
   });
 }
 new MutationObserver(setup).observe(document.body, { childList: true, subtree: true });
@@ -115,25 +135,37 @@ window.makeVideo = async (id, forShare = false) => {
   const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
   if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
   const audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-  document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><small id="vDbg" style="display:block;font-size:11px;color:#555;margin:6px 0;word-break:break-word"></small><button class="no">Cancel</button></div></div>');
-  const box = document.getElementById('upsell'), msg = document.getElementById('vMsg'), dbg = document.getElementById('vDbg');
+  document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><button class="no">Cancel</button></div></div>');
+  const box = document.getElementById('upsell'), msg = document.getElementById('vMsg');
   let cancelled = false, restore = () => {}, abort = () => {}, stream, c, lock, rafId = 0, poll = 0;
   const v = document.createElement('video');
   const rp = {};
   box.querySelector('.no').onclick = () => { cancelled = true; v.pause(); abort(); box.remove(); };
-  const a = shown.getBoundingClientRect(), b = banner.getBoundingClientRect(), viaP = shown.dataset.proxy === '1';
+  const viaP = shown.dataset.proxy === '1';
+
+  // Video ka exact WhatsApp/Insta aspect ratio rakhein aur profile banner ko bottom par overlay karein
   const layout = (vw, vhSrc) => {
-    const aw = a.width || 360;
     const maxW = (navigator.deviceMemory || 8) <= 4 ? 600 : 720;
-    const tall = vhSrc / vw, extra = (b.height - (a.bottom - b.top)) / aw;
-    const W = Math.round(Math.min(maxW, Math.sqrt(1.2e6 / (tall + extra)))) & ~1, k = W / aw;
-    const vh = Math.round(W * tall), top = Math.round(vh - (a.bottom - b.top) * k), bh = Math.round(b.height * k);
+    const tall = vhSrc / vw;
+    const W = Math.round(Math.min(maxW, Math.sqrt(1.2e6 / tall))) & ~1;
+    const H = Math.round(W * tall) & ~1;
+    const vh = H;
+
     const hi = window.__bannerHiRes?.(card);
+    const rawBh = Math.round(W * (banner.height / banner.width));
+    const bh = Math.min(rawBh, Math.round(H * 0.45));
+    const bw = bh < rawBh ? Math.round(bh * (banner.width / banner.height)) : W;
+
     const art = document.createElement('canvas'); art.width = W; art.height = bh;
-    const ax = art.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(banner, 0, 0, W, bh);
+    const ax = art.getContext('2d');
+    ax.imageSmoothingQuality = 'high';
+    ax.drawImage(banner, (W - bw) / 2, 0, bw, bh);
     hi?.();
-    return { W, H: (top + bh) & ~1, vh, top, art };
+
+    const top = Math.max(0, H - bh);
+    return { W, H, vh, top, art };
   };
+
   const finish = (file) => showResult(file, forShare, box, msg);
   recording = true;
   [...players.keys()].forEach(unload);
@@ -150,20 +182,16 @@ window.makeVideo = async (id, forShare = false) => {
           onCancel: (fn) => (abort = fn),
         });
         if (blob && !cancelled) {
-          dbg.textContent = 'MODE: Fast WebCodecs | ' + (window.__vInfo || '');
           finish(new File([blob], `postbnao-${Date.now()}.mp4`, { type: 'video/mp4' }));
         }
         return;
       } catch (e) {
         console.warn('Fast video nahi bani, recording se bana rahe hain:', e.message || e);
-        dbg.textContent = 'MODE: MediaRecorder | Reason: ' + (e.message || e);
         if (cancelled) return;
         abort = () => {};
       }
-    } else {
-      dbg.textContent = 'MODE: MediaRecorder | Reason: No VideoEncoder';
     }
-    // 2) Fallback: Smooth MediaRecorder (full pre-buffer + RAF + bina rec.pause ke)
+    // 2) Fallback: Smooth MediaRecorder
     v.crossOrigin = 'anonymous'; v.playsInline = true; v.preload = 'auto';
     v.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:320px;opacity:.01;pointer-events:none;z-index:990';
     document.body.appendChild(v);
@@ -187,7 +215,6 @@ window.makeVideo = async (id, forShare = false) => {
     const draw = () => { x.drawImage(v, 0, 0, W, vh); x.drawImage(art, 0, top); };
     const start = v.currentTime, len = Math.min(v.duration - start || MAX_SEC, MAX_SEC);
 
-    // Poora clip pehle buffer karo taaki beech me bilkul na ruke
     const t0 = performance.now(), live = !isFinite(v.duration);
     while (!live && !cancelled && performance.now() - t0 < 25000) {
       const got = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - start : 0;
@@ -197,7 +224,6 @@ window.makeVideo = async (id, forShare = false) => {
     }
     if (cancelled) return;
 
-    // Play shuru hone aur pehle frame chalne ka wait -> FIR recorder start (start stutter khatam)
     await v.play();
     await new Promise((ok) => {
       const tEnd = performance.now() + 250;
@@ -249,7 +275,6 @@ window.makeVideo = async (id, forShare = false) => {
     v.pause();
     if (cancelled) return;
     const mime = (type || rec.mimeType || 'video/mp4').split(';')[0];
-    dbg.textContent += ' | mime=' + (type || rec.mimeType);
     const file = new File(parts, `postbnao-${Date.now()}.${mime.split('/')[1] || 'mp4'}`, { type: mime });
     finish(file);
   } catch (e) {
