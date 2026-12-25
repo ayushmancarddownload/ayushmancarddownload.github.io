@@ -1,12 +1,13 @@
 import { HLS_PROXY_URL } from '../config.js';
+import { cycleFeedBanner } from './banner.js';
 
 // Video poster: profile banner sirf video ke bottom par overlay hota hai (photos par nahi)
 export const isVideo = (u) => /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(u);
 const MAX_SEC = 30;
 
 const viaProxy = (url) => `${HLS_PROXY_URL.replace(/\/+$/, '')}/?url=${encodeURIComponent(url)}`;
+const isPC = () => window.matchMedia('(min-width: 768px) and (hover: hover)').matches;
 
-// Fast start: chhota initial buffer (4s) aur fast level se turant play, fir auto HD upgrade
 const FEED_HLS = {
   startLevel: 0,
   capLevelToPlayerSize: true,
@@ -21,7 +22,7 @@ const REC_HLS = { startLevel: -1, maxBufferLength: MAX_SEC + 2, maxMaxBufferLeng
 let hlsPromise = null;
 const getHls = () => (hlsPromise ||= import('hls.js').then((m) => m.default));
 
-// Video UI + Loading + Overlay CSS (sirf video cards aur download popup ke liye)
+// Video UI + Loading + Overlay + Double-tap Heart + Progress Bar CSS
 if (typeof document !== 'undefined' && !document.getElementById('videoBannerOverlayCss')) {
   document.head.insertAdjacentHTML(
     'beforeend',
@@ -35,16 +36,71 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
       .vid-pause-circle{width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;backdrop-filter:blur(4px);box-shadow:0 4px 16px rgba(0,0,0,.4);}
       .vid-mute-btn{position:absolute;top:10px;right:10px;z-index:30;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.58);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.25);cursor:pointer;transition:transform .15s;}
       .vid-mute-btn:active{transform:scale(.9);}
+      .vid-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.22);z-index:28;pointer-events:none;}
+      .vid-prog-fill{height:100%;width:0%;background:linear-gradient(90deg,#f97316,#ec4899);transition:width .12s linear;}
+      .vid-heart-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0);z-index:35;font-size:74px;color:#f43f5e;pointer-events:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.45));opacity:0;}
+      .vid-heart-pop.show{animation:vidHeart .75s cubic-bezier(.17,.89,.32,1.28) forwards;}
       .v-spin{width:36px;height:36px;margin:0 auto;border:3.5px solid #ffe4e6;border-top-color:#e11d48;border-radius:50%;animation:vidSpin .8s linear infinite;}
       .v-bar-wrap{width:100%;height:8px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:8px 0 4px;}
       .v-bar{height:100%;background:linear-gradient(90deg,#f59e0b,#e11d48);border-radius:99px;transition:width .25s ease;}
       @keyframes vidSpin{to{transform:rotate(360deg);}}
       @keyframes vidShim{to{background-position-x:-200%;}}
+      @keyframes vidHeart{0%{transform:translate(-50%,-50%) scale(.2);opacity:0;}28%{transform:translate(-50%,-50%) scale(1.15);opacity:1;}65%{transform:translate(-50%,-50%) scale(.95);opacity:1;}100%{transform:translate(-50%,-50%) scale(1.35);opacity:0;}}
     </style>`
   );
 }
 
-// Default awaaz ON
+// ===== 1. Banner Style Switch + Prepared Video Cache =====
+const videoCache = new Map();
+
+function getCacheKey(id, card) {
+  const u = window.__postyUser?.();
+  const userSig = u ? `${u.name}|${u.extra}|${u.contact}|${(u.pic || '').slice(0, 40)}` : '';
+  return `${id}|${card.dataset.bn || ''}|${card.dataset.mirror || ''}|${window.__postyIsPro?.() ? '1' : '0'}|${userSig}`;
+}
+function saveToCache(key, file) {
+  videoCache.delete(key);
+  videoCache.set(key, file);
+  if (videoCache.size > 3) {
+    const oldest = videoCache.keys().next().value;
+    videoCache.delete(oldest);
+  }
+}
+
+window.switchVideoBanner = (id, dir = 'next') => {
+  const card = document.getElementById(id);
+  if (card) cycleFeedBanner(card, dir);
+};
+
+// ===== 2. Save / Favorites Helpers =====
+function getFavs() {
+  try { return JSON.parse(localStorage.getItem('postyFavorites') || '[]'); } catch { return []; }
+}
+function isFav(url) {
+  return getFavs().some((x) => (typeof x === 'string' ? x === url : x?.url === url));
+}
+window.toggleVideoFav = (btn, url, category) => {
+  if (typeof window.toggleFavorite === 'function') {
+    window.toggleFavorite(url, btn, category);
+    return;
+  }
+  const list = getFavs();
+  const idx = list.findIndex((x) => (typeof x === 'string' ? x === url : x?.url === url));
+  let saved = false;
+  if (idx >= 0) {
+    list.splice(idx, 1);
+  } else {
+    const useObj = list.length > 0 && typeof list[0] === 'object' && list[0] !== null;
+    list.unshift(useObj ? { url, category } : url);
+    saved = true;
+  }
+  try { localStorage.setItem('postyFavorites', JSON.stringify(list)); } catch {}
+  btn.classList.toggle('text-rose-500', saved);
+  const icon = btn.querySelector('i');
+  if (icon) icon.className = saved ? 'fas fa-heart' : 'far fa-heart';
+};
+
+// ===== 3. Sound & Smart Playback =====
 let soundOn = true;
 
 function syncMuteIcons() {
@@ -55,6 +111,7 @@ function syncMuteIcons() {
 
 async function playSmart(v) {
   if (!v.dataset.visible || v.dataset.manualPause === '1' || recording) return;
+  if (isPC() && v.dataset.hovered !== '1') return;
   v.muted = !soundOn;
   try {
     await v.play();
@@ -70,7 +127,6 @@ async function playSmart(v) {
   }
 }
 
-// User ke pehle kisi bhi tap par agar browser ne awaaz roki thi to unmute kar do
 if (typeof document !== 'undefined') {
   document.addEventListener(
     'pointerdown',
@@ -118,12 +174,12 @@ function release(p, v) {
   v.muted = true;
   v.pause(); v.removeAttribute('src'); v.load();
 }
-const BTN = 'class="w-10 h-10 flex items-center justify-center"';
 
 export function videoCard(index, url, category, attr) {
+  const saved = isFav(url);
   return `<div class="poster-card-wrapper ig relative">
     <div class="ig-head"><span class="ig-ring"><img src="/logo.png" alt=""></span><div><b>postbnao</b><small>${attr(category)}</small></div></div>
-    <div id="print-area-${index}" class="poster-capture-area is-vloading relative w-full bg-black" data-url="${attr(url)}">
+    <div id="print-area-${index}" class="poster-capture-area is-vloading relative w-full bg-black" data-url="${attr(url)}" data-cat="${attr(category)}">
       <div class="vid-loader">
         <div class="vid-spin"></div>
         <span style="color:#fff;font-size:12px;font-weight:700;opacity:.9">Video load ho rahi hai…</span>
@@ -131,16 +187,26 @@ export function videoCard(index, url, category, attr) {
       <div class="vid-pause-badge">
         <div class="vid-pause-circle"><i class="fas fa-play" style="margin-left:3px"></i></div>
       </div>
+      <div class="vid-heart-pop"><i class="fas fa-heart"></i></div>
       <button type="button" class="vid-mute-btn" aria-label="Mute / Unmute">
         <i class="${soundOn ? 'fas fa-volume-up' : 'fas fa-volume-mute'}"></i>
       </button>
+      <button type="button" class="style-arrow left-2" aria-label="Previous style" onclick="event.stopPropagation();switchVideoBanner('print-area-${index}','prev')"><i class="fas fa-chevron-left text-xs"></i></button>
+      <button type="button" class="style-arrow right-2" aria-label="Next style" onclick="event.stopPropagation();switchVideoBanner('print-area-${index}','next')"><i class="fas fa-chevron-right text-xs"></i></button>
       <video class="main-video" crossorigin="anonymous" loop playsinline preload="auto" style="display:block;width:100%;cursor:pointer"></video>
+      <div class="vid-prog"><div class="vid-prog-fill"></div></div>
     </div>
     <div class="action-bar flex items-center justify-between p-3 bg-white">
-      <div class="text-xs font-bold">🎬 Video (tap = play/pause)</div>
-      <div class="flex gap-2">
+      <div class="text-xs font-bold truncate">🎬 Video</div>
+      <div class="flex items-center gap-1">
+        <button type="button" class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center" title="Banner Design Badlein" aria-label="Banner Design Badlein" onclick="switchVideoBanner('print-area-${index}','next')">
+          <i class="fas fa-palette text-sm"></i>
+        </button>
+        <button type="button" class="w-9 h-9 flex items-center justify-center save-vid-btn ${saved ? 'text-rose-500' : ''}" aria-label="Save video" onclick="toggleVideoFav(this, '${attr(url)}', '${attr(category)}')">
+          <i class="${saved ? 'fas' : 'far'} fa-heart"></i>
+        </button>
         <button aria-label="WhatsApp par share" onclick="makeVideo('print-area-${index}', true)" class="bg-[#25D366] text-white rounded-full shadow-sm w-9 h-9 flex items-center justify-center" style="background:#25D366;color:#fff"><i class="fab fa-whatsapp"></i></button>
-        <button ${BTN} aria-label="Video download" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
+        <button class="w-9 h-9 flex items-center justify-center" aria-label="Video download" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
       </div>
     </div>
   </div>`;
@@ -162,11 +228,22 @@ function load(v) {
 function unload(v) {
   const p = players.get(v);
   if (p) { players.delete(v); release(p, v); }
+  const fill = v.closest('.poster-capture-area')?.querySelector('.vid-prog-fill');
+  if (fill) fill.style.width = '0%';
 }
 
 const io = new IntersectionObserver((es) => es.forEach((e) => {
   const v = e.target;
   const card = v.closest('.poster-capture-area');
+  if (isPC()) {
+    if (!e.isIntersecting) {
+      delete v.dataset.visible;
+      delete v.dataset.hovered;
+      v.muted = true;
+      v.pause();
+    }
+    return;
+  }
   if (e.isIntersecting) {
     v.dataset.visible = '1';
     load(v);
@@ -188,10 +265,34 @@ function setup() {
     v.dataset.on = '1';
     v.style.aspectRatio = '4 / 5';
     const card = v.closest('.poster-capture-area');
+    const wrap = v.closest('.poster-card-wrapper');
     const muteBtn = card?.querySelector('.vid-mute-btn');
+    const progFill = card?.querySelector('.vid-prog-fill');
+    const heartEl = card?.querySelector('.vid-heart-pop');
     const setLoading = (on) => card?.classList.toggle('is-vloading', on);
 
-    // Speaker icon button -> Sirf mute/unmute toggle
+    // PC Hover-to-Play
+    if (wrap) {
+      wrap.addEventListener('mouseenter', () => {
+        if (!isPC()) return;
+        v.dataset.hovered = '1';
+        v.dataset.visible = '1';
+        delete v.dataset.manualPause;
+        load(v);
+        playSmart(v);
+      });
+      wrap.addEventListener('mouseleave', () => {
+        if (!isPC()) return;
+        delete v.dataset.hovered;
+        delete v.dataset.visible;
+        delete v.dataset.manualPause;
+        card?.classList.remove('is-vpaused');
+        v.muted = true;
+        v.pause();
+      });
+    }
+
+    // Speaker icon -> Mute/Unmute toggle
     if (muteBtn) {
       muteBtn.onclick = (e) => {
         e.stopPropagation();
@@ -202,17 +303,38 @@ function setup() {
       };
     }
 
-    // Video par tap -> Pause / Play toggle
+    // Single tap -> Pause/Play | Double tap -> Save + Heart Pop Animation
+    let tapTimer = 0, lastTap = 0;
     v.onclick = () => {
-      if (v.paused) {
-        delete v.dataset.manualPause;
-        card?.classList.remove('is-vpaused');
-        playSmart(v);
-      } else {
-        v.dataset.manualPause = '1';
-        v.pause();
-        card?.classList.add('is-vpaused');
+      const now = performance.now();
+      if (now - lastTap < 270) {
+        clearTimeout(tapTimer);
+        lastTap = 0;
+        const favBtn = wrap?.querySelector('.save-vid-btn');
+        if (favBtn && !isFav(card.dataset.url)) {
+          window.toggleVideoFav(favBtn, card.dataset.url, card.dataset.cat || 'Video');
+        }
+        if (heartEl) {
+          heartEl.classList.remove('show');
+          void heartEl.offsetWidth;
+          heartEl.classList.add('show');
+        }
+        return;
       }
+      lastTap = now;
+      tapTimer = setTimeout(() => {
+        if (v.paused) {
+          delete v.dataset.manualPause;
+          v.dataset.visible = '1';
+          if (isPC()) v.dataset.hovered = '1';
+          card?.classList.remove('is-vpaused');
+          playSmart(v);
+        } else {
+          v.dataset.manualPause = '1';
+          v.pause();
+          card?.classList.add('is-vpaused');
+        }
+      }, 240);
     };
 
     v.addEventListener('loadedmetadata', () => { if (v.videoWidth) v.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`; });
@@ -221,9 +343,16 @@ function setup() {
     v.addEventListener('stalled', () => { if (!v.paused && v.readyState < 3) setLoading(true); });
     v.addEventListener('loadeddata', () => setLoading(false));
     v.addEventListener('playing', () => { setLoading(false); card?.classList.remove('is-vpaused'); });
-    v.addEventListener('canplay', () => { setLoading(false); playSmart(v); });
+    v.addEventListener('canplay', () => {
+      setLoading(false);
+      if (!isPC() || v.dataset.hovered === '1') playSmart(v);
+    });
+    v.addEventListener('timeupdate', () => {
+      if (progFill && v.duration) {
+        progFill.style.width = `${Math.min(100, (v.currentTime / v.duration) * 100)}%`;
+      }
+    });
 
-    // Agle 1-2 videos background me ready rakho
     nearIo ||= new IntersectionObserver((es) => es.forEach((e) => {
       const t = e.target;
       if (e.isIntersecting) { t.dataset.near = '1'; load(t); } else { delete t.dataset.near; unload(t); }
@@ -270,6 +399,27 @@ window.makeVideo = async (id, forShare = false) => {
   if (recording || window.blockProDesign?.(id)) return;
   const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
   if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
+
+  // Instant Cache Check: agar yahi video + banner pehle ban chuka hai to 0 sec me do!
+  const cacheKey = getCacheKey(id, card);
+  const cachedFile = videoCache.get(cacheKey);
+  if (cachedFile) {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div id="upsell">
+        <div>
+          <p id="vMsg" style="font-weight:700;margin:4px 0">Video taiyaar hai!</p>
+          <div class="v-bar-wrap"><div id="vBar" class="v-bar" style="width:100%"></div></div>
+          <p id="vSub" style="font-size:11px;color:#10b981;font-weight:700;margin:4px 0 10px">Instant Cache ⚡</p>
+          <button class="no">Band karein</button>
+        </div>
+      </div>
+    `);
+    const box = document.getElementById('upsell');
+    box.querySelector('.no').onclick = () => box.remove();
+    showResult(cachedFile, forShare, box, document.getElementById('vMsg'), document.getElementById('vBar'), document.getElementById('vSub'));
+    return;
+  }
+
   const audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
   document.body.insertAdjacentHTML('beforeend', `
     <div id="upsell">
@@ -295,7 +445,6 @@ window.makeVideo = async (id, forShare = false) => {
     bar.style.width = `${realPct}%`;
     if (label) sub.textContent = label;
   };
-  // Jab shuruat me metadata load ho raha ho (4-15%) to user ko atka hua na lage
   trickle = setInterval(() => {
     if (cancelled || realPct >= 18) return;
     realPct += 1;
@@ -332,6 +481,7 @@ window.makeVideo = async (id, forShare = false) => {
 
   const finish = (file) => {
     clearInterval(trickle);
+    saveToCache(cacheKey, file);
     showResult(file, forShare, box, msg, bar, sub);
   };
 
@@ -339,7 +489,6 @@ window.makeVideo = async (id, forShare = false) => {
   [...players.keys()].forEach(unload);
   try {
     navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
-    // 1) Fast WebCodecs
     if (window.VideoEncoder) {
       try {
         const { renderVideo } = await import('./render.js');
@@ -364,7 +513,6 @@ window.makeVideo = async (id, forShare = false) => {
         setProgress(5, 'Video download karke record kiya ja raha hai…');
       }
     }
-    // 2) Fallback: Smooth MediaRecorder
     v.crossOrigin = 'anonymous'; v.playsInline = true; v.preload = 'auto';
     v.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:320px;opacity:.01;pointer-events:none;z-index:990';
     document.body.appendChild(v);
