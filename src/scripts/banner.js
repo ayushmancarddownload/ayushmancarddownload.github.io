@@ -1,7 +1,19 @@
-// Top par import jodein:
 import { exportVideoPoster } from './videoExport.js';
 
-// Aapka downloadPoster function:
+// ===== Limits / Feed ke liye zaroori variables =====
+export const LAYOUTS = ['curve', 'center', 'old', 'classic', 'overlay', 'pill', 'glass'];
+export const STYLES = ['normal', 'bold', 'stylish', 'modern'];
+export const feedData = [];
+
+export function paint() {
+  // Banner / Card redraw logic (agar aapka custom paint function hai to yahan rahega)
+}
+
+export function drawFeed() {
+  // Feed render logic
+}
+
+// ===== Fixed Download Poster Function (Video + Image) =====
 window.downloadPoster = async function(scale = 2, btn = null) {
   const originalBtnText = btn ? btn.innerHTML : '';
   if (btn) {
@@ -11,14 +23,12 @@ window.downloadPoster = async function(scale = 2, btn = null) {
 
   try {
     const captureArea = document.getElementById('captureArea');
-    const modalImage = document.getElementById('modalImage');
     const profileOverlay = document.getElementById('profileOverlay');
     
-    // Check karein kya ye video poster hai (ya video tag captureArea me maujood hai)
-    let videoEl = captureArea.querySelector('video');
+    // Check karein kya video poster hai
+    const videoEl = captureArea ? captureArea.querySelector('video') : null;
 
     if (videoEl && videoEl.tagName === 'VIDEO') {
-      // ===== VIDEO POSTER DOWNLOAD LOGIC =====
       if (btn) btn.innerHTML = '<i class="fas fa-spinner animate-spin mr-1"></i> 0%';
 
       const videoBlob = await exportVideoPoster({
@@ -29,7 +39,6 @@ window.downloadPoster = async function(scale = 2, btn = null) {
         }
       });
 
-      // Video Download trigger karein
       const url = URL.createObjectURL(videoBlob);
       const a = document.createElement('a');
       a.href = url;
@@ -40,8 +49,8 @@ window.downloadPoster = async function(scale = 2, btn = null) {
       setTimeout(() => URL.revokeObjectURL(url), 2000);
 
     } else {
-      // ===== NORMAL PHOTO POSTER DOWNLOAD LOGIC (Purana html2canvas) =====
-      await window.loadLib('html2canvas');
+      // Normal Photo poster
+      if (window.loadLib) await window.loadLib('html2canvas');
       const canvas = await html2canvas(captureArea, {
         scale: scale,
         useCORS: true,
@@ -57,7 +66,6 @@ window.downloadPoster = async function(scale = 2, btn = null) {
       document.body.removeChild(a);
     }
 
-    // Modal band karein
     if (typeof window.togglePanel === 'function') {
       window.togglePanel('qualityPopup');
     }
