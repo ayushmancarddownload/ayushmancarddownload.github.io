@@ -54,7 +54,7 @@ const localFonts = getLocalFonts();
       </div>
     </div>
 
-    <!-- PRO STYLE PANEL: Text Color, Photo Frame Ring & Card Layouts -->
+    <!-- PRO STYLE PANEL -->
     <div id="proStylePanel" class="hidden overlay-panel-top glass-panel-aesthetic p-4 rounded-3xl shadow-2xl">
       <h4 class="text-[10px] font-bold mb-3 flex justify-between uppercase tracking-wider text-emerald-600">
         Pro Styles ✨ <span onclick="togglePanel('proStylePanel')" class="text-emerald-300 cursor-pointer italic">✕</span>
@@ -120,10 +120,22 @@ const localFonts = getLocalFonts();
       </div>
     </div>
 
-    <!-- Capture Area -->
+    <!-- Capture Area (Supports Image and Video) -->
     <div id="captureArea" class="relative shadow-2xl">
-      <div class="relative">
+      <div class="relative overflow-hidden bg-black flex items-center justify-center">
+        <!-- Image Poster -->
         <img id="modalImage" class="w-full h-auto block" src="" crossorigin="anonymous" />
+        
+        <!-- Video Poster (HLS / MP4) -->
+        <video 
+          id="modalVideo" 
+          class="w-full h-auto hidden block object-cover" 
+          playsinline 
+          autoplay 
+          loop 
+          muted 
+          crossorigin="anonymous">
+        </video>
 
         <!-- Optional Quote Overlay on Poster -->
         <div id="posterQuoteBox" onclick="requirePro(() => openQuotePanel())" class="hidden absolute inset-x-4 top-1/2 -translate-y-1/2 z-30 text-center cursor-pointer">
@@ -131,7 +143,7 @@ const localFonts = getLocalFonts();
         </div>
       </div>
 
-      <!-- Profile Card (Watermark ab isi section ke andar niche rahega, bina black patti ke!) -->
+      <!-- Profile Card -->
       <div id="profileOverlay" class="poster-overlay-container theme-left" style="background: linear-gradient(to top, rgba(0,0,0,0.8), rgba(0,0,0,0.6));">
         <div class="profile-group">
           <div class="profile-pic-container relative cursor-pointer group" onclick="requirePro(() => document.getElementById('updateProfilePicInput').click())" title="Change Picture">
@@ -166,7 +178,6 @@ const localFonts = getLocalFonts();
           <div id="socialsContainer" class="social-inner-block flex flex-col gap-0.5 text-[10px] font-medium opacity-90"></div>
         </div>
 
-        <!-- Profile ke andar hi niche chhota clean text -->
         <div id="editorWatermark" class="absolute bottom-1 left-0 right-0 text-center pointer-events-none">
           <span class="text-[8px] font-quicksand font-semibold tracking-wider opacity-75">Made with postbnao.com</span>
         </div>
