@@ -30,6 +30,8 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
       .poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;z-index:25;animation:bnPopIn .55s cubic-bezier(.22,1,.36,1) both;}
       .poster-capture-area:has(video.main-video) canvas.feed-banner.bn-switch{animation:bnSwitch .38s cubic-bezier(.22,1,.36,1) both;}
       .vid-anim-cv{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;pointer-events:none;z-index:26;}
+      .vid-anim-toast{position:absolute;top:12px;left:50%;transform:translateX(-50%) scale(.9);z-index:34;background:rgba(0,0,0,.74);color:#fff;font-size:11px;font-weight:700;padding:5px 12px;border-radius:99px;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.2);}
+      .vid-anim-toast.show{opacity:1;transform:translateX(-50%) scale(1);}
       .vid-loader{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;background:linear-gradient(110deg,#18181b 8%,#27272a 18%,#18181b 33%);background-size:200% 100%;animation:vidShim 1.3s linear infinite;}
       .is-vloading .vid-loader{display:flex;}
       .vid-spin{width:38px;height:38px;border:3.5px solid rgba(255,255,255,.22);border-top-color:#f43f5e;border-radius:50%;animation:vidSpin .8s linear infinite;}
@@ -54,7 +56,43 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
   );
 }
 
-// ===== Multi-Theme Beautiful Profile Animations (Live + Downloaded MP4 dono ke liye) =====
+// ===== 10 Beautiful Profile Animations + Switcher =====
+const ANIM_MODES = [
+  ['auto', '✨ Auto Theme'],
+  ['butterflies', '🦋 Butterflies'],
+  ['fireworks', '🎆 Fireworks'],
+  ['neon', '⚡ Neon Pulse'],
+  ['hearts', '💖 Hearts'],
+  ['sakura', '🌸 Sakura Petals'],
+  ['galaxy', '🌠 Galaxy Meteor'],
+  ['snow', '❄️ Snowfall'],
+  ['bubbles', '🫧 Rainbow Bubbles'],
+  ['rain', '🌧️ Monsoon Rain'],
+  ['royal', '👑 Royal Gold'],
+];
+
+const STYLE_TO_ANIM = {
+  sakura: 'sakura',
+  sardi: 'snow',
+  barish: 'rain',
+  lehar: 'rain',
+  galaxy: 'galaxy',
+  holi: 'bubbles',
+  tiranga: 'bubbles',
+  diwali: 'fireworks',
+  patang: 'fireworks',
+  marble: 'royal',
+  mor: 'butterflies',
+  geo: 'neon',
+  plain: 'hearts',
+};
+
+function resolveAnimMode(card, bannerStyle) {
+  const chosen = card?.dataset.anim;
+  if (chosen && chosen !== 'auto') return chosen;
+  return STYLE_TO_ANIM[bannerStyle] || 'fireworks';
+}
+
 function getPhotoMetrics(card, banner, bw, bh, offsetX, top) {
   const idx = +(card?.dataset.bn || 0);
   const [L, S] = FEED_PRESETS[idx % FEED_PRESETS.length] || ['curve', 'diwali'];
@@ -76,7 +114,8 @@ function getPhotoMetrics(card, banner, bw, bh, offsetX, top) {
     cx: offsetX + px * sx,
     cy: top + py * sy,
     cr: pr * sx,
-    style: S,
+    mode: resolveAnimMode(card, S),
+    bannerStyle: S,
     layout: L,
   };
 }
@@ -160,6 +199,74 @@ function drawDiamond(ctx, x, y, r, color, alpha) {
   ctx.restore();
 }
 
+function drawButterfly(ctx, x, y, s, rot, flap, color, alpha) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  const w = s * flap;
+  ctx.fillStyle = color;
+  // Left upper & lower wings
+  ctx.beginPath();
+  ctx.ellipse(-w * 0.55, -s * 0.35, w * 0.6, s * 0.5, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(-w * 0.4, s * 0.35, w * 0.42, s * 0.36, 0.4, 0, Math.PI * 2);
+  // Right upper & lower wings
+  ctx.ellipse(w * 0.55, -s * 0.35, w * 0.6, s * 0.5, 0.4, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.4, s * 0.35, w * 0.42, s * 0.36, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  // Body
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(-1, -s * 0.5, 2, s);
+  ctx.restore();
+}
+
+function drawBubble(ctx, x, y, r, color, alpha) {
+  if (alpha <= 0.02 || r < 1) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.75)';
+  ctx.lineWidth = Math.max(1, r * 0.14);
+  ctx.stroke();
+  // Specular highlight dot
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.32, y - r * 0.32, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawFireworkBurst(ctx, cx, cy, maxR, prog, color) {
+  const alpha = Math.sin(prog * Math.PI);
+  if (alpha <= 0.02) return;
+  const r = maxR * (0.2 + 0.8 * prog);
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.85;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = '#fff';
+  ctx.lineWidth = Math.max(1.2, maxR * 0.06);
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    const x1 = cx + Math.cos(a) * (r * 0.35);
+    const y1 = cy + Math.sin(a) * (r * 0.35);
+    const x2 = cx + Math.cos(a) * r;
+    const y2 = cy + Math.sin(a) * r;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x2, y2, Math.max(1.5, maxR * 0.07), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawOrb(ctx, x, y, r, color, alpha) {
   if (alpha <= 0.02) return;
   ctx.save();
@@ -183,121 +290,150 @@ function drawRingArc(ctx, cx, cy, r, startAng, len, color, lw, alpha) {
   ctx.restore();
 }
 
-// Deterministic particles (video frames me zero flicker)
 const PARTICLES = Array.from({ length: 12 }, (_, i) => ({
   x: ((i * 73 + 19) % 94) / 100 + 0.03,
   sp: 0.16 + ((i * 37) % 15) / 100,
   ph: (i * 0.83) % 1,
   sz: 0.75 + ((i * 29) % 50) / 100,
-  sway: (i % 2 === 0 ? 1 : -1) * (0.012 + (i % 4) * 0.004),
   rot: (i % 2 === 0 ? 1 : -1) * (1.2 + (i % 3) * 0.5),
 }));
 
-const HALO_BY_STYLE = {
+const HALO_BY_MODE = {
   sakura: '255, 166, 201',
-  sardi: '147, 210, 255',
-  barish: '125, 211, 252',
-  lehar: '94, 234, 212',
+  snow: '147, 210, 255',
+  rain: '125, 211, 252',
   galaxy: '192, 132, 252',
-  mor: '52, 211, 153',
-  holi: '251, 113, 133',
-  tiranga: '255, 183, 77',
-  geo: '244, 114, 182',
-  plain: '251, 146, 60',
+  neon: '34, 211, 238',
+  hearts: '251, 113, 133',
+  butterflies: '244, 114, 182',
+  bubbles: '251, 191, 36',
+  fireworks: '255, 214, 112',
+  royal: '255, 205, 86',
 };
 
-function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, style = 'diwali', layout = 'curve' }) {
+function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, mode = 'fireworks', bannerStyle = 'diwali', layout = 'curve' }) {
   if (!ctx || !bh) return;
   ctx.save();
 
   const pulse = 0.5 + 0.5 * Math.sin(t * 3.1);
-  const haloRGB = HALO_BY_STYLE[style] || '255, 214, 112';
+  const haloRGB = HALO_BY_MODE[mode] || '255, 214, 112';
 
-  // 1. Theme-matched breathing halo around profile photo
-  const haloR = cr * (1.28 + 0.11 * pulse);
+  // 1. Breathing halo around profile photo
+  const haloR = cr * (1.28 + 0.12 * pulse);
   const grad = ctx.createRadialGradient(cx, cy, cr * 0.82, cx, cy, haloR);
-  grad.addColorStop(0, `rgba(${haloRGB}, ${0.32 + 0.22 * pulse})`);
+  grad.addColorStop(0, `rgba(${haloRGB}, ${0.34 + 0.24 * pulse})`);
   grad.addColorStop(1, `rgba(${haloRGB}, 0)`);
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
   ctx.fill();
 
-  // 2. Circular photo par rotating glowing ring arcs + orbiting cute sparkles
+  // 2. Photo ring accents
   const isRound = layout !== 'square' && layout !== 'hexagon';
   if (isRound) {
-    const arcLw = Math.max(2, cr * 0.045);
-    const arcColor1 = style === 'sakura' ? '#ffb3d1' : style === 'galaxy' ? '#c084fc' : style === 'sardi' || style === 'barish' ? '#bae6fd' : style === 'mor' ? '#34d399' : '#ffd166';
-    const arcColor2 = style === 'tiranga' ? '#22c55e' : style === 'holi' ? '#38bdf8' : '#ffffff';
-    drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.4, 1.35, arcColor1, arcLw, 0.72);
-    drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.4 + Math.PI, 1.35, arcColor2, arcLw, 0.6);
+    const arcLw = Math.max(2, cr * 0.048);
+    if (mode === 'neon') {
+      drawRingArc(ctx, cx, cy, cr * 1.07, t * 2.4, 1.8, '#22d3ee', arcLw * 1.2, 0.9);
+      drawRingArc(ctx, cx, cy, cr * 1.07, t * 2.4 + Math.PI, 1.8, '#f43f5e', arcLw * 1.2, 0.9);
+      drawRingArc(ctx, cx, cy, cr * 1.15, -t * 1.8, 1.2, '#facc15', arcLw * 0.7, 0.65);
+    } else if (mode === 'royal') {
+      drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.1, 2.2, '#ffd166', arcLw * 1.2, 0.85);
+      drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.1 + Math.PI, 2.2, '#fff3b0', arcLw * 1.2, 0.75);
+    } else {
+      const arcColor1 = mode === 'sakura' ? '#ffb3d1' : mode === 'galaxy' ? '#c084fc' : mode === 'snow' || mode === 'rain' ? '#bae6fd' : mode === 'hearts' ? '#fda4af' : '#ffd166';
+      const arcColor2 = bannerStyle === 'tiranga' ? '#22c55e' : mode === 'bubbles' ? '#38bdf8' : '#ffffff';
+      drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.4, 1.4, arcColor1, arcLw, 0.75);
+      drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.4 + Math.PI, 1.4, arcColor2, arcLw, 0.62);
+    }
   }
 
-  // Water ripples expanding around photo for Barish & Lehar
-  if (style === 'barish' || style === 'lehar') {
+  // Water ripples for rain
+  if (mode === 'rain') {
     for (let k = 0; k < 2; k++) {
       const rp = (t * 0.55 + k * 0.5) % 1;
       ctx.save();
-      ctx.globalAlpha = (1 - rp) * 0.45;
-      ctx.strokeStyle = style === 'lehar' ? '#99f6e4' : '#bae6fd';
+      ctx.globalAlpha = (1 - rp) * 0.48;
+      ctx.strokeStyle = '#bae6fd';
       ctx.lineWidth = Math.max(1.5, cr * 0.03);
       ctx.beginPath();
-      ctx.arc(cx, cy, cr * (1.02 + rp * 0.35), 0, Math.PI * 2);
+      ctx.arc(cx, cy, cr * (1.02 + rp * 0.36), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
   }
 
-  // Orbiting stars/petals around photo ring
-  const orbitCount = style === 'galaxy' ? 5 : 4;
+  // Orbiting elements around photo
+  const orbitCount = mode === 'galaxy' ? 5 : 4;
   const starR = Math.max(4, cr * 0.14);
   for (let i = 0; i < orbitCount; i++) {
-    const ang = t * (style === 'galaxy' ? 1.1 : 0.8) + (i * Math.PI * 2) / orbitCount;
+    const ang = t * (mode === 'neon' || mode === 'galaxy' ? 1.2 : 0.85) + (i * Math.PI * 2) / orbitCount;
     const dist = cr * (1.13 + 0.04 * Math.sin(t * 2.5 + i));
     const sx = cx + Math.cos(ang) * dist;
     const sy = cy + Math.sin(ang) * dist;
-    const tw = 0.38 + 0.62 * Math.abs(Math.sin(t * 3.4 + i * 1.3));
-    if (style === 'sakura') {
-      drawPetal(ctx, sx, sy, starR * 0.85, t * 2 + i, i % 2 ? '#ffc2d9' : '#fff0f6', 0.85 * tw);
-    } else if (style === 'sardi') {
-      drawSnowflake(ctx, sx, sy, starR * 0.8, t + i, '#e0f2fe', 0.9 * tw);
-    } else if (style === 'holi') {
-      const hCols = ['#ff5fa2', '#ffc45a', '#4fd1c5', '#a78bfa'];
-      drawOrb(ctx, sx, sy, starR * 0.45 * (0.7 + 0.5 * tw), hCols[i % 4], 0.85 * tw);
+    const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 3.4 + i * 1.3));
+    if (mode === 'sakura') {
+      drawPetal(ctx, sx, sy, starR * 0.85, t * 2 + i, i % 2 ? '#ffc2d9' : '#fff0f6', 0.88 * tw);
+    } else if (mode === 'snow') {
+      drawSnowflake(ctx, sx, sy, starR * 0.82, t + i, '#e0f2fe', 0.9 * tw);
+    } else if (mode === 'hearts') {
+      drawMiniHeart(ctx, sx, sy - starR * 0.4, starR * 0.65, i % 2 ? '#fb7185' : '#fecdd3', 0.9 * tw);
+    } else if (mode === 'butterflies') {
+      drawButterfly(ctx, sx, sy, starR * 0.72, ang + 1.5, 0.35 + 0.65 * Math.abs(Math.sin(t * 10 + i)), i % 2 ? '#f9a8d4' : '#fde047', 0.9);
+    } else if (mode === 'bubbles') {
+      const cols = ['#ff5fa2', '#ffc45a', '#4fd1c5', '#a78bfa'];
+      drawBubble(ctx, sx, sy, starR * 0.48 * (0.75 + 0.4 * tw), cols[i % 4], 0.85 * tw);
     } else {
-      const c = style === 'galaxy' ? (i % 2 ? '#a5f3fc' : '#f472b6') : (i % 2 ? '#fff4cc' : '#ffc45a');
+      const c = mode === 'neon' ? (i % 2 ? '#22d3ee' : '#f43f5e') : mode === 'galaxy' ? (i % 2 ? '#a5f3fc' : '#f472b6') : (i % 2 ? '#fff4cc' : '#ffc45a');
       drawStar(ctx, sx, sy, starR * (0.65 + 0.55 * tw), c, 0.92 * tw, t * 0.6);
     }
   }
 
-  // 3. Banner strip ke andar themed floating animations
+  // 3. Banner strip themed animations
   ctx.beginPath();
   ctx.rect(0, top, W, bh);
   ctx.clip();
 
   const unit = Math.max(4, W * 0.01);
+
+  if (mode === 'fireworks') {
+    const fwCols = ['#ffd166', '#ff5fa2', '#4fd1c5', '#fde047'];
+    for (let k = 0; k < 3; k++) {
+      const fp = (t * 0.58 + k * 0.33) % 1;
+      const fx = W * (0.28 + k * 0.26);
+      const fy = top + bh * (0.28 + (k % 2) * 0.34);
+      drawFireworkBurst(ctx, fx, fy, unit * 4.2, fp, fwCols[k % fwCols.length]);
+    }
+  }
+
   for (let i = 0; i < PARTICLES.length; i++) {
     const p = PARTICLES[i];
     const prog = (t * p.sp + p.ph) % 1;
     const fade = Math.sin(prog * Math.PI);
 
-    if (style === 'sakura') {
-      // Falling & fluttering pink cherry-blossom petals
+    if (mode === 'butterflies') {
+      const fx = ((p.x + prog * 0.2) % 1) * W;
+      const fy = top + bh * (0.85 - prog * 0.65) + Math.sin(t * 3 + i) * (bh * 0.08);
+      const flap = 0.28 + 0.72 * Math.abs(Math.sin(t * 11 + i * 1.4));
+      const bCols = ['#fde047', '#f9a8d4', '#7dd3fc', '#c4b5fd'];
+      if (i % 2 === 0) {
+        drawButterfly(ctx, fx, fy, unit * 1.2 * p.sz, 0.35 + Math.sin(t * 2 + i) * 0.25, flap, bCols[i % 4], 0.85 * fade);
+      } else {
+        drawStar(ctx, fx, fy + unit, unit * 0.9 * p.sz, '#fff3b0', 0.7 * fade, t);
+      }
+    } else if (mode === 'sakura') {
       const fx = ((p.x + prog * 0.14) % 1) * W + Math.sin(t * 2.2 + i) * (W * 0.02);
       const fy = top + bh * (0.05 + prog * 0.9);
-      drawPetal(ctx, fx, fy, unit * 1.15 * p.sz, t * p.rot + i, i % 2 ? '#ffb3d1' : '#ffe4ef', 0.72 * fade);
-    } else if (style === 'sardi') {
-      // Gentle falling snowflakes
+      drawPetal(ctx, fx, fy, unit * 1.15 * p.sz, t * p.rot + i, i % 2 ? '#ffb3d1' : '#ffe4ef', 0.75 * fade);
+    } else if (mode === 'snow') {
       const fx = p.x * W + Math.sin(t * 1.8 + i * 1.5) * (W * 0.022);
       const fy = top + bh * (0.04 + prog * 0.92);
-      drawSnowflake(ctx, fx, fy, unit * 1.1 * p.sz, t * p.rot, i % 2 ? '#ffffff' : '#bae6fd', 0.75 * fade);
-    } else if (style === 'barish') {
-      // Fast diagonal shimmering rain streaks
+      drawSnowflake(ctx, fx, fy, unit * 1.1 * p.sz, t * p.rot, i % 2 ? '#ffffff' : '#bae6fd', 0.78 * fade);
+    } else if (mode === 'rain') {
       const rp = (t * (p.sp * 2.6) + p.ph) % 1;
       const fx = (p.x - rp * 0.08) * W;
       const fy = top + bh * rp;
       ctx.save();
-      ctx.globalAlpha = 0.45 * Math.sin(rp * Math.PI);
+      ctx.globalAlpha = 0.48 * Math.sin(rp * Math.PI);
       ctx.strokeStyle = i % 2 ? '#e0f2fe' : '#7dd3fc';
       ctx.lineWidth = Math.max(1.2, W * 0.0022);
       ctx.beginPath();
@@ -305,87 +441,72 @@ function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, style = 'diwali', 
       ctx.lineTo(fx - unit * 0.9, fy + unit * 2.4);
       ctx.stroke();
       ctx.restore();
-    } else if (style === 'galaxy') {
-      // Twinkling colorful cosmos stars
+    } else if (mode === 'galaxy') {
       const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.8 + i * 1.7));
       const cols = ['#ffffff', '#93c5fd', '#f9a8d4', '#fde047'];
-      drawStar(ctx, p.x * W, top + bh * (0.15 + ((i * 31) % 72) / 100), unit * 1.05 * p.sz * tw, cols[i % 4], 0.85 * tw, t * 0.5);
-    } else if (style === 'holi' || style === 'tiranga') {
-      // Festive floating colorful bubbles & sparkles
+      drawStar(ctx, p.x * W, top + bh * (0.15 + ((i * 31) % 72) / 100), unit * 1.1 * p.sz * tw, cols[i % 4], 0.85 * tw, t * 0.5);
+    } else if (mode === 'bubbles') {
       const fx = p.x * W + Math.sin(t * 2 + i) * (W * 0.018);
       const fy = top + bh * (0.95 - prog * 0.82);
-      const cols = style === 'tiranga' ? ['#ff9933', '#ffffff', '#138808'] : ['#ff5fa2', '#ffc45a', '#4fd1c5', '#a78bfa', '#fb7185'];
-      if (i % 3 === 0) {
-        drawStar(ctx, fx, fy, unit * 1.1 * p.sz, cols[i % cols.length], 0.75 * fade);
-      } else {
-        drawOrb(ctx, fx, fy, unit * 0.65 * p.sz, cols[i % cols.length], 0.58 * fade);
-      }
-    } else if (style === 'mor' || style === 'geo') {
-      // Jewel diamonds & golden sparkles
+      const cols = bannerStyle === 'tiranga' ? ['rgba(255,153,51,.48)', 'rgba(255,255,255,.45)', 'rgba(19,136,8,.48)'] : ['rgba(255,95,162,.45)', 'rgba(255,196,90,.45)', 'rgba(79,209,197,.45)', 'rgba(167,139,250,.45)'];
+      drawBubble(ctx, fx, fy, unit * 0.9 * p.sz, cols[i % cols.length], 0.82 * fade);
+    } else if (mode === 'neon') {
+      const fx = p.x * W + Math.sin(t * 2.5 + i) * (W * 0.015);
+      const fy = top + bh * (0.95 - prog * 0.82);
+      const nCols = ['#22d3ee', '#f43f5e', '#facc15'];
+      drawDiamond(ctx, fx, fy, unit * 1.05 * p.sz, nCols[i % 3], 0.78 * fade);
+    } else if (mode === 'hearts') {
+      const fx = p.x * W + Math.sin(t * 2 + i) * (W * 0.016);
+      const fy = top + bh * (0.96 - prog * 0.8);
+      drawMiniHeart(ctx, fx, fy, unit * 1.15 * p.sz, i % 3 === 0 ? '#f43f5e' : i % 2 ? '#ff8fab' : '#fecdd3', 0.72 * fade);
+    } else if (mode === 'royal') {
       const fx = p.x * W + Math.sin(t * 1.7 + i) * (W * 0.015);
-      const fy = top + bh * (0.95 - prog * 0.78);
-      const cols = style === 'mor' ? ['#34d399', '#ffd166', '#60a5fa'] : ['#f472b6', '#ffd166', '#ffffff'];
+      const fy = top + bh * (0.95 - prog * 0.8);
       if (i % 2 === 0) {
-        drawDiamond(ctx, fx, fy, unit * 1.05 * p.sz, cols[i % 3], 0.68 * fade);
+        drawDiamond(ctx, fx, fy, unit * 1.1 * p.sz, i % 4 ? '#ffd166' : '#fff3b0', 0.75 * fade);
       } else {
-        drawStar(ctx, fx, fy, unit * 1.1 * p.sz, cols[i % 3], 0.72 * fade, t * 0.8);
-      }
-    } else if (style === 'lehar') {
-      // Rising glowing pearl bubbles
-      const fx = p.x * W + Math.sin(t * 2.4 + i) * (W * 0.02);
-      const fy = top + bh * (0.96 - prog * 0.82);
-      drawOrb(ctx, fx, fy, unit * 0.68 * p.sz, i % 2 ? '#99f6e4' : '#ffffff', 0.55 * fade);
-    } else if (style === 'plain') {
-      // Cute floating pastel hearts & stars
-      const fx = p.x * W + Math.sin(t * 2 + i) * (W * 0.015);
-      const fy = top + bh * (0.95 - prog * 0.76);
-      if (i % 2 === 0) {
-        drawMiniHeart(ctx, fx, fy, unit * 1.1 * p.sz, i % 4 ? '#ff8fab' : '#fb7185', 0.62 * fade);
-      } else {
-        drawStar(ctx, fx, fy, unit * 1.05 * p.sz, '#ffe4b5', 0.68 * fade);
+        drawStar(ctx, fx, fy, unit * 1.2 * p.sz, '#ffd166', 0.8 * fade, t * 0.8);
       }
     } else {
-      // Diwali / Patang / Marble: rising golden embers, stars & cute hearts
+      // Fireworks rising golden embers
       const fx = p.x * W + Math.sin(t * 2.1 + i) * (W * 0.016);
       const fy = top + bh * (0.96 - prog * 0.8);
-      if (i % 4 === 1) {
-        drawMiniHeart(ctx, fx, fy, unit * 1.0 * p.sz, '#ff8fab', 0.55 * fade);
-      } else if (i % 2 === 0) {
-        drawStar(ctx, fx, fy, unit * 1.15 * p.sz, i % 3 ? '#ffd166' : '#ffffff', 0.75 * fade, t * 0.7);
+      if (i % 2 === 0) {
+        drawStar(ctx, fx, fy, unit * 1.1 * p.sz, i % 3 ? '#ffd166' : '#ffffff', 0.78 * fade, t * 0.7);
       } else {
-        drawOrb(ctx, fx, fy, unit * 0.45 * p.sz, '#ffbe55', 0.68 * fade);
+        drawOrb(ctx, fx, fy, unit * 0.45 * p.sz, '#ffbe55', 0.7 * fade);
       }
     }
   }
 
-  // Galaxy shooting star streak har ~2.8 sec me
-  if (style === 'galaxy') {
-    const sh = (t % 2.8) / 0.7;
+  // Galaxy shooting star
+  if (mode === 'galaxy') {
+    const sh = (t % 2.6) / 0.65;
     if (sh <= 1) {
-      const x1 = W * (0.1 + sh * 0.75);
-      const y1 = top + bh * (0.1 + sh * 0.6);
+      const x1 = W * (0.1 + sh * 0.78);
+      const y1 = top + bh * (0.1 + sh * 0.62);
       ctx.save();
       const sg = ctx.createLinearGradient(x1 - W * 0.12, y1 - bh * 0.2, x1, y1);
       sg.addColorStop(0, 'rgba(255,255,255,0)');
-      sg.addColorStop(1, 'rgba(255,255,255,0.9)');
+      sg.addColorStop(1, 'rgba(255,255,255,0.92)');
       ctx.strokeStyle = sg;
       ctx.lineWidth = Math.max(2, W * 0.003);
       ctx.beginPath();
       ctx.moveTo(x1 - W * 0.12, y1 - bh * 0.2);
       ctx.lineTo(x1, y1);
       ctx.stroke();
-      drawStar(ctx, x1, y1, unit * 1.3, '#ffffff', 0.95);
+      drawStar(ctx, x1, y1, unit * 1.35, '#ffffff', 0.95);
       ctx.restore();
     }
   }
 
-  // 4. Glossy light sweep har ~3.5 sec me
-  const sweepCycle = (t % 3.5) / 1.1;
+  // 4. Glossy light sweep
+  const sweepCycle = (t % 3.2) / 1.05;
   if (sweepCycle <= 1) {
     const sx = -W * 0.3 + sweepCycle * (W * 1.6);
     const sg = ctx.createLinearGradient(sx, top, sx + W * 0.22, top + bh);
     sg.addColorStop(0, 'rgba(255,255,255,0)');
-    sg.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+    sg.addColorStop(0.5, mode === 'neon' ? 'rgba(34,211,238,0.2)' : 'rgba(255,255,255,0.18)');
     sg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sg;
     ctx.fillRect(0, top, W, bh);
@@ -394,13 +515,13 @@ function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, style = 'diwali', 
   ctx.restore();
 }
 
-// ===== 1. Banner Style Switch + Prepared Video Cache =====
+// ===== Banner Switch + Animation Switch + Prepared Video Cache =====
 const videoCache = new Map();
 
 function getCacheKey(id, card) {
   const u = window.__postyUser?.();
   const userSig = u ? `${u.name}|${u.extra}|${u.contact}|${(u.pic || '').slice(0, 40)}` : '';
-  return `${id}|${card.dataset.bn || ''}|${card.dataset.mirror || ''}|${window.__postyIsPro?.() ? '1' : '0'}|${userSig}`;
+  return `${id}|${card.dataset.bn || ''}|${card.dataset.mirror || ''}|${card.dataset.anim || 'auto'}|${window.__postyIsPro?.() ? '1' : '0'}|${userSig}`;
 }
 function saveToCache(key, file) {
   videoCache.delete(key);
@@ -421,9 +542,28 @@ window.switchVideoBanner = (id, dir = 'next') => {
     void bn.offsetWidth;
     bn.classList.add('bn-switch');
   }
+  card.__previewAnim?.();
 };
 
-// ===== 2. Save / Favorites Helpers =====
+window.switchVideoAnim = (id) => {
+  const card = document.getElementById(id);
+  if (!card) return;
+  const cur = card.dataset.anim || 'auto';
+  const curIdx = ANIM_MODES.findIndex(([k]) => k === cur);
+  const [nextKey, nextLabel] = ANIM_MODES[(curIdx + 1) % ANIM_MODES.length];
+  card.dataset.anim = nextKey;
+
+  const toast = card.querySelector('.vid-anim-toast');
+  if (toast) {
+    toast.textContent = nextLabel;
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 1400);
+  }
+  card.__previewAnim?.();
+};
+
+// ===== Save / Favorites Helpers =====
 function getFavs() {
   try { return JSON.parse(localStorage.getItem('postyFavorites') || '[]'); } catch { return []; }
 }
@@ -451,7 +591,7 @@ window.toggleVideoFav = (btn, url, category) => {
   if (icon) icon.className = saved ? 'fas fa-heart' : 'far fa-heart';
 };
 
-// ===== 3. Sound & Smart Playback =====
+// ===== Sound & Smart Playback =====
 let soundOn = true;
 
 function syncMuteIcons() {
@@ -539,6 +679,7 @@ export function videoCard(index, url, category, attr) {
         <div class="vid-pause-circle"><i class="fas fa-play" style="margin-left:3px"></i></div>
       </div>
       <div class="vid-heart-pop"><i class="fas fa-heart"></i></div>
+      <div class="vid-anim-toast">✨ Auto Theme</div>
       <button type="button" class="vid-mute-btn" aria-label="Mute / Unmute">
         <i class="${soundOn ? 'fas fa-volume-up' : 'fas fa-volume-mute'}"></i>
       </button>
@@ -551,14 +692,17 @@ export function videoCard(index, url, category, attr) {
     <div class="action-bar flex items-center justify-between p-3 bg-white">
       <div class="text-xs font-bold truncate">🎬 Video</div>
       <div class="flex items-center gap-1">
-        <button type="button" class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center" title="Banner Design Badlein" aria-label="Banner Design Badlein" onclick="switchVideoBanner('print-area-${index}','next')">
-          <i class="fas fa-palette text-sm"></i>
+        <button type="button" class="w-8 h-8 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center" title="Animation Badlein" aria-label="Animation Badlein" onclick="switchVideoAnim('print-area-${index}')">
+          <i class="fas fa-wand-sparkles text-xs"></i>
         </button>
-        <button type="button" class="w-9 h-9 flex items-center justify-center save-vid-btn ${saved ? 'text-rose-500' : ''}" aria-label="Save video" onclick="toggleVideoFav(this, '${attr(url)}', '${attr(category)}')">
+        <button type="button" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center" title="Banner Design Badlein" aria-label="Banner Design Badlein" onclick="switchVideoBanner('print-area-${index}','next')">
+          <i class="fas fa-palette text-xs"></i>
+        </button>
+        <button type="button" class="w-8 h-8 flex items-center justify-center save-vid-btn ${saved ? 'text-rose-500' : ''}" aria-label="Save video" onclick="toggleVideoFav(this, '${attr(url)}', '${attr(category)}')">
           <i class="${saved ? 'fas' : 'far'} fa-heart"></i>
         </button>
-        <button aria-label="WhatsApp par share" onclick="makeVideo('print-area-${index}', true)" class="bg-[#25D366] text-white rounded-full shadow-sm w-9 h-9 flex items-center justify-center" style="background:#25D366;color:#fff"><i class="fab fa-whatsapp"></i></button>
-        <button class="w-9 h-9 flex items-center justify-center" aria-label="Video download" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
+        <button aria-label="WhatsApp par share" onclick="makeVideo('print-area-${index}', true)" class="bg-[#25D366] text-white rounded-full shadow-sm w-8 h-8 flex items-center justify-center" style="background:#25D366;color:#fff"><i class="fab fa-whatsapp text-sm"></i></button>
+        <button class="w-8 h-8 flex items-center justify-center" aria-label="Video download" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download text-sm"></i></button>
       </div>
     </div>
   </div>`;
@@ -634,16 +778,25 @@ function setup() {
       bn.style.marginTop = '0';
     }
 
-    let animRaf = 0;
+    // Live cute animation loop (chalne par continuous, ya button click par 3 sec live preview)
+    let animRaf = 0, previewUntil = 0;
     const animCtx = animCv?.getContext('2d');
     const stopAnim = () => {
+      if (previewUntil > performance.now()) return;
       if (animRaf) { cancelAnimationFrame(animRaf); animRaf = 0; }
       if (animCtx && animCv) animCtx.clearRect(0, 0, animCv.width, animCv.height);
     };
-    const startAnim = () => {
-      if (!animCv || !animCtx || !bn || animRaf) return;
+    const startAnim = (ms = 0) => {
+      if (!animCv || !animCtx || !bn) return;
+      if (ms > 0) previewUntil = performance.now() + ms;
+      if (animRaf) return;
       const tick = (now) => {
-        if (!v.isConnected || v.paused || recording) { animRaf = 0; return; }
+        const active = v.isConnected && !recording && (!v.paused || now < previewUntil);
+        if (!active) {
+          animRaf = 0;
+          animCtx.clearRect(0, 0, animCv.width, animCv.height);
+          return;
+        }
         const AW = 600;
         const AH = Math.round(AW * (bn.height / (bn.width || 1200)));
         if (animCv.width !== AW || animCv.height !== AH) {
@@ -657,6 +810,7 @@ function setup() {
       };
       animRaf = requestAnimationFrame(tick);
     };
+    if (card) card.__previewAnim = () => startAnim(3000);
 
     if (wrap) {
       wrap.addEventListener('mouseenter', () => {
@@ -672,6 +826,7 @@ function setup() {
         delete v.dataset.hovered;
         delete v.dataset.visible;
         delete v.dataset.manualPause;
+        previewUntil = 0;
         card?.classList.remove('is-vpaused');
         v.muted = true;
         v.pause();
@@ -715,6 +870,7 @@ function setup() {
           playSmart(v);
         } else {
           v.dataset.manualPause = '1';
+          previewUntil = 0;
           v.pause();
           card?.classList.add('is-vpaused');
         }
