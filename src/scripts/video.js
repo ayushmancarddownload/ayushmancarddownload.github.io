@@ -41,7 +41,10 @@ export function videoCard(index, url, category, attr) {
     </div>
     <div class="action-bar flex items-center justify-between p-3 bg-white">
       <div class="text-xs font-bold">🎬 Video (tap = awaaz)</div>
-      <button ${BTN} aria-label="Video banayein" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
+      <div class="flex gap-2">
+        <button aria-label="WhatsApp par share" onclick="makeVideo('print-area-${index}', true)" class="bg-[#25D366] text-white rounded-full shadow-sm w-9 h-9 flex items-center justify-center" style="background:#25D366;color:#fff"><i class="fab fa-whatsapp"></i></button>
+        <button ${BTN} aria-label="Video download" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
+      </div>
     </div>
   </div>`;
 }
@@ -63,7 +66,7 @@ function setup() {
 new MutationObserver(setup).observe(document.body, { childList: true, subtree: true });
 setTimeout(setup);
 
-window.makeVideo = async (id) => {
+window.makeVideo = async (id, forShare = false) => {
   if (window.blockProDesign?.(id)) return;
   const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
   if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
@@ -82,40 +85,68 @@ window.makeVideo = async (id) => {
       // feed me jo raasta chala (seedha ya proxy), wahi yahan bhi
       attach(v, card.dataset.url, bad, shown.dataset.proxy === '1').then((h) => (hls = h), bad);
     });
+    // stream me kai quality hon to sabse achhi (1080p tak) le lo
+    if (hls?.levels?.length > 1) {
+      const fit = hls.levels.map((l, i) => ({ i, p: Math.min(l.width, l.height) || 0, br: l.bitrate })).filter((l) => l.p <= 1080).sort((a, b) => b.p - a.p || b.br - a.br)[0];
+      if (fit) hls.currentLevel = fit.i;
+    }
     shown.pause();
     restore = window.__bannerHiRes?.(card) || restore;
     // banner video par kitna chadha hai, screen se naapo
     const a = shown.getBoundingClientRect(), b = banner.getBoundingClientRect();
-    const W = Math.min(720, v.videoWidth) & ~1, k = W / a.width;
-    const vh = Math.round(W * v.videoHeight / v.videoWidth), top = Math.round(vh - (a.bottom - b.top) * k), bh = Math.round(b.height * k);
+    // video chhoti ho tab bhi output 1080 chauda, taaki banner ka text/photo saaf rahe
+    // (bahut lambi video me H.264 ki seema ke andar rakhne ke liye thoda chhota)
+    const tall = v.videoHeight / v.videoWidth, extra = (b.height - (a.bottom - b.top)) / a.width;
+    const W = Math.round(Math.min(1080, Math.sqrt(2e6 / (tall + extra)))) & ~1, k = W / a.width;
+    const vh = Math.round(W * tall), top = Math.round(vh - (a.bottom - b.top) * k), bh = Math.round(b.height * k);
     const c = document.createElement('canvas'); c.width = W; c.height = (top + bh) & ~1;
     const x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high';
     const draw = () => { x.drawImage(v, 0, 0, W, vh); x.drawImage(banner, 0, top, W, bh); };
     draw();
     const stream = c.captureStream(30), dest = audio.createMediaStreamDestination();
     audio.createMediaElementSource(v).connect(dest);
     dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-    const type = ['video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 }), parts = [];
+    // H.264 + AAC wali mp4 pehle: WhatsApp isi ko theek se chalata hai
+    const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4d0028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1e7, audioBitsPerSecond: 128e3 }), parts = [];
     rec.ondataavailable = (e) => parts.push(e.data);
     const done = new Promise((ok) => (rec.onstop = ok));
     rec.start(); await v.play();
-    const len = Math.min(v.duration || MAX_SEC, MAX_SEC);
-    await new Promise((ok) => {
-      const tick = () => {
-        if (cancelled || v.ended || v.currentTime >= len) return ok();
-        draw(); msg.textContent = `Video ban raha hai… ${Math.round((v.currentTime / len) * 100)}%`;
-        requestAnimationFrame(tick);
-      };
-      tick();
+    // live stream me currentTime 0 se shuru nahi hota, isliye shuruaat se ginte hain
+    const start = v.currentTime, len = Math.min(v.duration - start || MAX_SEC, MAX_SEC);
+    await new Promise((ok, no) => {
+      let last = start, movedAt = performance.now();
+      const timer = setInterval(() => {
+        const t = v.currentTime, now = performance.now(), got = t - start, idle = now - movedAt;
+        if (t !== last) { last = t; movedAt = now; }
+        // kai HLS video aakhri frame par atak jati hain aur "ended" nahi aata: ant ke paas ruke to poora maan lo
+        const done = cancelled || v.ended || got >= len - 0.1 || (idle > 2000 && got >= len * 0.85);
+        if (!done && idle < 20000) { draw(); msg.textContent = `Video ban raha hai… ${Math.min(99, Math.round((got / len) * 100))}%`; return; }
+        clearInterval(timer);
+        done ? ok() : no(new Error('video beech me ruk gayi, internet check karke dobara try karein'));
+      }, 33);
     });
     v.pause(); rec.stop(); await done;
     if (cancelled) return;
-    const file = new File(parts, `postbnao.${type.split('/')[1]}`, { type });
+    const mime = type.split(';')[0];
+    const file = new File(parts, `postbnao-${Date.now()}.${mime.split('/')[1]}`, { type: mime });
     msg.textContent = 'Video taiyaar hai!';
-    const add = (label, fn) => { const el = document.createElement('button'); el.className = 'buy'; el.textContent = label; el.onclick = fn; msg.after(el); };
-    add('Download', () => { const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name; l.click(); });
-    if (navigator.canShare?.({ files: [file] })) add('WhatsApp / Share', () => navigator.share({ files: [file] }).catch(() => {}));
+    const save = () => {
+      const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name;
+      document.body.appendChild(l); l.click(); l.remove();
+      setTimeout(() => URL.revokeObjectURL(l.href), 60000);
+    };
+    // share button click par hi share khulta hai (browser ka niyam), isliye yahan button dete hain
+    const share = () => {
+      if (!navigator.canShare?.({ files: [file] })) { save(); return alert('Is browser par direct share nahi hai. Video download ho gayi hai, WhatsApp me wahan se bhejein.'); }
+      navigator.share({ files: [file], title: 'Apne naam aur photo ke sath poster banayein!', text: 'Banayein apna poster: https://postbnao.com/' })
+        .catch((e) => { if (e?.name !== 'AbortError') save(); });
+    };
+    const add = (label, fn, green) => { const el = document.createElement('button'); el.className = 'buy'; el.textContent = label; el.onclick = fn; if (green) el.style.background = '#25D366'; msg.parentElement.insertBefore(el, box.querySelector('.no')); };
+    add('WhatsApp par Share karein', share, true);
+    add('Download karein', save);
+    if (!forShare) save(); // download button dabaya tha to apne aap download
     box.querySelector('.no').textContent = 'Band karein';
   } catch (e) {
     msg.textContent = 'Video nahi ban paya: ' + e.message;
