@@ -278,6 +278,16 @@ function hydrate() {
     document.fonts?.ready.then(go); loadFA();
   });
 }
+window.__addBanner = (card) => {
+  if (!card || card.dataset.bnx) return;
+  card.dataset.bnx='1'; const [bn,mir]=randomLook(); card.dataset.bn=bn; card.dataset.mirror=mir?'1':'';
+  const c=document.createElement('canvas'); c.className='feed-banner'; c.width=W; c.height=H-60;
+  c.style.cssText=`display:block;width:100%;pointer-events:none;position:relative;z-index:25;margin-top:-${(Y-40)/W*100}%`;
+  card.appendChild(c);
+  // free user ko video par free design hi mile, taaki download na ruke
+  if (!window.__postyIsPro?.()) for (let i=0;i<FEED_PRESETS.length;i++){ card.dataset.bn=i; const d=feedData(card); if(d && ['curve','center'].includes(d.layout) && ['plain','diwali'].includes(d.style)) break; if(i===FEED_PRESETS.length-1) card.dataset.bn=bn; }
+  card.appendChild(c); schedule(card); document.fonts?.ready.then(()=>schedule(card)); loadFA();
+};
 export function cycleFeedBanner(card, dir) {
   if(!card.querySelector('canvas.feed-banner')) return false;
   const n=FEED_PRESETS.length; card.dataset.bn=(+card.dataset.bn+(dir==='next'?1:n-1))%n; card.dataset.mirror=rnd(2)?'1':''; drawFeed(card); return true;

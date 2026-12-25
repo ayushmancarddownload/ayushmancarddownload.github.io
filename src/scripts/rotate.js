@@ -52,7 +52,7 @@ if ('IntersectionObserver' in window) {
     const card = e.target;
     clearTimeout(timers.get(card));
     if (e.isIntersecting) timers.set(card, setTimeout(() => {
-      if (card.querySelector('img.main-img')?.naturalWidth) markSeen(card.dataset.url);
+      if (card.querySelector('img.main-img')?.naturalWidth || card.querySelector('video')?.videoWidth) markSeen(card.dataset.url);
     }, 1000));
   }), { threshold: 0.5 });
   const watch = () => document.querySelectorAll('.poster-capture-area[data-url]:not([data-seen-watch])')

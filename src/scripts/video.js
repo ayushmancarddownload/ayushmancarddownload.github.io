@@ -1,0 +1,85 @@
+// Video poster: video ke niche wahi banner; download par dono ek video me jud jate hain
+export const isVideo = (u) => /\.(mp4|webm|mov)(\?|#|$)/i.test(u);
+const MAX_SEC = 30;
+const BTN = 'class="w-10 h-10 flex items-center justify-center"';
+
+export function videoCard(index, url, category, attr) {
+  return `<div class="poster-card-wrapper ig relative">
+    <div class="ig-head"><span class="ig-ring"><img src="/logo.png" alt=""></span><div><b>postbnao</b><small>${attr(category)}</small></div></div>
+    <div id="print-area-${index}" class="poster-capture-area relative w-full" data-url="${attr(url)}">
+      <video class="main-video" src="${attr(url)}" crossorigin="anonymous" muted loop playsinline preload="metadata" style="display:block;width:100%" onclick="this.muted=!this.muted"></video>
+    </div>
+    <div class="action-bar flex items-center justify-between p-3 bg-white">
+      <div class="text-xs font-bold">🎬 Video (tap = awaaz)</div>
+      <button ${BTN} aria-label="Video banayein" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
+    </div>
+  </div>`;
+}
+
+// Screen par aaye tab chale; banner bhi tabhi lagta hai
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause();
+}), { threshold: 0.6 });
+function setup() {
+  document.querySelectorAll('video.main-video:not([data-on])').forEach((v) => {
+    v.dataset.on = '1'; io.observe(v);
+    window.__addBanner?.(v.closest('.poster-capture-area'));
+  });
+}
+new MutationObserver(setup).observe(document.body, { childList: true, subtree: true });
+setTimeout(setup);
+
+window.makeVideo = async (id) => {
+  if (window.blockProDesign?.(id)) return;
+  const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
+  if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
+  const audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+  document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><button class="no">Cancel</button></div></div>');
+  const box = document.getElementById('upsell'), msg = document.getElementById('vMsg');
+  let cancelled = false, restore = () => {};
+  const v = document.createElement('video');
+  box.querySelector('.no').onclick = () => { cancelled = true; v.pause(); box.remove(); };
+  try {
+    v.crossOrigin = 'anonymous'; v.playsInline = true; v.src = shown.src;
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video load nahi hua')); });
+    shown.pause();
+    restore = window.__bannerHiRes?.(card) || restore;
+    // banner video par kitna chadha hai, screen se naapo
+    const a = shown.getBoundingClientRect(), b = banner.getBoundingClientRect();
+    const W = Math.min(720, v.videoWidth) & ~1, k = W / a.width;
+    const vh = Math.round(W * v.videoHeight / v.videoWidth), top = Math.round(vh - (a.bottom - b.top) * k), bh = Math.round(b.height * k);
+    const c = document.createElement('canvas'); c.width = W; c.height = (top + bh) & ~1;
+    const x = c.getContext('2d');
+    const draw = () => { x.drawImage(v, 0, 0, W, vh); x.drawImage(banner, 0, top, W, bh); };
+    draw();
+    const stream = c.captureStream(30), dest = audio.createMediaStreamDestination();
+    audio.createMediaElementSource(v).connect(dest);
+    dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+    const type = ['video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 }), parts = [];
+    rec.ondataavailable = (e) => parts.push(e.data);
+    const done = new Promise((ok) => (rec.onstop = ok));
+    rec.start(); await v.play();
+    const len = Math.min(v.duration || MAX_SEC, MAX_SEC);
+    await new Promise((ok) => {
+      const tick = () => {
+        if (cancelled || v.ended || v.currentTime >= len) return ok();
+        draw(); msg.textContent = `Video ban raha hai… ${Math.round((v.currentTime / len) * 100)}%`;
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    v.pause(); rec.stop(); await done;
+    if (cancelled) return;
+    const file = new File(parts, `postbnao.${type.split('/')[1]}`, { type });
+    msg.textContent = 'Video taiyaar hai!';
+    const add = (label, fn) => { const el = document.createElement('button'); el.className = 'buy'; el.textContent = label; el.onclick = fn; msg.after(el); };
+    add('Download', () => { const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name; l.click(); });
+    if (navigator.canShare?.({ files: [file] })) add('WhatsApp / Share', () => navigator.share({ files: [file] }).catch(() => {}));
+    box.querySelector('.no').textContent = 'Band karein';
+  } catch (e) {
+    msg.textContent = 'Video nahi ban paya: ' + e.message;
+  } finally {
+    restore(); audio.close();
+  }
+};

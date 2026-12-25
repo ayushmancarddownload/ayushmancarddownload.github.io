@@ -1,4 +1,5 @@
 import './limits.js';
+import { isVideo, videoCard } from './video.js';
 import { rotate, reshuffle } from './rotate.js';
 window.refreshFeed = () => {
   reshuffle();
@@ -1192,6 +1193,8 @@ function getPosterHTML(url, category, index) {
 
   const isFav = favoriteUrls.includes(url);
   const defaultPreset = SWIPE_STYLE_PRESETS[index % SWIPE_STYLE_PRESETS.length];
+
+  if (isVideo(url)) return videoCard(index, url, category, escapeAttr);
 
   return `
     <div class="poster-card-wrapper ig relative">
