@@ -6,8 +6,21 @@ const MAX_SEC = 30;
 
 const viaProxy = (url) => `${HLS_PROXY_URL.replace(/\/+$/, '')}/?url=${encodeURIComponent(url)}`;
 
-const FEED_HLS = { startLevel: -1, capLevelToPlayerSize: true, maxBufferLength: 8, maxMaxBufferLength: 12, backBufferLength: 0, maxBufferSize: 10e6 };
+// Fast start: chhota initial buffer (4s) aur fast level se turant play, fir auto HD upgrade
+const FEED_HLS = {
+  startLevel: 0,
+  capLevelToPlayerSize: true,
+  maxBufferLength: 4,
+  maxMaxBufferLength: 8,
+  backBufferLength: 0,
+  maxBufferSize: 8e6,
+  abrEwmaDefaultEstimate: 500000,
+};
 const REC_HLS = { startLevel: -1, maxBufferLength: MAX_SEC + 2, maxMaxBufferLength: MAX_SEC + 5, backBufferLength: 0, maxBufferSize: 30e6 };
+
+// hls.js ko ek hi baar import karke cache karein taaki har video par delay na ho
+let hlsPromise = null;
+const getHls = () => (hlsPromise ||= import('hls.js').then((m) => m.default));
 
 // Sirf video cards par feed-banner ko video ke andar bottom par overlay karein (photo cards par nahi)
 if (typeof document !== 'undefined' && !document.getElementById('videoBannerOverlayCss')) {
@@ -17,24 +30,61 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
   );
 }
 
+// Default awaaz ON (user tap karke mute kare to mute rahega)
+let soundOn = true;
+
+async function playSmart(v) {
+  if (!v.dataset.visible || recording) return;
+  v.muted = !soundOn;
+  try {
+    await v.play();
+  } catch {
+    // Agar browser ne bina interaction ke unmuted autoplay roka ho, to muted play chalao (video ruke nahi)
+    if (!v.muted) {
+      v.muted = true;
+      await v.play().catch(() => {});
+    }
+  }
+}
+
+// User ke pehle kisi bhi tap par agar video browser-policy ki wajah se mute thi to awaaz chalu kar do
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target.closest('video.main-video')) return;
+      if (soundOn) {
+        const vis = document.querySelector('video.main-video[data-visible="1"]');
+        if (vis && vis.muted) {
+          vis.muted = false;
+          vis.play().catch(() => {});
+        }
+      }
+    },
+    { passive: true }
+  );
+}
+
 async function attach(p, v, url, config, onFail, useProxy = false) {
-  const src = useProxy ? viaProxy(url) : url;
+  const alreadyProxied = HLS_PROXY_URL && url.startsWith(HLS_PROXY_URL.replace(/\/+$/, ''));
+  const src = useProxy && !alreadyProxied ? viaProxy(url) : url;
   let failed = false;
   const bad = () => {
     if (failed || p.dead) return;
     failed = true; v.onerror = null; p.h?.destroy(); p.h = null;
-    if (useProxy || !HLS_PROXY_URL || !/^https?:/i.test(url)) return onFail?.();
+    if (useProxy || alreadyProxied || !HLS_PROXY_URL || !/^https?:/i.test(url)) return onFail?.();
     v.dataset.proxy = '1';
-    attach(p, v, url, config, onFail, true).then(() => { if (v.dataset.visible) v.play().catch(() => {}); });
+    attach(p, v, url, config, onFail, true).then(() => playSmart(v));
   };
   v.onerror = bad;
   if (/\.m3u8(\?|#|$)/i.test(url)) {
-    const { default: Hls } = await import('hls.js');
+    const Hls = await getHls();
     if (p.dead) return;
     if (Hls.isSupported()) {
       p.h = new Hls(config);
       p.h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) bad(); });
-      p.h.loadSource(src); p.h.attachMedia(v);
+      p.h.loadSource(src);
+      p.h.attachMedia(v);
       return;
     }
   }
@@ -42,6 +92,7 @@ async function attach(p, v, url, config, onFail, useProxy = false) {
 }
 function release(p, v) {
   p.dead = true; v.onerror = null; p.h?.destroy(); p.h = null;
+  v.muted = true;
   v.pause(); v.removeAttribute('src'); v.load();
 }
 const BTN = 'class="w-10 h-10 flex items-center justify-center"';
@@ -49,11 +100,12 @@ const BTN = 'class="w-10 h-10 flex items-center justify-center"';
 export function videoCard(index, url, category, attr) {
   return `<div class="poster-card-wrapper ig relative">
     <div class="ig-head"><span class="ig-ring"><img src="/logo.png" alt=""></span><div><b>postbnao</b><small>${attr(category)}</small></div></div>
-    <div id="print-area-${index}" class="poster-capture-area relative w-full" data-url="${attr(url)}">
-      <video class="main-video" crossorigin="anonymous" muted loop playsinline preload="metadata" style="display:block;width:100%" onclick="this.muted=!this.muted"></video>
+    <div id="print-area-${index}" class="poster-capture-area relative w-full bg-black" data-url="${attr(url)}">
+      <div class="vid-loader img-loader"><div class="cute-emoji">🎬</div><div class="cute-dots"><span></span><span></span><span></span></div><div class="cute-text">Video load ho rahi hai...</div></div>
+      <video class="main-video" crossorigin="anonymous" loop playsinline preload="auto" style="display:block;width:100%"></video>
     </div>
     <div class="action-bar flex items-center justify-between p-3 bg-white">
-      <div class="text-xs font-bold">🎬 Video (tap = awaaz)</div>
+      <div class="text-xs font-bold">🔊 Video (tap = mute/unmute)</div>
       <div class="flex gap-2">
         <button aria-label="WhatsApp par share" onclick="makeVideo('print-area-${index}', true)" class="bg-[#25D366] text-white rounded-full shadow-sm w-9 h-9 flex items-center justify-center" style="background:#25D366;color:#fff"><i class="fab fa-whatsapp"></i></button>
         <button ${BTN} aria-label="Video download" onclick="makeVideo('print-area-${index}')"><i class="fas fa-download"></i></button>
@@ -70,7 +122,8 @@ function load(v) {
   const card = v.closest('.poster-capture-area'), p = {};
   players.set(v, p);
   attach(p, v, card.dataset.url, FEED_HLS, () => {
-    if (!card.querySelector('.video-fail')) card.insertAdjacentHTML('afterbegin', '<p class="video-fail p-3 text-xs text-center">Ye video load nahi hui (link band ya site ne roka hai)</p>');
+    card.querySelector('.vid-loader')?.remove();
+    if (!card.querySelector('.video-fail')) card.insertAdjacentHTML('afterbegin', '<p class="video-fail p-3 text-xs text-center text-white">Ye video load nahi hui (link band ya site ne roka hai)</p>');
   }, v.dataset.proxy === '1');
 }
 function unload(v) {
@@ -79,25 +132,45 @@ function unload(v) {
 }
 
 const io = new IntersectionObserver((es) => es.forEach((e) => {
-  if (e.isIntersecting) { e.target.dataset.visible = '1'; load(e.target); e.target.play().catch(() => {}); }
-  else { delete e.target.dataset.visible; e.target.pause(); }
-}), { threshold: 0.6 });
+  if (e.isIntersecting) {
+    e.target.dataset.visible = '1';
+    load(e.target);
+    playSmart(e.target);
+  } else {
+    delete e.target.dataset.visible;
+    e.target.muted = true;
+    e.target.pause();
+  }
+}), { threshold: 0.45 });
+
 function setup() {
   players.forEach((_, v) => { if (!v.isConnected) unload(v); });
-  document.querySelectorAll('video.main-video:not([data-on])').forEach((v) => {
+  const list = document.querySelectorAll('video.main-video:not([data-on])');
+  if (list.length) getHls().catch(() => {}); // hls.js turant preload kar lo
+  list.forEach((v) => {
     v.dataset.on = '1';
     v.style.aspectRatio = '4 / 5';
+    const card = v.closest('.poster-capture-area');
+    const hideLoader = () => { const l = card?.querySelector('.vid-loader'); if (l) l.style.display = 'none'; };
+
+    v.onclick = () => {
+      v.muted = !v.muted;
+      soundOn = !v.muted;
+      if (v.paused) playSmart(v);
+    };
     v.addEventListener('loadedmetadata', () => { if (v.videoWidth) v.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`; });
-    v.addEventListener('canplay', () => { if (v.dataset.visible) v.play().catch(() => {}); });
+    v.addEventListener('loadeddata', hideLoader);
+    v.addEventListener('playing', hideLoader);
+    v.addEventListener('canplay', () => { hideLoader(); playSmart(v); });
+
+    // Agle 1-2 videos pehle se background me ready rakho (1200px margin)
     nearIo ||= new IntersectionObserver((es) => es.forEach((e) => {
       const t = e.target;
       if (e.isIntersecting) { t.dataset.near = '1'; load(t); } else { delete t.dataset.near; unload(t); }
-    }), { root: document.getElementById('mainContent'), rootMargin: '250px 0px' });
+    }), { root: document.getElementById('mainContent'), rootMargin: '1200px 0px' });
     nearIo.observe(v); io.observe(v);
 
-    const card = v.closest('.poster-capture-area');
     window.__addBanner?.(card);
-    // Purane browsers (bina :has() support) ke liye bhi sirf video card ka banner bottom par overlay
     const bn = card?.querySelector('canvas.feed-banner');
     if (bn) {
       bn.style.position = 'absolute';
