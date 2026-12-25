@@ -28,3 +28,8 @@ export const BRAND_NAME = 'Posty';
 export const SITE_DOMAIN = 'postbnao.com';
 export const SUPPORT_EMAIL = 'support@postbnao.com';
 export const LAST_UPDATED = '19 December 2026';
+
+// ===== Video (.m3u8) proxy =====
+// Cloudflare Worker ka URL (cloudflare/worker.js deploy karne par milta hai), jaise 'https://hls-proxy.aapka-naam.workers.dev'
+// Sirf tab use hota hai jab video link seedha na chale. Khali ('') = proxy band.
+export const HLS_PROXY_URL = '';

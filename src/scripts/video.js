@@ -1,16 +1,35 @@
+import { HLS_PROXY_URL } from '../config.js';
+
 // Video poster: video ke niche wahi banner; download par dono ek video me jud jate hain
 export const isVideo = (u) => /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(u);
 const MAX_SEC = 30;
 
-// .m3u8 (HLS): jis browser me seedha nahi chalta, wahan hls.js (zaroorat par hi load hota hai)
-async function attach(v, url, onFail) {
-  if (!/\.m3u8(\?|#|$)/i.test(url)) { v.src = url; return null; }
-  const { default: Hls } = await import('hls.js');
-  if (!Hls.isSupported()) { v.src = url; return null; }
-  const h = new Hls({ startLevel: -1 });
-  h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { h.destroy(); onFail?.(); } });
-  h.loadSource(url); h.attachMedia(v);
-  return h;
+// .m3u8 (HLS): jis browser me seedha nahi chalta, wahan hls.js (zaroorat par hi load hota hai).
+// Pehle seedha link try hota hai; CORS / link block ho to HLS_PROXY_URL (Cloudflare Worker) se dobara.
+const viaProxy = (url) => `${HLS_PROXY_URL.replace(/\/+$/, '')}/?url=${encodeURIComponent(url)}`;
+
+async function attach(v, url, onFail, useProxy = false) {
+  const src = useProxy ? viaProxy(url) : url;
+  let h = null, failed = false;
+  const bad = () => {
+    if (failed) return;
+    failed = true; v.onerror = null; h?.destroy();
+    if (useProxy || !HLS_PROXY_URL || !/^https?:/i.test(url)) return onFail?.();
+    v.dataset.proxy = '1';
+    attach(v, url, onFail, true).then(() => { if (v.dataset.visible) v.play().catch(() => {}); });
+  };
+  v.onerror = bad;
+  if (/\.m3u8(\?|#|$)/i.test(url)) {
+    const { default: Hls } = await import('hls.js');
+    if (Hls.isSupported()) {
+      h = new Hls({ startLevel: -1 });
+      h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) bad(); });
+      h.loadSource(src); h.attachMedia(v);
+      return h;
+    }
+  }
+  v.src = src;
+  return null;
 }
 const BTN = 'class="w-10 h-10 flex items-center justify-center"';
 
@@ -29,14 +48,14 @@ export function videoCard(index, url, category, attr) {
 
 // Screen par aaye tab chale; banner bhi tabhi lagta hai
 const io = new IntersectionObserver((es) => es.forEach((e) => {
-  if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause();
+  if (e.isIntersecting) { e.target.dataset.visible = '1'; e.target.play().catch(() => {}); }
+  else { delete e.target.dataset.visible; e.target.pause(); }
 }), { threshold: 0.6 });
 function setup() {
   document.querySelectorAll('video.main-video:not([data-on])').forEach((v) => {
     v.dataset.on = '1';
     const card = v.closest('.poster-capture-area');
     const fail = () => card.insertAdjacentHTML('afterbegin', '<p class="p-3 text-xs text-center">Ye video load nahi hui (link band ya site ne roka hai)</p>');
-    v.onerror = fail;
     attach(v, card.dataset.url, fail).then(() => io.observe(v));
     window.__addBanner?.(v.closest('.poster-capture-area'));
   });
@@ -59,8 +78,9 @@ window.makeVideo = async (id) => {
     v.crossOrigin = 'anonymous'; v.playsInline = true;
     await new Promise((ok, no) => {
       const bad = () => no(new Error('video load nahi hua'));
-      v.onloadeddata = ok; v.onerror = bad;
-      attach(v, card.dataset.url, bad).then((h) => (hls = h), bad);
+      v.onloadeddata = ok;
+      // feed me jo raasta chala (seedha ya proxy), wahi yahan bhi
+      attach(v, card.dataset.url, bad, shown.dataset.proxy === '1').then((h) => (hls = h), bad);
     });
     shown.pause();
     restore = window.__bannerHiRes?.(card) || restore;
