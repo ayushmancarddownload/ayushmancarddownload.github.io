@@ -1115,8 +1115,10 @@ function loadFeed() {
   } else if (activeCategory !== 'All') {
     filtered = allPosters.filter(p => p.category === activeCategory);
   }
-  // Saved posters hamesha dikhte hain
-  if (activeCategory !== 'Favorites') filtered = rotate(filtered);
+  // Photo categories par purana rotate chalega; Video tab me saari videos humesha shaamil rahengi
+  if (activeCategory !== 'Favorites' && activeCategory !== 'Video') {
+    filtered = rotate(filtered);
+  }
 
   if (filtered.length === 0) {
     gallery.innerHTML = `
@@ -1129,11 +1131,28 @@ function loadFeed() {
     return;
   }
 
+  // Poori list ko Fisher-Yates se random shuffle karein
   const displayList = [...filtered];
   for (let i = displayList.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [displayList[i], displayList[j]] = [displayList[j], displayList[i]];
   }
+
+  // Anti-Repeat Shuffle: pichli baar jo top items sabse upar aaye the, unhe refresh par neeche bhejein
+  if (activeCategory !== 'Favorites' && displayList.length > 1) {
+    try {
+      const key = 'postyLastTop_' + activeCategory;
+      const prevTop = JSON.parse(localStorage.getItem(key) || '[]');
+      const fresh = displayList.filter((p) => !prevTop.includes(p.url));
+      const old = displayList.filter((p) => prevTop.includes(p.url));
+      if (fresh.length > 0) {
+        displayList.splice(0, displayList.length, ...fresh, ...old);
+      }
+      const markCount = Math.min(5, Math.max(1, Math.floor(displayList.length / 2)));
+      localStorage.setItem(key, JSON.stringify(displayList.slice(0, markCount).map((p) => p.url)));
+    } catch (e) {}
+  }
+
   gallery.innerHTML = '';
   feedObserver?.disconnect();
 
