@@ -5,6 +5,10 @@ import { cycleFeedBanner, FEED_PRESETS } from './banner.js';
 export const isVideo = (u) => /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(u);
 const MAX_SEC = 30;
 
+// Floating branding watermark settings
+const WATERMARK_TEXT = 'postbnao.in';
+const HIDE_WATERMARK_FOR_PRO = false; // Pro users se hatana ho to true kar dein
+
 const viaProxy = (url) => `${HLS_PROXY_URL.replace(/\/+$/, '')}/?url=${encodeURIComponent(url)}`;
 const isPC = () => window.matchMedia('(min-width: 768px) and (hover: hover)').matches;
 
@@ -22,19 +26,22 @@ const REC_HLS = { startLevel: -1, maxBufferLength: MAX_SEC + 2, maxMaxBufferLeng
 let hlsPromise = null;
 const getHls = () => (hlsPromise ||= import('hls.js').then((m) => m.default));
 
-// Video UI + Loading + Overlay + Animations CSS
+// Video UI + Logo Loading + Overlay + Animations CSS
 if (typeof document !== 'undefined' && !document.getElementById('videoBannerOverlayCss')) {
   document.head.insertAdjacentHTML(
     'beforeend',
     `<style id="videoBannerOverlayCss">
       .poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;z-index:25;animation:bnPopIn .55s cubic-bezier(.22,1,.36,1) both;}
       .poster-capture-area:has(video.main-video) canvas.feed-banner.bn-switch{animation:bnSwitch .38s cubic-bezier(.22,1,.36,1) both;}
-      .vid-anim-cv{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;pointer-events:none;z-index:26;}
+      .vid-anim-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:26;}
       .vid-anim-toast{position:absolute;top:12px;left:50%;transform:translateX(-50%) scale(.9);z-index:34;background:rgba(0,0,0,.74);color:#fff;font-size:11px;font-weight:700;padding:5px 12px;border-radius:99px;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap;backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.2);}
       .vid-anim-toast.show{opacity:1;transform:translateX(-50%) scale(1);}
-      .vid-loader{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;background:linear-gradient(110deg,#18181b 8%,#27272a 18%,#18181b 33%);background-size:200% 100%;animation:vidShim 1.3s linear infinite;}
+      .vid-loader{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;background:linear-gradient(110deg,#18181b 8%,#27272a 18%,#18181b 33%);background-size:200% 100%;animation:vidShim 1.3s linear infinite;}
       .is-vloading .vid-loader{display:flex;}
-      .vid-spin{width:38px;height:38px;border:3.5px solid rgba(255,255,255,.22);border-top-color:#f43f5e;border-radius:50%;animation:vidSpin .8s linear infinite;}
+      .vid-logo-ring{position:relative;width:62px;height:62px;display:flex;align-items:center;justify-content:center;margin:0 auto;}
+      .vid-logo-ring::before{content:'';position:absolute;inset:0;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#f43f5e;border-right-color:#f97316;animation:vidSpin .85s linear infinite;}
+      .vid-logo-ring.light::before{border-color:#ffe4e6;border-top-color:#e11d48;border-right-color:#f97316;}
+      .vid-logo-ring img{width:40px;height:40px;object-fit:contain;border-radius:10px;animation:vidBob 1.2s ease-in-out infinite;}
       .vid-pause-badge{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;pointer-events:none;background:rgba(0,0,0,.22);}
       .is-vpaused .vid-pause-badge{display:flex;}
       .vid-pause-circle{width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;backdrop-filter:blur(4px);box-shadow:0 4px 16px rgba(0,0,0,.4);}
@@ -44,10 +51,10 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
       .vid-prog-fill{height:100%;width:0%;background:linear-gradient(90deg,#f97316,#ec4899);transition:width .12s linear;}
       .vid-heart-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0);z-index:35;font-size:74px;color:#f43f5e;pointer-events:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.45));opacity:0;}
       .vid-heart-pop.show{animation:vidHeart .75s cubic-bezier(.17,.89,.32,1.28) forwards;}
-      .v-spin{width:36px;height:36px;margin:0 auto;border:3.5px solid #ffe4e6;border-top-color:#e11d48;border-radius:50%;animation:vidSpin .8s linear infinite;}
       .v-bar-wrap{width:100%;height:8px;background:#f3f4f6;border-radius:99px;overflow:hidden;margin:8px 0 4px;}
       .v-bar{height:100%;background:linear-gradient(90deg,#f59e0b,#e11d48);border-radius:99px;transition:width .25s ease;}
       @keyframes vidSpin{to{transform:rotate(360deg);}}
+      @keyframes vidBob{0%,100%{transform:scale(1);}50%{transform:scale(1.1);}}
       @keyframes vidShim{to{background-position-x:-200%;}}
       @keyframes bnPopIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
       @keyframes bnSwitch{0%{transform:scale(.96);opacity:.75;}60%{transform:scale(1.015);opacity:1;}100%{transform:scale(1);opacity:1;}}
@@ -56,7 +63,7 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
   );
 }
 
-// ===== 10 Beautiful Profile Animations + Switcher =====
+// ===== 10 Beautiful Profile Animations + Floating Branding Watermark =====
 const ANIM_MODES = [
   ['auto', '✨ Auto Theme'],
   ['butterflies', '🦋 Butterflies'],
@@ -118,6 +125,44 @@ function getPhotoMetrics(card, banner, bw, bh, offsetX, top) {
     bannerStyle: S,
     layout: L,
   };
+}
+
+function drawFloatingWatermark(ctx, t, W, top) {
+  if (HIDE_WATERMARK_FOR_PRO && window.__postyIsPro?.()) return;
+  const safeH = Math.max(80, top);
+  const fs = Math.max(12, Math.round(W * 0.028));
+  ctx.save();
+  ctx.font = `700 ${fs}px Poppins, Quicksand, sans-serif`;
+  const tw = ctx.measureText(WATERMARK_TEXT).width;
+  const padX = Math.round(fs * 0.7);
+  const pillW = tw + padX * 2;
+  const pillH = Math.round(fs * 1.65);
+
+  const minX = W * 0.05;
+  const maxX = Math.max(minX, W - pillW - W * 0.05);
+  const minY = safeH * 0.12;
+  const maxY = Math.max(minY, safeH - pillH - safeH * 0.08);
+
+  // Smooth lazy floating motion (idhar-udhar softly ghoomta rahega)
+  const wx = minX + (maxX - minX) * (0.5 + 0.45 * Math.sin(t * 0.45));
+  const wy = minY + (maxY - minY) * (0.5 + 0.42 * Math.cos(t * 0.33));
+
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+  ctx.beginPath();
+  ctx.roundRect(wx, wy, pillW, pillH, pillH / 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = Math.max(1, W * 0.0018);
+  ctx.stroke();
+
+  ctx.globalAlpha = 0.94;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(WATERMARK_TEXT, wx + pillW / 2, wy + pillH / 2 + 0.5);
+  ctx.restore();
 }
 
 function drawStar(ctx, x, y, r, color, alpha, rot = 0) {
@@ -207,15 +252,12 @@ function drawButterfly(ctx, x, y, s, rot, flap, color, alpha) {
   ctx.rotate(rot);
   const w = s * flap;
   ctx.fillStyle = color;
-  // Left upper & lower wings
   ctx.beginPath();
   ctx.ellipse(-w * 0.55, -s * 0.35, w * 0.6, s * 0.5, -0.4, 0, Math.PI * 2);
   ctx.ellipse(-w * 0.4, s * 0.35, w * 0.42, s * 0.36, 0.4, 0, Math.PI * 2);
-  // Right upper & lower wings
   ctx.ellipse(w * 0.55, -s * 0.35, w * 0.6, s * 0.5, 0.4, 0, Math.PI * 2);
   ctx.ellipse(w * 0.4, s * 0.35, w * 0.42, s * 0.36, -0.4, 0, Math.PI * 2);
   ctx.fill();
-  // Body
   ctx.fillStyle = '#fff';
   ctx.fillRect(-1, -s * 0.5, 2, s);
   ctx.restore();
@@ -232,7 +274,6 @@ function drawBubble(ctx, x, y, r, color, alpha) {
   ctx.strokeStyle = 'rgba(255,255,255,.75)';
   ctx.lineWidth = Math.max(1, r * 0.14);
   ctx.stroke();
-  // Specular highlight dot
   ctx.fillStyle = '#fff';
   ctx.beginPath();
   ctx.arc(x - r * 0.32, y - r * 0.32, r * 0.22, 0, Math.PI * 2);
@@ -313,6 +354,10 @@ const HALO_BY_MODE = {
 
 function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, mode = 'fireworks', bannerStyle = 'diwali', layout = 'curve' }) {
   if (!ctx || !bh) return;
+
+  // Floating postbnao.in branding watermark video area ke andar
+  drawFloatingWatermark(ctx, t, W, top);
+
   ctx.save();
 
   const pulse = 0.5 + 0.5 * Math.sin(t * 3.1);
@@ -347,7 +392,6 @@ function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, mode = 'fireworks'
     }
   }
 
-  // Water ripples for rain
   if (mode === 'rain') {
     for (let k = 0; k < 2; k++) {
       const rp = (t * 0.55 + k * 0.5) % 1;
@@ -362,7 +406,6 @@ function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, mode = 'fireworks'
     }
   }
 
-  // Orbiting elements around photo
   const orbitCount = mode === 'galaxy' ? 5 : 4;
   const starR = Math.max(4, cr * 0.14);
   for (let i = 0; i < orbitCount; i++) {
@@ -468,7 +511,6 @@ function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, mode = 'fireworks'
         drawStar(ctx, fx, fy, unit * 1.2 * p.sz, '#ffd166', 0.8 * fade, t * 0.8);
       }
     } else {
-      // Fireworks rising golden embers
       const fx = p.x * W + Math.sin(t * 2.1 + i) * (W * 0.016);
       const fy = top + bh * (0.96 - prog * 0.8);
       if (i % 2 === 0) {
@@ -479,7 +521,6 @@ function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, mode = 'fireworks'
     }
   }
 
-  // Galaxy shooting star
   if (mode === 'galaxy') {
     const sh = (t % 2.6) / 0.65;
     if (sh <= 1) {
@@ -672,8 +713,8 @@ export function videoCard(index, url, category, attr) {
     <div class="ig-head"><span class="ig-ring"><img src="/logo.png" alt=""></span><div><b>postbnao</b><small>${attr(category)}</small></div></div>
     <div id="print-area-${index}" class="poster-capture-area is-vloading relative w-full bg-black" data-url="${attr(url)}" data-cat="${attr(category)}">
       <div class="vid-loader">
-        <div class="vid-spin"></div>
-        <span style="color:#fff;font-size:12px;font-weight:700;opacity:.9">Video load ho rahi hai…</span>
+        <div class="vid-logo-ring"><img src="/logo.png" alt="Posty"></div>
+        <span style="color:#fff;font-size:12px;font-weight:700;letter-spacing:.4px;opacity:.92">postbnao.in • Load ho rahi hai…</span>
       </div>
       <div class="vid-pause-badge">
         <div class="vid-pause-circle"><i class="fas fa-play" style="margin-left:3px"></i></div>
@@ -778,7 +819,7 @@ function setup() {
       bn.style.marginTop = '0';
     }
 
-    // Live cute animation loop (chalne par continuous, ya button click par 3 sec live preview)
+    // Live animation loop: poori video card par chalta hai (banner + floating postbnao.in)
     let animRaf = 0, previewUntil = 0;
     const animCtx = animCv?.getContext('2d');
     const stopAnim = () => {
@@ -797,15 +838,19 @@ function setup() {
           animCtx.clearRect(0, 0, animCv.width, animCv.height);
           return;
         }
+        const cw = card.clientWidth || 360;
+        const ch = card.clientHeight || 450;
         const AW = 600;
-        const AH = Math.round(AW * (bn.height / (bn.width || 1200)));
+        const AH = Math.max(120, Math.round(AW * (ch / cw)));
         if (animCv.width !== AW || animCv.height !== AH) {
           animCv.width = AW;
           animCv.height = AH;
         }
         animCtx.clearRect(0, 0, AW, AH);
-        const m = getPhotoMetrics(card, bn, AW, AH, 0, 0);
-        drawCuteBannerAnim(animCtx, now / 1000, { W: AW, top: 0, bh: AH, ...m });
+        const bh = Math.round(AW * (bn.height / (bn.width || 1200)));
+        const bTop = Math.max(0, AH - bh);
+        const m = getPhotoMetrics(card, bn, AW, bh, 0, bTop);
+        drawCuteBannerAnim(animCtx, now / 1000, { W: AW, top: bTop, bh, ...m });
         animRaf = requestAnimationFrame(tick);
       };
       animRaf = requestAnimationFrame(tick);
@@ -907,7 +952,7 @@ setTimeout(setup);
 function showResult(file, forShare, box, msg, bar, sub) {
   if (bar) bar.style.width = '100%';
   if (sub) sub.textContent = '100% Complete!';
-  box.querySelector('.v-spin')?.remove();
+  box.querySelector('.vid-logo-ring')?.remove();
   msg.textContent = 'Video taiyaar hai!';
   const save = () => {
     const l = document.createElement('a'); l.href = URL.createObjectURL(file); l.download = file.name;
@@ -916,7 +961,7 @@ function showResult(file, forShare, box, msg, bar, sub) {
   };
   const share = () => {
     if (!navigator.canShare?.({ files: [file] })) { save(); return alert('Is browser par direct share nahi hai. Video download ho gayi hai, WhatsApp me wahan se bhejein.'); }
-    navigator.share({ files: [file], title: 'Apne naam aur photo ke sath poster banayein!', text: 'Banayein apna poster: https://postbnao.com/' })
+    navigator.share({ files: [file], title: 'Apne naam aur photo ke sath poster banayein!', text: 'Banayein apna poster: https://postbnao.in/' })
       .catch((e) => { if (e?.name !== 'AbortError') save(); });
   };
   const add = (label, fn, green) => { const el = document.createElement('button'); el.className = 'buy'; el.textContent = label; el.onclick = fn; if (green) el.style.background = '#25D366'; msg.parentElement.insertBefore(el, box.querySelector('.no')); };
@@ -954,10 +999,10 @@ window.makeVideo = async (id, forShare = false) => {
   document.body.insertAdjacentHTML('beforeend', `
     <div id="upsell">
       <div>
-        <div class="v-spin"></div>
+        <div class="vid-logo-ring light"><img src="/logo.png" alt="Posty"></div>
         <p id="vMsg" style="font-weight:700;margin:8px 0 4px">Video taiyaar ho raha hai… 5%</p>
         <div class="v-bar-wrap"><div id="vBar" class="v-bar" style="width:5%"></div></div>
-        <p id="vSub" style="font-size:11px;color:#666;margin:4px 0 10px">Video file load ho rahi hai, screen band na karein…</p>
+        <p id="vSub" style="font-size:11px;color:#666;margin:4px 0 10px">postbnao.in • Video file load ho rahi hai…</p>
         <button class="no">Cancel</button>
       </div>
     </div>
@@ -1137,7 +1182,7 @@ window.makeVideo = async (id, forShare = false) => {
     finish(file);
   } catch (e) {
     clearInterval(trickle);
-    box.querySelector('.v-spin')?.remove();
+    box.querySelector('.vid-logo-ring')?.remove();
     msg.textContent = 'Video nahi ban paya: ' + e.message;
     sub.textContent = '';
   } finally {

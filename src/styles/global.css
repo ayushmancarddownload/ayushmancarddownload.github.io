@@ -383,3 +383,11 @@ html.dark-mode .ig-head, html.dark-mode .ig .action-bar > div:first-child, html.
 #upsell > div { background: #fff; color: #111; border-radius: 16px; padding: 18px; max-width: 320px; text-align: center; }
 #upsell button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 10px; font-weight: 700; }
 #upsell .buy { background: #f59e0b; color: #fff; }
+/* Image poster loading effect me bhi apna site logo dikhao */
+.img-loader .cute-emoji,
+.feed-more .cute-emoji {
+  font-size: 0 !important;
+  width: 54px;
+  height: 54px;
+  background: url('/logo.png') center/contain no-repeat;
+}
