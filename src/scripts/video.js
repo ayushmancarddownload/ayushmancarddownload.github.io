@@ -1,5 +1,5 @@
 import { HLS_PROXY_URL } from '../config.js';
-import { cycleFeedBanner } from './banner.js';
+import { cycleFeedBanner, FEED_PRESETS } from './banner.js';
 
 // Video poster: profile banner sirf video ke bottom par overlay hota hai (photos par nahi)
 export const isVideo = (u) => /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(u);
@@ -22,12 +22,13 @@ const REC_HLS = { startLevel: -1, maxBufferLength: MAX_SEC + 2, maxMaxBufferLeng
 let hlsPromise = null;
 const getHls = () => (hlsPromise ||= import('hls.js').then((m) => m.default));
 
-// Video UI + Loading + Overlay + Double-tap Heart + Progress Bar CSS
+// Video UI + Loading + Overlay + Cute Profile Animations CSS
 if (typeof document !== 'undefined' && !document.getElementById('videoBannerOverlayCss')) {
   document.head.insertAdjacentHTML(
     'beforeend',
     `<style id="videoBannerOverlayCss">
-      .poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;z-index:25;}
+      .poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;z-index:25;animation:bnPopIn .55s cubic-bezier(.22,1,.36,1) both;}
+      .vid-anim-cv{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;pointer-events:none;z-index:26;}
       .vid-loader{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;background:linear-gradient(110deg,#18181b 8%,#27272a 18%,#18181b 33%);background-size:200% 100%;animation:vidShim 1.3s linear infinite;}
       .is-vloading .vid-loader{display:flex;}
       .vid-spin{width:38px;height:38px;border:3.5px solid rgba(255,255,255,.22);border-top-color:#f43f5e;border-radius:50%;animation:vidSpin .8s linear infinite;}
@@ -45,9 +46,132 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
       .v-bar{height:100%;background:linear-gradient(90deg,#f59e0b,#e11d48);border-radius:99px;transition:width .25s ease;}
       @keyframes vidSpin{to{transform:rotate(360deg);}}
       @keyframes vidShim{to{background-position-x:-200%;}}
+      @keyframes bnPopIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
       @keyframes vidHeart{0%{transform:translate(-50%,-50%) scale(.2);opacity:0;}28%{transform:translate(-50%,-50%) scale(1.15);opacity:1;}65%{transform:translate(-50%,-50%) scale(.95);opacity:1;}100%{transform:translate(-50%,-50%) scale(1.35);opacity:0;}}
     </style>`
   );
+}
+
+// ===== Cute Profile Banner Animations (Live + Export Video dono ke liye) =====
+function getPhotoMetrics(card, banner, bw, bh, offsetX, top) {
+  const idx = +(card?.dataset.bn || 0);
+  const L = (FEED_PRESETS[idx % FEED_PRESETS.length] || ['curve'])[0];
+  const sym = L.startsWith('c') && L !== 'curve';
+  const right = L === 'slant' || L === 'hexagon';
+  const pill = L === 'pill' || L === 'cpill';
+  const mirror = !sym && L !== 'center' && card?.dataset.mirror === '1';
+  const centred = sym || L === 'center';
+  const pxBase = pill ? 142 : centred ? 600 : right ? 1025 : 175;
+  const px = mirror ? 1200 - pxBase : pxBase;
+  const Y = 170;
+  const pyBase = pill ? Y + 150 : L === 'ribbon' ? Y + 135 : centred ? Y + 22 : right ? Y + 60 : Y + 65;
+  const py = pyBase - 60;
+  const pr = pill ? 112 : centred ? 118 : 135;
+
+  const sx = bw / 1200;
+  const sy = bh / (banner?.height || 400);
+  return {
+    cx: offsetX + px * sx,
+    cy: top + py * sy,
+    cr: pr * sx,
+  };
+}
+
+function drawStar(ctx, x, y, r, color, alpha) {
+  if (r <= 0.4 || alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMiniHeart(ctx, x, y, s, color, alpha) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, s * 0.35);
+  ctx.bezierCurveTo(-s * 0.6, -s * 0.25, -s * 1.15, s * 0.35, 0, s * 1.05);
+  ctx.bezierCurveTo(s * 1.15, s * 0.35, s * 0.6, -s * 0.25, 0, s * 0.35);
+  ctx.fill();
+  ctx.restore();
+}
+
+const FLOATERS = [
+  { x: 0.14, sp: 0.24, ph: 0.1, kind: 'star', c: '#ffd166' },
+  { x: 0.29, sp: 0.19, ph: 1.4, kind: 'heart', c: '#ff8fab' },
+  { x: 0.46, sp: 0.27, ph: 2.3, kind: 'star', c: '#fff3b0' },
+  { x: 0.63, sp: 0.21, ph: 3.6, kind: 'heart', c: '#ffb3c6' },
+  { x: 0.78, sp: 0.25, ph: 4.5, kind: 'star', c: '#ffc45a' },
+  { x: 0.91, sp: 0.20, ph: 5.2, kind: 'star', c: '#ffffff' },
+];
+
+function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr }) {
+  if (!ctx || !bh) return;
+  ctx.save();
+
+  // 1. Soft breathing glow halo around profile photo
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
+  const haloR = cr * (1.28 + 0.1 * pulse);
+  const grad = ctx.createRadialGradient(cx, cy, cr * 0.85, cx, cy, haloR);
+  grad.addColorStop(0, `rgba(255, 214, 112, ${0.28 + 0.2 * pulse})`);
+  grad.addColorStop(1, 'rgba(255, 214, 112, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Cute twinkling stars orbiting around the profile photo ring
+  const starR = Math.max(4, cr * 0.14);
+  for (let i = 0; i < 4; i++) {
+    const ang = t * 0.85 + (i * Math.PI) / 2;
+    const dist = cr * 1.12;
+    const sx = cx + Math.cos(ang) * dist;
+    const sy = cy + Math.sin(ang) * dist;
+    const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 3.5 + i * 1.4));
+    drawStar(ctx, sx, sy, starR * (0.65 + 0.55 * tw), i % 2 ? '#fff4cc' : '#ffc45a', 0.9 * tw);
+  }
+
+  // 3. Banner area ke andar clip karke floating cute sparkles/hearts & glossy shine sweep
+  ctx.beginPath();
+  ctx.rect(0, top, W, bh);
+  ctx.clip();
+
+  for (let i = 0; i < FLOATERS.length; i++) {
+    const f = FLOATERS[i];
+    const prog = (t * f.sp + f.ph) % 1;
+    const fx = f.x * W + Math.sin(t * 2 + f.ph) * (W * 0.015);
+    const fy = top + bh * (0.95 - prog * 0.72);
+    const fade = Math.sin(prog * Math.PI);
+    if (f.kind === 'heart') {
+      drawMiniHeart(ctx, fx, fy, Math.max(5, W * 0.011), f.c, 0.55 * fade);
+    } else {
+      drawStar(ctx, fx, fy, Math.max(4, W * 0.01), f.c, 0.65 * fade);
+    }
+  }
+
+  // 4. Glossy light sweep har ~3.5 sec me
+  const sweepCycle = (t % 3.5) / 1.1;
+  if (sweepCycle <= 1) {
+    const sx = -W * 0.3 + sweepCycle * (W * 1.6);
+    const sg = ctx.createLinearGradient(sx, top, sx + W * 0.22, top + bh);
+    sg.addColorStop(0, 'rgba(255,255,255,0)');
+    sg.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, top, W, bh);
+  }
+
+  ctx.restore();
 }
 
 // ===== 1. Banner Style Switch + Prepared Video Cache =====
@@ -194,6 +318,7 @@ export function videoCard(index, url, category, attr) {
       <button type="button" class="style-arrow left-2" aria-label="Previous style" onclick="event.stopPropagation();switchVideoBanner('print-area-${index}','prev')"><i class="fas fa-chevron-left text-xs"></i></button>
       <button type="button" class="style-arrow right-2" aria-label="Next style" onclick="event.stopPropagation();switchVideoBanner('print-area-${index}','next')"><i class="fas fa-chevron-right text-xs"></i></button>
       <video class="main-video" crossorigin="anonymous" loop playsinline preload="auto" style="display:block;width:100%;cursor:pointer"></video>
+      <canvas class="vid-anim-cv"></canvas>
       <div class="vid-prog"><div class="vid-prog-fill"></div></div>
     </div>
     <div class="action-bar flex items-center justify-between p-3 bg-white">
@@ -269,9 +394,44 @@ function setup() {
     const muteBtn = card?.querySelector('.vid-mute-btn');
     const progFill = card?.querySelector('.vid-prog-fill');
     const heartEl = card?.querySelector('.vid-heart-pop');
+    const animCv = card?.querySelector('.vid-anim-cv');
     const setLoading = (on) => card?.classList.toggle('is-vloading', on);
 
-    // PC Hover-to-Play
+    window.__addBanner?.(card);
+    const bn = card?.querySelector('canvas.feed-banner');
+    if (bn) {
+      bn.style.position = 'absolute';
+      bn.style.left = '0';
+      bn.style.right = '0';
+      bn.style.bottom = '0';
+      bn.style.marginTop = '0';
+    }
+
+    // Live cute profile animation loop (sirf jab video chal rahi ho tab active)
+    let animRaf = 0;
+    const animCtx = animCv?.getContext('2d');
+    const stopAnim = () => {
+      if (animRaf) { cancelAnimationFrame(animRaf); animRaf = 0; }
+      if (animCtx && animCv) animCtx.clearRect(0, 0, animCv.width, animCv.height);
+    };
+    const startAnim = () => {
+      if (!animCv || !animCtx || !bn || animRaf) return;
+      const tick = (now) => {
+        if (!v.isConnected || v.paused || recording) { animRaf = 0; return; }
+        const AW = 600;
+        const AH = Math.round(AW * (bn.height / (bn.width || 1200)));
+        if (animCv.width !== AW || animCv.height !== AH) {
+          animCv.width = AW;
+          animCv.height = AH;
+        }
+        animCtx.clearRect(0, 0, AW, AH);
+        const m = getPhotoMetrics(card, bn, AW, AH, 0, 0);
+        drawCuteBannerAnim(animCtx, now / 1000, { W: AW, top: 0, bh: AH, ...m });
+        animRaf = requestAnimationFrame(tick);
+      };
+      animRaf = requestAnimationFrame(tick);
+    };
+
     if (wrap) {
       wrap.addEventListener('mouseenter', () => {
         if (!isPC()) return;
@@ -292,7 +452,6 @@ function setup() {
       });
     }
 
-    // Speaker icon -> Mute/Unmute toggle
     if (muteBtn) {
       muteBtn.onclick = (e) => {
         e.stopPropagation();
@@ -303,7 +462,6 @@ function setup() {
       };
     }
 
-    // Single tap -> Pause/Play | Double tap -> Save + Heart Pop Animation
     let tapTimer = 0, lastTap = 0;
     v.onclick = () => {
       const now = performance.now();
@@ -342,7 +500,8 @@ function setup() {
     v.addEventListener('waiting', () => { if (!v.paused) setLoading(true); });
     v.addEventListener('stalled', () => { if (!v.paused && v.readyState < 3) setLoading(true); });
     v.addEventListener('loadeddata', () => setLoading(false));
-    v.addEventListener('playing', () => { setLoading(false); card?.classList.remove('is-vpaused'); });
+    v.addEventListener('playing', () => { setLoading(false); card?.classList.remove('is-vpaused'); startAnim(); });
+    v.addEventListener('pause', stopAnim);
     v.addEventListener('canplay', () => {
       setLoading(false);
       if (!isPC() || v.dataset.hovered === '1') playSmart(v);
@@ -358,16 +517,6 @@ function setup() {
       if (e.isIntersecting) { t.dataset.near = '1'; load(t); } else { delete t.dataset.near; unload(t); }
     }), { root: document.getElementById('mainContent'), rootMargin: '1200px 0px' });
     nearIo.observe(v); io.observe(v);
-
-    window.__addBanner?.(card);
-    const bn = card?.querySelector('canvas.feed-banner');
-    if (bn) {
-      bn.style.position = 'absolute';
-      bn.style.left = '0';
-      bn.style.right = '0';
-      bn.style.bottom = '0';
-      bn.style.marginTop = '0';
-    }
   });
 }
 new MutationObserver(setup).observe(document.body, { childList: true, subtree: true });
@@ -400,7 +549,6 @@ window.makeVideo = async (id, forShare = false) => {
   const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
   if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
 
-  // Instant Cache Check: agar yahi video + banner pehle ban chuka hai to 0 sec me do!
   const cacheKey = getCacheKey(id, card);
   const cachedFile = videoCache.get(cacheKey);
   if (cachedFile) {
@@ -472,11 +620,14 @@ window.makeVideo = async (id, forShare = false) => {
     const art = document.createElement('canvas'); art.width = W; art.height = bh;
     const ax = art.getContext('2d');
     ax.imageSmoothingQuality = 'high';
-    ax.drawImage(banner, (W - bw) / 2, 0, bw, bh);
+    const offsetX = (W - bw) / 2;
+    ax.drawImage(banner, offsetX, 0, bw, bh);
+    const metrics = getPhotoMetrics(card, banner, bw, bh, offsetX, Math.max(0, H - bh));
     hi?.();
 
     const top = Math.max(0, H - bh);
-    return { W, H, vh, top, art };
+    const animate = (ctx, t) => drawCuteBannerAnim(ctx, t, { W, top, bh, ...metrics });
+    return { W, H, vh, top, art, animate };
   };
 
   const finish = (file) => {
@@ -529,11 +680,15 @@ window.makeVideo = async (id, forShare = false) => {
       const fit = all.filter((l) => l.p <= 720).sort((x, y) => y.p - x.p || y.br - x.br)[0] || all.sort((x, y) => x.p - y.p)[0];
       rp.h.currentLevel = fit.i;
     }
-    const { W, H, vh, top, art } = layout(v.videoWidth || 720, v.videoHeight || 1280);
+    const { W, H, vh, top, art, animate } = layout(v.videoWidth || 720, v.videoHeight || 1280);
     c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d', { alpha: false });
     x.imageSmoothingQuality = 'high';
-    const draw = () => { x.drawImage(v, 0, 0, W, vh); x.drawImage(art, 0, top); };
+    const draw = () => {
+      x.drawImage(v, 0, 0, W, vh);
+      x.drawImage(art, 0, top);
+      animate?.(x, v.currentTime || 0);
+    };
     const start = v.currentTime, len = Math.min(v.duration - start || MAX_SEC, MAX_SEC);
 
     const t0 = performance.now(), live = !isFinite(v.duration);

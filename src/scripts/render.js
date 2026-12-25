@@ -42,7 +42,7 @@ export async function renderVideo({ src, maxSec, layout, onProgress, onCancel })
       if (isLive) throw new Error('live stream');
       if (!decodable) throw new Error('video decode nahi ho sakti');
 
-      const { W, H, vh, top, art } = layout(dispW, dispH);
+      const { W, H, vh, top, art, animate } = layout(dispW, dispH);
       const outputFormat = new Mp4OutputFormat({ fastStart: 'in-memory' });
 
       const [canEncVid, canAac, stats, start, metaDur] = await Promise.all([
@@ -81,6 +81,7 @@ export async function renderVideo({ src, maxSec, layout, onProgress, onCancel })
         process: (sample) => {
           sample.draw(x, 0, 0, W, vh);
           x.drawImage(art, 0, top);
+          animate?.(x, sample.timestamp || 0);
           return canvas;
         },
       };
@@ -106,7 +107,6 @@ export async function renderVideo({ src, maxSec, layout, onProgress, onCancel })
         throw new Error('track support nahi');
       }
 
-      window.__vInfo = `${hwMode || 'auto'} | fps:${rawFps.toFixed(1)}->${targetFps} audio:${audio?.codec || 'none'} ${W}x${H}`;
       conversion.onProgress = (p) => onProgress?.(0.1 + p * 0.9);
       await conversion.execute();
       return cancelled ? null : new Blob([target.buffer], { type: 'video/mp4' });
@@ -119,7 +119,6 @@ export async function renderVideo({ src, maxSec, layout, onProgress, onCancel })
     return await attempt(null);
   } catch (e) {
     if (cancelled) return null;
-    // Chrome/Android hardware decoder 'Decoding error.' de to software decoder se dobara try karein
     if (/decoding/i.test(e?.message || '')) {
       return await attempt('prefer-software');
     }
