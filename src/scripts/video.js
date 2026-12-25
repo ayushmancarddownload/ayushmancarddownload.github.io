@@ -22,12 +22,13 @@ const REC_HLS = { startLevel: -1, maxBufferLength: MAX_SEC + 2, maxMaxBufferLeng
 let hlsPromise = null;
 const getHls = () => (hlsPromise ||= import('hls.js').then((m) => m.default));
 
-// Video UI + Loading + Overlay + Cute Profile Animations CSS
+// Video UI + Loading + Overlay + Animations CSS
 if (typeof document !== 'undefined' && !document.getElementById('videoBannerOverlayCss')) {
   document.head.insertAdjacentHTML(
     'beforeend',
     `<style id="videoBannerOverlayCss">
       .poster-capture-area:has(video.main-video) canvas.feed-banner{position:absolute!important;left:0;right:0;bottom:0;margin-top:0!important;z-index:25;animation:bnPopIn .55s cubic-bezier(.22,1,.36,1) both;}
+      .poster-capture-area:has(video.main-video) canvas.feed-banner.bn-switch{animation:bnSwitch .38s cubic-bezier(.22,1,.36,1) both;}
       .vid-anim-cv{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;pointer-events:none;z-index:26;}
       .vid-loader{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;background:linear-gradient(110deg,#18181b 8%,#27272a 18%,#18181b 33%);background-size:200% 100%;animation:vidShim 1.3s linear infinite;}
       .is-vloading .vid-loader{display:flex;}
@@ -47,15 +48,16 @@ if (typeof document !== 'undefined' && !document.getElementById('videoBannerOver
       @keyframes vidSpin{to{transform:rotate(360deg);}}
       @keyframes vidShim{to{background-position-x:-200%;}}
       @keyframes bnPopIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+      @keyframes bnSwitch{0%{transform:scale(.96);opacity:.75;}60%{transform:scale(1.015);opacity:1;}100%{transform:scale(1);opacity:1;}}
       @keyframes vidHeart{0%{transform:translate(-50%,-50%) scale(.2);opacity:0;}28%{transform:translate(-50%,-50%) scale(1.15);opacity:1;}65%{transform:translate(-50%,-50%) scale(.95);opacity:1;}100%{transform:translate(-50%,-50%) scale(1.35);opacity:0;}}
     </style>`
   );
 }
 
-// ===== Cute Profile Banner Animations (Live + Export Video dono ke liye) =====
+// ===== Multi-Theme Beautiful Profile Animations (Live + Downloaded MP4 dono ke liye) =====
 function getPhotoMetrics(card, banner, bw, bh, offsetX, top) {
   const idx = +(card?.dataset.bn || 0);
-  const L = (FEED_PRESETS[idx % FEED_PRESETS.length] || ['curve'])[0];
+  const [L, S] = FEED_PRESETS[idx % FEED_PRESETS.length] || ['curve', 'diwali'];
   const sym = L.startsWith('c') && L !== 'curve';
   const right = L === 'slant' || L === 'hexagon';
   const pill = L === 'pill' || L === 'cpill';
@@ -74,20 +76,24 @@ function getPhotoMetrics(card, banner, bw, bh, offsetX, top) {
     cx: offsetX + px * sx,
     cy: top + py * sy,
     cr: pr * sx,
+    style: S,
+    layout: L,
   };
 }
 
-function drawStar(ctx, x, y, r, color, alpha) {
+function drawStar(ctx, x, y, r, color, alpha, rot = 0) {
   if (r <= 0.4 || alpha <= 0.02) return;
   ctx.save();
   ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  if (rot) ctx.rotate(rot);
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(x, y - r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.quadraticCurveTo(x, y, x, y + r);
-  ctx.quadraticCurveTo(x, y, x - r, y);
-  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.moveTo(0, -r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.quadraticCurveTo(0, 0, 0, r);
+  ctx.quadraticCurveTo(0, 0, -r, 0);
+  ctx.quadraticCurveTo(0, 0, 0, -r);
   ctx.fill();
   ctx.restore();
 }
@@ -106,56 +112,270 @@ function drawMiniHeart(ctx, x, y, s, color, alpha) {
   ctx.restore();
 }
 
-const FLOATERS = [
-  { x: 0.14, sp: 0.24, ph: 0.1, kind: 'star', c: '#ffd166' },
-  { x: 0.29, sp: 0.19, ph: 1.4, kind: 'heart', c: '#ff8fab' },
-  { x: 0.46, sp: 0.27, ph: 2.3, kind: 'star', c: '#fff3b0' },
-  { x: 0.63, sp: 0.21, ph: 3.6, kind: 'heart', c: '#ffb3c6' },
-  { x: 0.78, sp: 0.25, ph: 4.5, kind: 'star', c: '#ffc45a' },
-  { x: 0.91, sp: 0.20, ph: 5.2, kind: 'star', c: '#ffffff' },
-];
+function drawPetal(ctx, x, y, r, rot, color, alpha) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
 
-function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr }) {
+function drawSnowflake(ctx, x, y, r, rot, color, alpha) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.2, r * 0.18);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI) / 3;
+    const dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+    ctx.moveTo(-dx, -dy);
+    ctx.lineTo(dx, dy);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDiamond(ctx, x, y, r, color, alpha) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x + r * 0.72, y);
+  ctx.lineTo(x, y + r);
+  ctx.lineTo(x - r * 0.72, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawOrb(ctx, x, y, r, color, alpha) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRingArc(ctx, cx, cy, r, startAng, len, color, lw, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, startAng, startAng + len);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Deterministic particles (video frames me zero flicker)
+const PARTICLES = Array.from({ length: 12 }, (_, i) => ({
+  x: ((i * 73 + 19) % 94) / 100 + 0.03,
+  sp: 0.16 + ((i * 37) % 15) / 100,
+  ph: (i * 0.83) % 1,
+  sz: 0.75 + ((i * 29) % 50) / 100,
+  sway: (i % 2 === 0 ? 1 : -1) * (0.012 + (i % 4) * 0.004),
+  rot: (i % 2 === 0 ? 1 : -1) * (1.2 + (i % 3) * 0.5),
+}));
+
+const HALO_BY_STYLE = {
+  sakura: '255, 166, 201',
+  sardi: '147, 210, 255',
+  barish: '125, 211, 252',
+  lehar: '94, 234, 212',
+  galaxy: '192, 132, 252',
+  mor: '52, 211, 153',
+  holi: '251, 113, 133',
+  tiranga: '255, 183, 77',
+  geo: '244, 114, 182',
+  plain: '251, 146, 60',
+};
+
+function drawCuteBannerAnim(ctx, t, { W, top, bh, cx, cy, cr, style = 'diwali', layout = 'curve' }) {
   if (!ctx || !bh) return;
   ctx.save();
 
-  // 1. Soft breathing glow halo around profile photo
-  const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
-  const haloR = cr * (1.28 + 0.1 * pulse);
-  const grad = ctx.createRadialGradient(cx, cy, cr * 0.85, cx, cy, haloR);
-  grad.addColorStop(0, `rgba(255, 214, 112, ${0.28 + 0.2 * pulse})`);
-  grad.addColorStop(1, 'rgba(255, 214, 112, 0)');
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3.1);
+  const haloRGB = HALO_BY_STYLE[style] || '255, 214, 112';
+
+  // 1. Theme-matched breathing halo around profile photo
+  const haloR = cr * (1.28 + 0.11 * pulse);
+  const grad = ctx.createRadialGradient(cx, cy, cr * 0.82, cx, cy, haloR);
+  grad.addColorStop(0, `rgba(${haloRGB}, ${0.32 + 0.22 * pulse})`);
+  grad.addColorStop(1, `rgba(${haloRGB}, 0)`);
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
   ctx.fill();
 
-  // 2. Cute twinkling stars orbiting around the profile photo ring
-  const starR = Math.max(4, cr * 0.14);
-  for (let i = 0; i < 4; i++) {
-    const ang = t * 0.85 + (i * Math.PI) / 2;
-    const dist = cr * 1.12;
-    const sx = cx + Math.cos(ang) * dist;
-    const sy = cy + Math.sin(ang) * dist;
-    const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 3.5 + i * 1.4));
-    drawStar(ctx, sx, sy, starR * (0.65 + 0.55 * tw), i % 2 ? '#fff4cc' : '#ffc45a', 0.9 * tw);
+  // 2. Circular photo par rotating glowing ring arcs + orbiting cute sparkles
+  const isRound = layout !== 'square' && layout !== 'hexagon';
+  if (isRound) {
+    const arcLw = Math.max(2, cr * 0.045);
+    const arcColor1 = style === 'sakura' ? '#ffb3d1' : style === 'galaxy' ? '#c084fc' : style === 'sardi' || style === 'barish' ? '#bae6fd' : style === 'mor' ? '#34d399' : '#ffd166';
+    const arcColor2 = style === 'tiranga' ? '#22c55e' : style === 'holi' ? '#38bdf8' : '#ffffff';
+    drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.4, 1.35, arcColor1, arcLw, 0.72);
+    drawRingArc(ctx, cx, cy, cr * 1.07, t * 1.4 + Math.PI, 1.35, arcColor2, arcLw, 0.6);
   }
 
-  // 3. Banner area ke andar clip karke floating cute sparkles/hearts & glossy shine sweep
+  // Water ripples expanding around photo for Barish & Lehar
+  if (style === 'barish' || style === 'lehar') {
+    for (let k = 0; k < 2; k++) {
+      const rp = (t * 0.55 + k * 0.5) % 1;
+      ctx.save();
+      ctx.globalAlpha = (1 - rp) * 0.45;
+      ctx.strokeStyle = style === 'lehar' ? '#99f6e4' : '#bae6fd';
+      ctx.lineWidth = Math.max(1.5, cr * 0.03);
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr * (1.02 + rp * 0.35), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Orbiting stars/petals around photo ring
+  const orbitCount = style === 'galaxy' ? 5 : 4;
+  const starR = Math.max(4, cr * 0.14);
+  for (let i = 0; i < orbitCount; i++) {
+    const ang = t * (style === 'galaxy' ? 1.1 : 0.8) + (i * Math.PI * 2) / orbitCount;
+    const dist = cr * (1.13 + 0.04 * Math.sin(t * 2.5 + i));
+    const sx = cx + Math.cos(ang) * dist;
+    const sy = cy + Math.sin(ang) * dist;
+    const tw = 0.38 + 0.62 * Math.abs(Math.sin(t * 3.4 + i * 1.3));
+    if (style === 'sakura') {
+      drawPetal(ctx, sx, sy, starR * 0.85, t * 2 + i, i % 2 ? '#ffc2d9' : '#fff0f6', 0.85 * tw);
+    } else if (style === 'sardi') {
+      drawSnowflake(ctx, sx, sy, starR * 0.8, t + i, '#e0f2fe', 0.9 * tw);
+    } else if (style === 'holi') {
+      const hCols = ['#ff5fa2', '#ffc45a', '#4fd1c5', '#a78bfa'];
+      drawOrb(ctx, sx, sy, starR * 0.45 * (0.7 + 0.5 * tw), hCols[i % 4], 0.85 * tw);
+    } else {
+      const c = style === 'galaxy' ? (i % 2 ? '#a5f3fc' : '#f472b6') : (i % 2 ? '#fff4cc' : '#ffc45a');
+      drawStar(ctx, sx, sy, starR * (0.65 + 0.55 * tw), c, 0.92 * tw, t * 0.6);
+    }
+  }
+
+  // 3. Banner strip ke andar themed floating animations
   ctx.beginPath();
   ctx.rect(0, top, W, bh);
   ctx.clip();
 
-  for (let i = 0; i < FLOATERS.length; i++) {
-    const f = FLOATERS[i];
-    const prog = (t * f.sp + f.ph) % 1;
-    const fx = f.x * W + Math.sin(t * 2 + f.ph) * (W * 0.015);
-    const fy = top + bh * (0.95 - prog * 0.72);
+  const unit = Math.max(4, W * 0.01);
+  for (let i = 0; i < PARTICLES.length; i++) {
+    const p = PARTICLES[i];
+    const prog = (t * p.sp + p.ph) % 1;
     const fade = Math.sin(prog * Math.PI);
-    if (f.kind === 'heart') {
-      drawMiniHeart(ctx, fx, fy, Math.max(5, W * 0.011), f.c, 0.55 * fade);
+
+    if (style === 'sakura') {
+      // Falling & fluttering pink cherry-blossom petals
+      const fx = ((p.x + prog * 0.14) % 1) * W + Math.sin(t * 2.2 + i) * (W * 0.02);
+      const fy = top + bh * (0.05 + prog * 0.9);
+      drawPetal(ctx, fx, fy, unit * 1.15 * p.sz, t * p.rot + i, i % 2 ? '#ffb3d1' : '#ffe4ef', 0.72 * fade);
+    } else if (style === 'sardi') {
+      // Gentle falling snowflakes
+      const fx = p.x * W + Math.sin(t * 1.8 + i * 1.5) * (W * 0.022);
+      const fy = top + bh * (0.04 + prog * 0.92);
+      drawSnowflake(ctx, fx, fy, unit * 1.1 * p.sz, t * p.rot, i % 2 ? '#ffffff' : '#bae6fd', 0.75 * fade);
+    } else if (style === 'barish') {
+      // Fast diagonal shimmering rain streaks
+      const rp = (t * (p.sp * 2.6) + p.ph) % 1;
+      const fx = (p.x - rp * 0.08) * W;
+      const fy = top + bh * rp;
+      ctx.save();
+      ctx.globalAlpha = 0.45 * Math.sin(rp * Math.PI);
+      ctx.strokeStyle = i % 2 ? '#e0f2fe' : '#7dd3fc';
+      ctx.lineWidth = Math.max(1.2, W * 0.0022);
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx - unit * 0.9, fy + unit * 2.4);
+      ctx.stroke();
+      ctx.restore();
+    } else if (style === 'galaxy') {
+      // Twinkling colorful cosmos stars
+      const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.8 + i * 1.7));
+      const cols = ['#ffffff', '#93c5fd', '#f9a8d4', '#fde047'];
+      drawStar(ctx, p.x * W, top + bh * (0.15 + ((i * 31) % 72) / 100), unit * 1.05 * p.sz * tw, cols[i % 4], 0.85 * tw, t * 0.5);
+    } else if (style === 'holi' || style === 'tiranga') {
+      // Festive floating colorful bubbles & sparkles
+      const fx = p.x * W + Math.sin(t * 2 + i) * (W * 0.018);
+      const fy = top + bh * (0.95 - prog * 0.82);
+      const cols = style === 'tiranga' ? ['#ff9933', '#ffffff', '#138808'] : ['#ff5fa2', '#ffc45a', '#4fd1c5', '#a78bfa', '#fb7185'];
+      if (i % 3 === 0) {
+        drawStar(ctx, fx, fy, unit * 1.1 * p.sz, cols[i % cols.length], 0.75 * fade);
+      } else {
+        drawOrb(ctx, fx, fy, unit * 0.65 * p.sz, cols[i % cols.length], 0.58 * fade);
+      }
+    } else if (style === 'mor' || style === 'geo') {
+      // Jewel diamonds & golden sparkles
+      const fx = p.x * W + Math.sin(t * 1.7 + i) * (W * 0.015);
+      const fy = top + bh * (0.95 - prog * 0.78);
+      const cols = style === 'mor' ? ['#34d399', '#ffd166', '#60a5fa'] : ['#f472b6', '#ffd166', '#ffffff'];
+      if (i % 2 === 0) {
+        drawDiamond(ctx, fx, fy, unit * 1.05 * p.sz, cols[i % 3], 0.68 * fade);
+      } else {
+        drawStar(ctx, fx, fy, unit * 1.1 * p.sz, cols[i % 3], 0.72 * fade, t * 0.8);
+      }
+    } else if (style === 'lehar') {
+      // Rising glowing pearl bubbles
+      const fx = p.x * W + Math.sin(t * 2.4 + i) * (W * 0.02);
+      const fy = top + bh * (0.96 - prog * 0.82);
+      drawOrb(ctx, fx, fy, unit * 0.68 * p.sz, i % 2 ? '#99f6e4' : '#ffffff', 0.55 * fade);
+    } else if (style === 'plain') {
+      // Cute floating pastel hearts & stars
+      const fx = p.x * W + Math.sin(t * 2 + i) * (W * 0.015);
+      const fy = top + bh * (0.95 - prog * 0.76);
+      if (i % 2 === 0) {
+        drawMiniHeart(ctx, fx, fy, unit * 1.1 * p.sz, i % 4 ? '#ff8fab' : '#fb7185', 0.62 * fade);
+      } else {
+        drawStar(ctx, fx, fy, unit * 1.05 * p.sz, '#ffe4b5', 0.68 * fade);
+      }
     } else {
-      drawStar(ctx, fx, fy, Math.max(4, W * 0.01), f.c, 0.65 * fade);
+      // Diwali / Patang / Marble: rising golden embers, stars & cute hearts
+      const fx = p.x * W + Math.sin(t * 2.1 + i) * (W * 0.016);
+      const fy = top + bh * (0.96 - prog * 0.8);
+      if (i % 4 === 1) {
+        drawMiniHeart(ctx, fx, fy, unit * 1.0 * p.sz, '#ff8fab', 0.55 * fade);
+      } else if (i % 2 === 0) {
+        drawStar(ctx, fx, fy, unit * 1.15 * p.sz, i % 3 ? '#ffd166' : '#ffffff', 0.75 * fade, t * 0.7);
+      } else {
+        drawOrb(ctx, fx, fy, unit * 0.45 * p.sz, '#ffbe55', 0.68 * fade);
+      }
+    }
+  }
+
+  // Galaxy shooting star streak har ~2.8 sec me
+  if (style === 'galaxy') {
+    const sh = (t % 2.8) / 0.7;
+    if (sh <= 1) {
+      const x1 = W * (0.1 + sh * 0.75);
+      const y1 = top + bh * (0.1 + sh * 0.6);
+      ctx.save();
+      const sg = ctx.createLinearGradient(x1 - W * 0.12, y1 - bh * 0.2, x1, y1);
+      sg.addColorStop(0, 'rgba(255,255,255,0)');
+      sg.addColorStop(1, 'rgba(255,255,255,0.9)');
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = Math.max(2, W * 0.003);
+      ctx.beginPath();
+      ctx.moveTo(x1 - W * 0.12, y1 - bh * 0.2);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      drawStar(ctx, x1, y1, unit * 1.3, '#ffffff', 0.95);
+      ctx.restore();
     }
   }
 
@@ -193,7 +413,14 @@ function saveToCache(key, file) {
 
 window.switchVideoBanner = (id, dir = 'next') => {
   const card = document.getElementById(id);
-  if (card) cycleFeedBanner(card, dir);
+  if (!card) return;
+  cycleFeedBanner(card, dir);
+  const bn = card.querySelector('canvas.feed-banner');
+  if (bn) {
+    bn.classList.remove('bn-switch');
+    void bn.offsetWidth;
+    bn.classList.add('bn-switch');
+  }
 };
 
 // ===== 2. Save / Favorites Helpers =====
@@ -407,7 +634,6 @@ function setup() {
       bn.style.marginTop = '0';
     }
 
-    // Live cute profile animation loop (sirf jab video chal rahi ho tab active)
     let animRaf = 0;
     const animCtx = animCv?.getContext('2d');
     const stopAnim = () => {
