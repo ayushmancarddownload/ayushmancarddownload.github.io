@@ -108,8 +108,13 @@ window.makeVideo = async (id, forShare = false) => {
     audio.createMediaElementSource(v).connect(dest);
     dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     // H.264 + AAC wali mp4 pehle: WhatsApp isi ko theek se chalata hai
+<<<<<<< HEAD
     const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4d0028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1e7, audioBitsPerSecond: 128e3 }), parts = [];
+=======
+    const type = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 }), parts = [];
+>>>>>>> 122070882ae2de700521a3ba62bcb7c39b44d864
     rec.ondataavailable = (e) => parts.push(e.data);
     const done = new Promise((ok) => (rec.onstop = ok));
     rec.start(); await v.play();
