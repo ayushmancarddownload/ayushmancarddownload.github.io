@@ -1,13 +1,24 @@
 // Video poster: video ke niche wahi banner; download par dono ek video me jud jate hain
-export const isVideo = (u) => /\.(mp4|webm|mov)(\?|#|$)/i.test(u);
+export const isVideo = (u) => /\.(mp4|webm|mov|m3u8)(\?|#|$)/i.test(u);
 const MAX_SEC = 30;
+
+// .m3u8 (HLS): jis browser me seedha nahi chalta, wahan hls.js (zaroorat par hi load hota hai)
+async function attach(v, url, onFail) {
+  if (!/\.m3u8(\?|#|$)/i.test(url)) { v.src = url; return null; }
+  const { default: Hls } = await import('hls.js');
+  if (!Hls.isSupported()) { v.src = url; return null; }
+  const h = new Hls({ startLevel: -1 });
+  h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { h.destroy(); onFail?.(); } });
+  h.loadSource(url); h.attachMedia(v);
+  return h;
+}
 const BTN = 'class="w-10 h-10 flex items-center justify-center"';
 
 export function videoCard(index, url, category, attr) {
   return `<div class="poster-card-wrapper ig relative">
     <div class="ig-head"><span class="ig-ring"><img src="/logo.png" alt=""></span><div><b>postbnao</b><small>${attr(category)}</small></div></div>
     <div id="print-area-${index}" class="poster-capture-area relative w-full" data-url="${attr(url)}">
-      <video class="main-video" src="${attr(url)}" crossorigin="anonymous" muted loop playsinline preload="metadata" style="display:block;width:100%" onclick="this.muted=!this.muted"></video>
+      <video class="main-video" crossorigin="anonymous" muted loop playsinline preload="metadata" style="display:block;width:100%" onclick="this.muted=!this.muted"></video>
     </div>
     <div class="action-bar flex items-center justify-between p-3 bg-white">
       <div class="text-xs font-bold">🎬 Video (tap = awaaz)</div>
@@ -22,7 +33,11 @@ const io = new IntersectionObserver((es) => es.forEach((e) => {
 }), { threshold: 0.6 });
 function setup() {
   document.querySelectorAll('video.main-video:not([data-on])').forEach((v) => {
-    v.dataset.on = '1'; io.observe(v);
+    v.dataset.on = '1';
+    const card = v.closest('.poster-capture-area');
+    const fail = () => card.insertAdjacentHTML('afterbegin', '<p class="p-3 text-xs text-center">Ye video load nahi hui (link band ya site ne roka hai)</p>');
+    v.onerror = fail;
+    attach(v, card.dataset.url, fail).then(() => io.observe(v));
     window.__addBanner?.(v.closest('.poster-capture-area'));
   });
 }
@@ -38,10 +53,15 @@ window.makeVideo = async (id) => {
   const box = document.getElementById('upsell'), msg = document.getElementById('vMsg');
   let cancelled = false, restore = () => {};
   const v = document.createElement('video');
+  let hls = null;
   box.querySelector('.no').onclick = () => { cancelled = true; v.pause(); box.remove(); };
   try {
-    v.crossOrigin = 'anonymous'; v.playsInline = true; v.src = shown.src;
-    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video load nahi hua')); });
+    v.crossOrigin = 'anonymous'; v.playsInline = true;
+    await new Promise((ok, no) => {
+      const bad = () => no(new Error('video load nahi hua'));
+      v.onloadeddata = ok; v.onerror = bad;
+      attach(v, card.dataset.url, bad).then((h) => (hls = h), bad);
+    });
     shown.pause();
     restore = window.__bannerHiRes?.(card) || restore;
     // banner video par kitna chadha hai, screen se naapo
@@ -80,6 +100,6 @@ window.makeVideo = async (id) => {
   } catch (e) {
     msg.textContent = 'Video nahi ban paya: ' + e.message;
   } finally {
-    restore(); audio.close();
+    restore(); hls?.destroy(); audio.close();
   }
 };
