@@ -43,7 +43,6 @@ export async function renderVideo({ src, maxSec, layout, onProgress, onCancel })
     const { W, H, vh, top, art } = layout(dispW, dispH);
     const outputFormat = new Mp4OutputFormat({ fastStart: 'in-memory' });
 
-    // Fast metadata checks parallel me (60 ki jagah sirf 10 packets check)
     const [canEncVid, canAac, stats, start, metaDur] = await Promise.all([
       canEncodeVideo('avc', { width: W, height: H }),
       canEncodeAudio('aac').catch(() => false),
@@ -101,6 +100,7 @@ export async function renderVideo({ src, maxSec, layout, onProgress, onCancel })
       throw new Error('track support nahi');
     }
 
+    window.__vInfo = `fps:${rawFps.toFixed(1)}->${targetFps} audio:${audio?.codec || 'none'} ${W}x${H} dur:${metaDur ? metaDur.toFixed(1) : '?'}`;
     conversion.onProgress = (p) => onProgress?.(0.1 + p * 0.9);
     await conversion.execute();
     return cancelled ? null : new Blob([target.buffer], { type: 'video/mp4' });

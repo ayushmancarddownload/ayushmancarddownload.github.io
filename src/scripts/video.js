@@ -116,8 +116,8 @@ window.makeVideo = async (id, forShare = false) => {
   const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
   if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
   const audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-  document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><button class="no">Cancel</button></div></div>');
-  const box = document.getElementById('upsell'), msg = document.getElementById('vMsg');
+  document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><small id="vDbg" style="display:block;font-size:11px;color:#555;margin:6px 0;word-break:break-word"></small><button class="no">Cancel</button></div></div>');
+  const box = document.getElementById('upsell'), msg = document.getElementById('vMsg'), dbg = document.getElementById('vDbg');
   let cancelled = false, restore = () => {}, abort = () => {}, stream, c, lock, frameId = 0, poll = 0;
   const v = document.createElement('video');
   const rp = {};
@@ -150,15 +150,21 @@ window.makeVideo = async (id, forShare = false) => {
           onProgress: (p) => (msg.textContent = `Video ban raha hai… ${Math.max(1, Math.min(99, Math.round(p * 100)))}%`),
           onCancel: (fn) => (abort = fn),
         });
-        if (blob && !cancelled) finish(new File([blob], `postbnao-${Date.now()}.mp4`, { type: 'video/mp4' }));
+        if (blob && !cancelled) {
+          dbg.textContent = 'MODE: Fast WebCodecs | ' + (window.__vInfo || '');
+          finish(new File([blob], `postbnao-${Date.now()}.mp4`, { type: 'video/mp4' }));
+        }
         return;
       } catch (e) {
         console.warn('Fast video nahi bani, recording se bana rahe hain:', e.message || e);
+        dbg.textContent = 'MODE: MediaRecorder | Reason: ' + (e.message || e);
         if (cancelled) return;
         abort = () => {};
       }
+    } else {
+      dbg.textContent = 'MODE: MediaRecorder | Reason: No VideoEncoder';
     }
-    // 2) Purana tareeka: chalate hue record (full pre-buffer + frame-callback + clean start/end)
+    // 2) Fallback: MediaRecorder
     v.crossOrigin = 'anonymous'; v.playsInline = true; v.preload = 'auto';
     v.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:320px;opacity:.01;pointer-events:none;z-index:990';
     document.body.appendChild(v);
@@ -175,14 +181,13 @@ window.makeVideo = async (id, forShare = false) => {
       const fit = all.filter((l) => l.p <= 720).sort((x, y) => y.p - x.p || y.br - x.br)[0] || all.sort((x, y) => x.p - y.p)[0];
       rp.h.currentLevel = fit.i;
     }
-    const { W, H, vh, top, art } = layout(v.videoWidth, v.videoHeight);
+    const { W, H, vh, top, art } = layout(v.videoWidth || 720, v.videoHeight || 1280);
     c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d', { alpha: false });
     x.imageSmoothingQuality = 'high';
     const draw = () => { x.drawImage(v, 0, 0, W, vh); x.drawImage(art, 0, top); };
     const start = v.currentTime, len = Math.min(v.duration - start || MAX_SEC, MAX_SEC);
 
-    // Poora clip buffer hone ka wait (tabhi beech me zero buffering/smooth playback rehta hai)
     const t0 = performance.now(), live = !isFinite(v.duration);
     while (!live && !cancelled && performance.now() - t0 < 25000) {
       const got = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - start : 0;
@@ -192,7 +197,6 @@ window.makeVideo = async (id, forShare = false) => {
     }
     if (cancelled) return;
 
-    // Pehle play start karo aur 1st frame render hone do, FIR captureStream & MediaRecorder chalu karo (start stutter khatam)
     await v.play();
     if (v.requestVideoFrameCallback) {
       await new Promise((ok) => {
@@ -215,7 +219,6 @@ window.makeVideo = async (id, forShare = false) => {
     v.onplaying = () => { if (rec.state === 'paused') rec.resume(); };
     rec.start(500);
 
-    // Har naya decoded video frame aate hi draw karo (RAF se zyada smooth aur halka)
     if (v.requestVideoFrameCallback) {
       const onFrame = () => {
         if (cancelled || v.ended) return;
@@ -234,7 +237,7 @@ window.makeVideo = async (id, forShare = false) => {
         v.onended = null;
         err ? no(err) : ok();
       };
-      v.onended = () => endNow(); // End hote hi turant stop (last frame freeze nahi hoga)
+      v.onended = () => endNow();
       poll = setInterval(() => {
         const t = v.currentTime, now = performance.now(), got = t - start, idle = now - movedAt;
         if (t !== last) { last = t; movedAt = now; }
@@ -248,11 +251,12 @@ window.makeVideo = async (id, forShare = false) => {
 
     v.onwaiting = v.onplaying = null;
     if (rec.state === 'paused') rec.resume();
-    if (rec.state === 'recording') rec.stop(); // Pehle recorder band, FIR video pause (last freeze khatam)
+    if (rec.state === 'recording') rec.stop();
     await done;
     v.pause();
     if (cancelled) return;
     const mime = (type || rec.mimeType || 'video/mp4').split(';')[0];
+    dbg.textContent += ' | mime=' + (type || rec.mimeType);
     const file = new File(parts, `postbnao-${Date.now()}.${mime.split('/')[1] || 'mp4'}`, { type: mime });
     finish(file);
   } catch (e) {
