@@ -1,6 +1,6 @@
 import './limits.js';
 import { isVideo, videoCard } from './video.js';
-import { rotate, reshuffle } from './rotate.js';
+import { reshuffle } from './rotate.js';
 window.refreshFeed = () => {
   reshuffle();
   loadFeed();
@@ -112,14 +112,12 @@ function initSupabaseAuth() {
     const isNewUser = lastHandledUid !== uid;
     lastHandledUid = uid;
 
-    // Supabase callback ke andar await karne se deadlock ho sakta hai, isliye setTimeout
     setTimeout(async () => {
-      // Pro status HAR login event par server se lein (pehle sirf ek baar hota tha)
       await fetchUserSubscription(uid);
       if (!isNewUser) return;
 
       await claimPendingReferral(uid);
-      await fetchUserSubscription(uid); // referral reward mila ho to dobara
+      await fetchUserSubscription(uid);
 
       const meta = currentAuthUser?.user_metadata || {};
       const cloudName = meta.custom_name || meta.full_name || meta.name || '';
@@ -142,14 +140,12 @@ function initSupabaseAuth() {
     }, 0);
   });
 
-  // Tab wapas khulne / focus par Pro status taza karein (admin ne Pro diya ho to turant dikhe)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshSubscription();
   });
   window.addEventListener('focus', () => refreshSubscription());
   window.addEventListener('online', () => refreshSubscription(true));
 
-  // Safety net: agar auth event miss ho jaye to bhi session se status utha lein
   ensureValidSession(sb).then((session) => {
     if (session?.user) {
       currentAuthUser = session.user;
@@ -159,10 +155,8 @@ function initSupabaseAuth() {
   }).catch(() => {});
 }
 
-// Supabase me kuch bhi fail ho, baaki site (feed) nahi rukni chahiye
 try { initSupabaseAuth(); } catch (e) { console.warn('Supabase init failed:', e); }
 
-// Boot ka har step alag safe hai: ek fail hone par bhi poster feed load hoga
 function safeRun(fn) {
   try {
     const r = fn();
@@ -451,7 +445,7 @@ async function fetchUserSubscription(userId) {
   lastSubRefresh = Date.now();
   const res = await getPlanExpiry(sb, userId);
   if (!res.ok) {
-    console.warn('Profile fetch error:', res.error); // purana status same rahe
+    console.warn('Profile fetch error:', res.error);
     return;
   }
   const until = res.until;
@@ -541,7 +535,7 @@ function updateProUI() {
     const d1 = document.getElementById('proDaysLeft'); if (d1) d1.innerText = `${daysLeft} din`;
     const d2 = document.getElementById('proEndDate'); if (d2) d2.innerText = endDate;
     if (badgeText) badgeText.innerText = `${daysLeft}d`;
-    if (badge) badge.className = BADGE_CLS; // pehle hide ho jata tha, ab click karke status dikhega
+    if (badge) badge.className = BADGE_CLS;
     if (planStatus) planStatus.innerText = `PRO ACTIVE • ${daysLeft} Days Left 👑`;
     document.querySelectorAll('.pro-lock-badge').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.watermark-strip').forEach(el => el.classList.add('hidden'));
@@ -602,11 +596,10 @@ function showToast(msg, ms = 4500) {
   t._h = setTimeout(() => { t.style.opacity = '0'; }, ms);
 }
 
-// Valid Indian mobile (10 digit, 6-9 se shuru) wapas deta hai, warna ''
 function cleanPhone(v) {
   const d = String(v || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
   if (!/^[6-9]\d{9}$/.test(d)) return '';
-  if (d === '9876543210') return ''; // default dummy number
+  if (d === '9876543210') return '';
   return d;
 }
 
@@ -618,11 +611,10 @@ function askForPayPhone(showError) {
   document.getElementById('payPhoneInput')?.focus();
 }
 
-// Instamojo se Back karne par browser purana page wapas dikhata hai, isliye button ko khud reset karna padta hai
 let resetPayButton = null;
 window.addEventListener('pageshow', () => resetPayButton?.());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resetPayButton?.(); });
-window.addEventListener('focus', () => resetPayButton?.()); // installed app: payment alag tab me khulta hai
+window.addEventListener('focus', () => resetPayButton?.());
 
 async function startInstamojoPayment() {
   if (!currentAuthUser) {
@@ -630,7 +622,6 @@ async function startInstamojoPayment() {
     return;
   }
 
-  // Number: pehle box me likha hua, phir profile me saved
   const typed = document.getElementById('payPhoneInput')?.value || '';
   const phoneWrapOpen = !document.getElementById('payPhoneWrap')?.classList.contains('hidden');
   let phone = cleanPhone(typed);
@@ -647,16 +638,14 @@ async function startInstamojoPayment() {
 
   try {
     const data = await startPaymentRequest(sb, { planId: selectedPlanId, phone });
-    // Number profile me save kar lo, agli baar dobara na poochna pade
     if (!cleanPhone(user.contact)) {
       user.contact = phone;
       localStorage.setItem('aestheticUser', JSON.stringify(user));
       sb.auth.updateUser({ data: { custom_contact: phone } }).catch(() => {});
     }
-    // reset sirf redirect shuru hone ke baad chalu hota hai, taaki request ke beech double payment link na bane
     resetPayButton = restore;
     window.location.href = data.paymentUrl;
-    setTimeout(() => resetPayButton?.(), 10000); // redirect atak jaye to bhi button wapas aa jaye
+    setTimeout(() => resetPayButton?.(), 10000);
   } catch (err) {
     restore();
     if (err.code === 'PHONE_REQUIRED' || /PHONE_REQUIRED/.test(err.message)) { askForPayPhone(true); return; }
@@ -665,7 +654,6 @@ async function startInstamojoPayment() {
   }
 }
 
-// Instamojo se wapas aane par: Pro server (webhook) khud activate karta hai, yahan sirf status dikhate hain
 async function checkInstamojoReturn() {
   const params = new URLSearchParams(window.location.search);
   const status = params.get('payment_status');
@@ -711,7 +699,6 @@ function setupPWA() {
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register(`${baseUrl}sw.js`).catch(() => {});
-    // Naya SW aate hi page ek baar apne aap naya ho jata hai (purana code + naya server mismatch nahi hoga)
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloaded || !navigator.serviceWorker.controller) return;
@@ -733,12 +720,11 @@ function setupPWA() {
   document.getElementById('installBtn')?.addEventListener('click', async () => {
     if (deferredPrompt) {
       const p = deferredPrompt;
-      deferredPrompt = window.__bip = null; // ek prompt sirf ek baar chalta hai
+      deferredPrompt = window.__bip = null;
       p.prompt();
       await p.userChoice;
       checkDisplayMode();
     } else if (isAndroidInApp()) {
-      // Instagram / Facebook ke andar install nahi hota, isliye Chrome me kholo
       location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
     }
   });
@@ -756,7 +742,6 @@ function checkDisplayMode() {
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const banner = document.getElementById('installBanner');
   if (!banner) return;
-  // Banner tabhi dikhe jab seedha install ho sakta ho
   if (isStandalone || !(deferredPrompt || isAndroidInApp())) {
     banner.classList.add('hidden');
     banner.classList.remove('flex');
@@ -891,8 +876,6 @@ function startApp() {
   if (navPic) navPic.src = user.pic;
 }
 
-// ===== Photos ke repos =====
-// public/assets-repos.json me jitne repo likhoge, sabse posters.json laa kar ek feed bana dete hain.
 const APP_BASE = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const MANIFEST_CACHE_KEY = 'postyManifestV2';
 
@@ -900,7 +883,6 @@ function defaultAssetsUsername() {
   try { return new URL(ASSETS_BASE_URL).hostname.split('.')[0]; } catch (e) { return ''; }
 }
 
-// "posty-assets-2" ya poora link, dono chalte hain
 function repoBaseUrl(entry, username) {
   let b = String(entry || '').trim();
   if (!b) return '';
@@ -920,9 +902,8 @@ async function fetchJsonWithTimeout(url, ms = 7000) {
   }
 }
 
-// [{ base, manifest }] — jis repo ka posters.json nahi mila uska pichla saved copy use hota hai
 async function loadAllManifests() {
-  let bases = [], links = []; // links = bahar rakhi JSON files
+  let bases = [], links = [];
   try {
     const reg = await fetchJsonWithTimeout(`${APP_BASE}assets-repos.json`, 5000);
     const username = reg.username || defaultAssetsUsername();
@@ -940,9 +921,7 @@ async function loadAllManifests() {
   const results = await Promise.all(bases.map(async (base) => {
     try {
       let manifest = await fetchJsonWithTimeout(links.includes(base) ? base : `${base}posters.json`);
-      // JSON me sirf links ki list [ ... ] ho to bhi chalega
       if (Array.isArray(manifest)) manifest = { posters: manifest };
-      // { "Diwali": [links], "Holi": [links] } : naam hi category ban jata hai
       else if (manifest && !manifest.posters && !manifest.backgrounds) {
         manifest = { posters: Object.entries(manifest).flatMap(([category, list]) =>
           Array.isArray(list) ? list.map((e) => ({ url: typeof e === 'string' ? e : e?.url, category })) : []) };
@@ -955,13 +934,11 @@ async function loadAllManifests() {
     }
   }));
 
-  // Jo repo ab list me nahi hai uska purana copy hata do
   for (const k of Object.keys(cache)) if (!bases.includes(k)) delete cache[k];
   try { localStorage.setItem(MANIFEST_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
   return results.filter(Boolean);
 }
 
-// Share wale link ko seedhe image link me badalta hai (GitHub, Google Drive, Dropbox)
 function directLink(u) {
   u = String(u).trim();
   let m = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/i);
@@ -971,7 +948,7 @@ function directLink(u) {
   if (/^https?:\/\/(www\.)?dropbox\.com\//i.test(u)) return u.replace(/([?&])dl=0/, '$1raw=1');
   return u;
 }
-// Kuch websites doosri site par image use karne nahi deti: tab image proxy se laate hain
+
 window.imgFallback = (img) => {
   const u = img.getAttribute('src');
   if (img.dataset.orig || !/^https?:/i.test(u) || new URL(u).origin === location.origin) return false;
@@ -987,12 +964,10 @@ async function initPostersData() {
   let raw = [];
   try { raw = JSON.parse(gallery.dataset.posters || '[]'); } catch (e) {}
 
-  // Is repo ke local posters + saare photo-repos ke posters
   const seen = new Set(raw.map((r) => (typeof r === 'string' ? r : r.url)));
   const backgrounds = [];
   for (const { base, manifest } of await loadAllManifests()) {
     for (const entry of manifest?.posters || []) {
-      // sirf link likha ho to bhi chalega
       const p = typeof entry === 'string' ? { url: entry } : entry;
       if (!p || !p.url) continue;
       const url = assetUrl(p.url, base);
@@ -1000,7 +975,6 @@ async function initPostersData() {
     }
     for (const bg of manifest?.backgrounds || []) backgrounds.push(assetUrl(bg, base));
   }
-  // Profile banner ke background images bhi photo-repos se (agar wahan daale hon)
   if (backgrounds.length > 0) {
     profileBackgrounds.splice(0, profileBackgrounds.length, ...backgrounds);
     SWIPE_STYLE_PRESETS.forEach((preset, i) => { preset.bg = profileBackgrounds[i % profileBackgrounds.length]; });
@@ -1036,7 +1010,6 @@ function renderCategories() {
   }).join('');
 }
 
-// Bottom sheet me "cloud" style category list (sab ek hi size)
 function renderCategorySheet() {
   const cloud = document.getElementById('categoryCloud');
   if (!cloud) return;
@@ -1080,7 +1053,6 @@ function pickCategoryFromSheet(cat) {
   filterCategory(cat);
 }
 
-
 function filterCategory(cat) {
   activeCategory = cat;
   renderCategories();
@@ -1115,10 +1087,6 @@ function loadFeed() {
   } else if (activeCategory !== 'All') {
     filtered = allPosters.filter(p => p.category === activeCategory);
   }
-  // Photo categories par purana rotate chalega; Video tab me saari videos humesha shaamil rahengi
-  if (activeCategory !== 'Favorites' && activeCategory !== 'Video') {
-    filtered = rotate(filtered);
-  }
 
   if (filtered.length === 0) {
     gallery.innerHTML = `
@@ -1131,25 +1099,39 @@ function loadFeed() {
     return;
   }
 
-  // Poori list ko Fisher-Yates se random shuffle karein
+  // Asli Fisher-Yates Shuffle (Images aur Videos dono ke liye)
   const displayList = [...filtered];
   for (let i = displayList.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [displayList[i], displayList[j]] = [displayList[j], displayList[i]];
   }
 
-  // Anti-Repeat Shuffle: pichli baar jo top items sabse upar aaye the, unhe refresh par neeche bhejein
+  // Smart Repeat-Avoid: dekhe hue images & videos refresh par neeche, naye hamesha upar!
+  let seenSet = new Set();
+  const seenKey = 'postySeen_' + activeCategory;
+  const topKey = 'postyLastTop_' + activeCategory;
+
   if (activeCategory !== 'Favorites' && displayList.length > 1) {
     try {
-      const key = 'postyLastTop_' + activeCategory;
-      const prevTop = JSON.parse(localStorage.getItem(key) || '[]');
-      const fresh = displayList.filter((p) => !prevTop.includes(p.url));
-      const old = displayList.filter((p) => prevTop.includes(p.url));
+      const prevSeen = JSON.parse(localStorage.getItem(seenKey) || '[]');
+      const prevTop = JSON.parse(localStorage.getItem(topKey) || '[]');
+      let fresh = displayList.filter((p) => !prevSeen.includes(p.url) && !prevTop.includes(p.url));
+      let old = displayList.filter((p) => prevSeen.includes(p.url) || prevTop.includes(p.url));
+
+      // Saare posters dekh liye jayein to naye cycle ke liye seen list reset (pichle top 5 chhodkar)
+      if (fresh.length === 0) {
+        seenSet = new Set();
+        fresh = displayList.filter((p) => !prevTop.includes(p.url));
+        old = displayList.filter((p) => prevTop.includes(p.url));
+      } else {
+        seenSet = new Set(prevSeen);
+      }
+
       if (fresh.length > 0) {
         displayList.splice(0, displayList.length, ...fresh, ...old);
       }
-      const markCount = Math.min(5, Math.max(1, Math.floor(displayList.length / 2)));
-      localStorage.setItem(key, JSON.stringify(displayList.slice(0, markCount).map((p) => p.url)));
+      const markTopCount = Math.min(5, Math.max(1, Math.floor(displayList.length / 2)));
+      localStorage.setItem(topKey, JSON.stringify(displayList.slice(0, markTopCount).map((p) => p.url)));
     } catch (e) {}
   }
 
@@ -1169,12 +1151,18 @@ function loadFeed() {
     const frag = document.createDocumentFragment();
     for (let index = rendered; index < end; index++) {
       const item = displayList[index];
+      if (activeCategory !== 'Favorites') seenSet.add(item.url);
       const div = document.createElement('div');
       div.className = 'gallery-item';
       div.id = `feed-item-${index}`;
       div.innerHTML = getPosterHTML(item.url, item.category, index);
       fitTallImage(div);
       frag.appendChild(div);
+    }
+    if (activeCategory !== 'Favorites' && displayList.length > 1) {
+      try {
+        localStorage.setItem(seenKey, JSON.stringify([...seenSet].slice(-150)));
+      } catch (e) {}
     }
     gallery.insertBefore(frag, sentinel);
     rendered = end;
@@ -1223,7 +1211,6 @@ function getPosterHTML(url, category, index) {
       </div>
       <div id="print-area-${index}" data-style-index="${index % SWIPE_STYLE_PRESETS.length}" class="poster-capture-area relative w-full" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
         
-        <!-- Image Container (Clean, koi side watermark nahi) -->
         <div class="relative w-full h-full img-pending">
           <div class="img-loader capture-hide" aria-hidden="true">
             <div class="cute-emoji">🖼️</div>
@@ -1237,7 +1224,6 @@ function getPosterHTML(url, category, index) {
 
         </div>
 
-        <!-- Profile Overlay (Watermark ab isi ke andar niche hai, bina black patti ke!) -->
         <div class="poster-overlay-container ${defaultPreset.theme}" style="background: linear-gradient(to top, rgba(0,0,0,${FEED_OPACITY_BOTTOM}), rgba(0,0,0,${FEED_OPACITY_TOP})), url('${defaultPreset.bg}');">
           <div class="profile-group">
             <div class="profile-pic-container shrink-0">
@@ -1253,7 +1239,6 @@ function getPosterHTML(url, category, index) {
           </div>
           <div class="social-group">${socialsHTML}</div>
 
-          <!-- Profile ke andar hi niche chhota clean text -->
           <div class="watermark-strip absolute bottom-1 left-0 right-0 text-center pointer-events-none ${isProUser() ? 'hidden' : ''}">
             <span class="text-[8px] font-quicksand font-semibold tracking-wider opacity-75">Made with postbnao.com</span>
           </div>
@@ -1333,14 +1318,12 @@ async function triggerPendingShare() {
   }
 }
 
-// Share ke liye image kam se kam ~1080px chaudi banti hai (pehle ~600px thi, isliye WhatsApp me blur dikhti thi)
 function shareScale(el) {
   const w = el?.offsetWidth || 400;
   return Math.min(3, Math.max(2.5, 1080 / w));
 }
 
 async function handleShareCanvas(canvas) {
-  // JPEG 95%: dikhne me PNG jaisi, par file chhoti, to share jaldi hota hai aur WhatsApp bhi kam bigadta hai
   const flat = document.createElement('canvas');
   flat.width = canvas.width; flat.height = canvas.height;
   const fx = flat.getContext('2d'); fx.fillStyle = '#ffffff'; fx.fillRect(0, 0, flat.width, flat.height); fx.drawImage(canvas, 0, 0);
@@ -1486,7 +1469,6 @@ function adjustNameSize() {
 }
 
 function openEditor(src) {
-  // Feed me image proxy se aayi ho to editor me bhi wahi use ho
   const proxied = [...document.querySelectorAll('img.main-img[data-orig]')].find((i) => i.dataset.orig === src);
   if (proxied) src = proxied.src;
   if (didHorizontalSwipe) {
@@ -1683,7 +1665,6 @@ function selectFont(fontClass) {
   setTimeout(adjustNameSize, 50);
 }
 
-// public/fonts/ folder wale fonts ke liye
 async function selectCustomFont(family) {
   const target = document.querySelector('#modal .profile-text');
   if (!target || !family) return;
@@ -1693,7 +1674,6 @@ async function selectCustomFont(family) {
   setTimeout(adjustNameSize, 50);
 }
 
-// Download/share se pehle sab fonts load hone ka wait, taaki poster me sahi font aaye
 async function capturePoster(el, options) {
   try { if (document.fonts?.ready) await document.fonts.ready; } catch (e) {}
   await window.loadLib('html2canvas');
@@ -1809,7 +1789,6 @@ Object.assign(window, {
   selectCustomFont, cycleFeedStyle, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
 });
 
-// Profile page se aaye links: ?openPricing=true  /  ?cat=Favorites
 document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const cat = params.get('cat');
