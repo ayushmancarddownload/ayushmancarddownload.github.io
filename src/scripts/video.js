@@ -8,28 +8,37 @@ const MAX_SEC = 30;
 // Pehle seedha link try hota hai; CORS / link block ho to HLS_PROXY_URL (Cloudflare Worker) se dobara.
 const viaProxy = (url) => `${HLS_PROXY_URL.replace(/\/+$/, '')}/?url=${encodeURIComponent(url)}`;
 
-async function attach(v, url, onFail, useProxy = false) {
+// Mobile ki memory bachane ke liye: chhota buffer, purana data turant hatao
+const FEED_HLS = { startLevel: -1, capLevelToPlayerSize: true, maxBufferLength: 8, maxMaxBufferLength: 12, backBufferLength: 0, maxBufferSize: 10e6 };
+const REC_HLS = { startLevel: -1, maxBufferLength: 10, maxMaxBufferLength: 15, backBufferLength: 0, maxBufferSize: 20e6 };
+
+// p = player ka hisaab: p.h (hls), p.dead (hata diya gaya)
+async function attach(p, v, url, config, onFail, useProxy = false) {
   const src = useProxy ? viaProxy(url) : url;
-  let h = null, failed = false;
+  let failed = false;
   const bad = () => {
-    if (failed) return;
-    failed = true; v.onerror = null; h?.destroy();
+    if (failed || p.dead) return;
+    failed = true; v.onerror = null; p.h?.destroy(); p.h = null;
     if (useProxy || !HLS_PROXY_URL || !/^https?:/i.test(url)) return onFail?.();
     v.dataset.proxy = '1';
-    attach(v, url, onFail, true).then(() => { if (v.dataset.visible) v.play().catch(() => {}); });
+    attach(p, v, url, config, onFail, true).then(() => { if (v.dataset.visible) v.play().catch(() => {}); });
   };
   v.onerror = bad;
   if (/\.m3u8(\?|#|$)/i.test(url)) {
     const { default: Hls } = await import('hls.js');
+    if (p.dead) return;
     if (Hls.isSupported()) {
-      h = new Hls({ startLevel: -1 });
-      h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) bad(); });
-      h.loadSource(src); h.attachMedia(v);
-      return h;
+      p.h = new Hls(config);
+      p.h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) bad(); });
+      p.h.loadSource(src); p.h.attachMedia(v);
+      return;
     }
   }
   v.src = src;
-  return null;
+}
+function release(p, v) {
+  p.dead = true; v.onerror = null; p.h?.destroy(); p.h = null;
+  v.pause(); v.removeAttribute('src'); v.load();
 }
 const BTN = 'class="w-10 h-10 flex items-center justify-center"';
 
@@ -49,17 +58,40 @@ export function videoCard(index, url, category, attr) {
   </div>`;
 }
 
+// Sirf screen ke paas wali video load hoti hai, door jate hi memory khali (warna phone me "Aw, Snap")
+const players = new Map();
+let recording = false, nearIo;
+
+function load(v) {
+  if (recording || players.has(v) || !v.isConnected) return;
+  const card = v.closest('.poster-capture-area'), p = {};
+  players.set(v, p);
+  attach(p, v, card.dataset.url, FEED_HLS, () => {
+    if (!card.querySelector('.video-fail')) card.insertAdjacentHTML('afterbegin', '<p class="video-fail p-3 text-xs text-center">Ye video load nahi hui (link band ya site ne roka hai)</p>');
+  }, v.dataset.proxy === '1');
+}
+function unload(v) {
+  const p = players.get(v);
+  if (p) { players.delete(v); release(p, v); }
+}
+
 // Screen par aaye tab chale; banner bhi tabhi lagta hai
 const io = new IntersectionObserver((es) => es.forEach((e) => {
-  if (e.isIntersecting) { e.target.dataset.visible = '1'; e.target.play().catch(() => {}); }
+  if (e.isIntersecting) { e.target.dataset.visible = '1'; load(e.target); e.target.play().catch(() => {}); }
   else { delete e.target.dataset.visible; e.target.pause(); }
 }), { threshold: 0.6 });
 function setup() {
+  players.forEach((_, v) => { if (!v.isConnected) unload(v); }); // category badalne par purani videos hatao
   document.querySelectorAll('video.main-video:not([data-on])').forEach((v) => {
     v.dataset.on = '1';
-    const card = v.closest('.poster-capture-area');
-    const fail = () => card.insertAdjacentHTML('afterbegin', '<p class="p-3 text-xs text-center">Ye video load nahi hui (link band ya site ne roka hai)</p>');
-    attach(v, card.dataset.url, fail).then(() => io.observe(v));
+    v.style.aspectRatio = '4 / 5'; // load se pehle / hatane ke baad bhi jagah bani rahe
+    v.addEventListener('loadedmetadata', () => { if (v.videoWidth) v.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`; });
+    v.addEventListener('canplay', () => { if (v.dataset.visible) v.play().catch(() => {}); });
+    nearIo ||= new IntersectionObserver((es) => es.forEach((e) => {
+      const t = e.target;
+      if (e.isIntersecting) { t.dataset.near = '1'; load(t); } else { delete t.dataset.near; unload(t); }
+    }), { root: document.getElementById('mainContent'), rootMargin: '250px 0px' });
+    nearIo.observe(v); io.observe(v);
     window.__addBanner?.(v.closest('.poster-capture-area'));
   });
 }
@@ -67,52 +99,61 @@ new MutationObserver(setup).observe(document.body, { childList: true, subtree: t
 setTimeout(setup);
 
 window.makeVideo = async (id, forShare = false) => {
-  if (window.blockProDesign?.(id)) return;
+  if (recording || window.blockProDesign?.(id)) return;
   const card = document.getElementById(id), shown = card.querySelector('video'), banner = card.querySelector('canvas.feed-banner');
   if (!banner || !window.MediaRecorder) return alert('Is phone/browser me video banana support nahi hai.');
   const audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
   document.body.insertAdjacentHTML('beforeend', '<div id="upsell"><div><p id="vMsg">Video ban raha hai… screen band mat karein.</p><button class="no">Cancel</button></div></div>');
   const box = document.getElementById('upsell'), msg = document.getElementById('vMsg');
-  let cancelled = false, restore = () => {};
+  let cancelled = false, restore = () => {}, abort = () => {}, stream, c;
   const v = document.createElement('video');
-  let hls = null;
-  box.querySelector('.no').onclick = () => { cancelled = true; v.pause(); box.remove(); };
+  const rp = {};
+  box.querySelector('.no').onclick = () => { cancelled = true; v.pause(); abort(); box.remove(); };
+  // banner video par kitna chadha hai, screen se naapo (feed video hatane se pehle)
+  const a = shown.getBoundingClientRect(), b = banner.getBoundingClientRect(), viaP = shown.dataset.proxy === '1';
+  recording = true;
+  [...players.keys()].forEach(unload); // banate waqt feed ki saari videos band, memory sirf isko
   try {
     v.crossOrigin = 'anonymous'; v.playsInline = true;
     await new Promise((ok, no) => {
       const bad = () => no(new Error('video load nahi hua'));
-      v.onloadeddata = ok;
+      const timer = setTimeout(bad, 30000);
+      abort = () => { clearTimeout(timer); no(new Error('cancel')); };
+      v.onloadeddata = () => { clearTimeout(timer); ok(); };
       // feed me jo raasta chala (seedha ya proxy), wahi yahan bhi
-      attach(v, card.dataset.url, bad, shown.dataset.proxy === '1').then((h) => (hls = h), bad);
+      attach(rp, v, card.dataset.url, REC_HLS, bad, viaP).catch(bad);
     });
-    // stream me kai quality hon to sabse achhi (1080p tak) le lo
-    if (hls?.levels?.length > 1) {
-      const fit = hls.levels.map((l, i) => ({ i, p: Math.min(l.width, l.height) || 0, br: l.bitrate })).filter((l) => l.p <= 1080).sort((a, b) => b.p - a.p || b.br - a.br)[0];
-      if (fit) hls.currentLevel = fit.i;
+    // 720p tak ki sabse achhi quality (isse badi mobile me crash karati hai)
+    const levels = rp.h?.levels || [];
+    if (levels.length > 1) {
+      const all = levels.map((l, i) => ({ i, p: Math.min(l.width, l.height) || 0, br: l.bitrate }));
+      const fit = all.filter((l) => l.p <= 720).sort((x, y) => y.p - x.p || y.br - x.br)[0] || all.sort((x, y) => x.p - y.p)[0];
+      rp.h.currentLevel = fit.i;
     }
-    shown.pause();
     restore = window.__bannerHiRes?.(card) || restore;
-    // banner video par kitna chadha hai, screen se naapo
-    const a = shown.getBoundingClientRect(), b = banner.getBoundingClientRect();
-    // video chhoti ho tab bhi output 1080 chauda, taaki banner ka text/photo saaf rahe
-    // (bahut lambi video me H.264 ki seema ke andar rakhne ke liye thoda chhota)
+    // output 720 chauda: phone par crash nahi, aur banner saaf
     const tall = v.videoHeight / v.videoWidth, extra = (b.height - (a.bottom - b.top)) / a.width;
-    const W = Math.round(Math.min(1080, Math.sqrt(2e6 / (tall + extra)))) & ~1, k = W / a.width;
+    const W = Math.round(Math.min(720, Math.sqrt(1.2e6 / (tall + extra)))) & ~1, k = W / a.width;
     const vh = Math.round(W * tall), top = Math.round(vh - (a.bottom - b.top) * k), bh = Math.round(b.height * k);
-    const c = document.createElement('canvas'); c.width = W; c.height = (top + bh) & ~1;
-    const x = c.getContext('2d');
+    c = document.createElement('canvas'); c.width = W; c.height = (top + bh) & ~1;
+    const x = c.getContext('2d', { alpha: false });
     x.imageSmoothingQuality = 'high';
-    const draw = () => { x.drawImage(v, 0, 0, W, vh); x.drawImage(banner, 0, top, W, bh); };
+    // banner ek hi baar sahi size me bana lo, har frame par chhota karne ka bojh nahi
+    const art = document.createElement('canvas'); art.width = W; art.height = bh;
+    const ax = art.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(banner, 0, 0, W, bh);
+    restore(); restore = () => {};
+    const draw = () => { x.drawImage(v, 0, 0, W, vh); x.drawImage(art, 0, top); };
     draw();
-    const stream = c.captureStream(30), dest = audio.createMediaStreamDestination();
+    stream = c.captureStream(30);
+    const dest = audio.createMediaStreamDestination();
     audio.createMediaElementSource(v).connect(dest);
     dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     // H.264 + AAC wali mp4 pehle: WhatsApp isi ko theek se chalata hai
     const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4d0028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1e7, audioBitsPerSecond: 128e3 }), parts = [];
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6, audioBitsPerSecond: 128e3 }), parts = [];
     rec.ondataavailable = (e) => parts.push(e.data);
     const done = new Promise((ok) => (rec.onstop = ok));
-    rec.start(); await v.play();
+    rec.start(1000); await v.play();
     // live stream me currentTime 0 se shuru nahi hota, isliye shuruaat se ginte hain
     const start = v.currentTime, len = Math.min(v.duration - start || MAX_SEC, MAX_SEC);
     await new Promise((ok, no) => {
@@ -151,6 +192,9 @@ window.makeVideo = async (id, forShare = false) => {
   } catch (e) {
     msg.textContent = 'Video nahi ban paya: ' + e.message;
   } finally {
-    restore(); hls?.destroy(); audio.close();
+    restore(); release(rp, v); audio.close();
+    stream?.getTracks().forEach((t) => t.stop()); if (c) c.width = c.height = 0;
+    recording = false;
+    document.querySelectorAll('video.main-video[data-near]').forEach((el) => load(el));
   }
 };
