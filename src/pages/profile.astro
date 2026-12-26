@@ -20,6 +20,7 @@ const groups = [
   {
     title: 'Account',
     items: [
+      { icon: 'fa-fire', color: 'amber', label: 'Daily Streak 🔥', sub: 'Streak record aur badges dekhein', subId: 'streakRowSub', href: `${baseUrl}streak/` },
       { icon: 'fa-heart', color: 'rose', label: 'Saved Posters', sub: 'Aapke pasandida posters', href: `${baseUrl}?cat=Favorites` },
       { icon: 'fa-crown', color: 'amber', label: 'Posty Pro Pass', sub: 'Free Account', subId: 'proRowSub', href: `${baseUrl}?openPricing=true` },
       { icon: 'fa-gift', color: 'emerald', label: 'Refer & Earn', sub: 'Dost invite karo, free Pro pao', action: 'openReferral()' },
@@ -323,6 +324,16 @@ const groups = [
         } catch (e) {}
       }
       renderHeader();
+      renderStreakSub();
+    }
+
+    function renderStreakSub() {
+      try {
+        const s = JSON.parse(localStorage.getItem('postyStreak') || '{}');
+        const count = s.currentStreak || 1;
+        const sub = $('streakRowSub');
+        if (sub) sub.textContent = `${count} Din Active • Badges Unlock Karein`;
+      } catch (e) {}
     }
 
     function renderHeader() {

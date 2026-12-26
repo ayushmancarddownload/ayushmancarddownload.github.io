@@ -27,6 +27,54 @@ function captureReferralParam() {
 }
 captureReferralParam();
 
+// Auto record daily streak on site visit
+function recordDailyVisitStreak() {
+  try {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    const prev = new Date(now);
+    prev.setDate(prev.getDate() - 1);
+    const yesterday = `${prev.getFullYear()}-${pad(prev.getMonth() + 1)}-${pad(prev.getDate())}`;
+
+    let data = { currentStreak: 1, bestStreak: 1, lastActiveDate: today, history: [today], unlockedAt: {} };
+    const raw = localStorage.getItem('postyStreak');
+    if (raw) data = { ...data, ...JSON.parse(raw) };
+
+    if (data.lastActiveDate === today) {
+      return;
+    } else if (data.lastActiveDate === yesterday) {
+      data.currentStreak = (data.currentStreak || 0) + 1;
+      data.lastActiveDate = today;
+      data.history = Array.isArray(data.history) ? [...new Set([...data.history, today])] : [today];
+    } else {
+      data.currentStreak = 1;
+      data.lastActiveDate = today;
+      data.history = Array.isArray(data.history) ? [...new Set([...data.history, today])] : [today];
+    }
+
+    if ((data.currentStreak || 1) > (data.bestStreak || 1)) {
+      data.bestStreak = data.currentStreak;
+    }
+
+    data.unlockedAt = data.unlockedAt || {};
+    const milestoneDays = [3, 7, 15, 30, 90, 180, 365];
+    milestoneDays.forEach((days) => {
+      const id = `streak_${days}`;
+      if (data.currentStreak >= days && !data.unlockedAt[id]) {
+        data.unlockedAt[id] = today;
+      }
+    });
+
+    if (Array.isArray(data.history) && data.history.length > 60) {
+      data.history = data.history.slice(-60);
+    }
+
+    localStorage.setItem('postyStreak', JSON.stringify(data));
+  } catch (e) {}
+}
+
 let sb = null;
 let currentAuthUser = null;
 let userSubscription = { plan: 'free', proUntil: 0 };
@@ -167,6 +215,7 @@ function safeRun(fn) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  safeRun(recordDailyVisitStreak);
   safeRun(setupPWA);
   safeRun(checkInstamojoReturn);
 
@@ -1118,7 +1167,6 @@ function loadFeed() {
       let fresh = displayList.filter((p) => !prevSeen.includes(p.url) && !prevTop.includes(p.url));
       let old = displayList.filter((p) => prevSeen.includes(p.url) || prevTop.includes(p.url));
 
-      // Saare posters dekh liye jayein to naye cycle ke liye seen list reset (pichle top 5 chhodkar)
       if (fresh.length === 0) {
         seenSet = new Set();
         fresh = displayList.filter((p) => !prevTop.includes(p.url));
@@ -1138,7 +1186,6 @@ function loadFeed() {
   gallery.innerHTML = '';
   feedObserver?.disconnect();
 
-  // Saare posters ek saath nahi: pehle 6, phir scroll karne par 6-6 aur aate hain (site tez rehti hai)
   const BATCH = 6;
   let rendered = 0;
   const sentinel = document.createElement('div');
@@ -1800,6 +1847,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.history.replaceState({}, document.title, window.location.pathname);
   }, 350);
 });
+
 // Niche scroll karne par header hide, upar scroll karne par show
 document.addEventListener('DOMContentLoaded', () => {
   const mainEl = document.getElementById('mainContent');

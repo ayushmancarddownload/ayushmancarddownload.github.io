@@ -1,0 +1,332 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { BRAND_NAME, SITE_DOMAIN } from '../config.js';
+
+const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+
+<Layout title="Daily Streak & Badges 🔥 - Posty">
+  <style is:global>
+    body {
+      overflow-y: auto !important;
+      height: auto !important;
+      min-height: 100vh !important;
+      overscroll-behavior-y: auto !important;
+    }
+    @keyframes flamePulse {
+      0%, 100% { transform: scale(1) rotate(-3deg); filter: drop-shadow(0 4px 14px rgba(249, 115, 22, 0.45)); }
+      50% { transform: scale(1.12) rotate(3deg); filter: drop-shadow(0 8px 22px rgba(239, 68, 68, 0.65)); }
+    }
+    .flame-anim {
+      display: inline-block;
+      animation: flamePulse 1.8s ease-in-out infinite;
+    }
+    .badge-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .badge-card:hover {
+      transform: translateY(-2px);
+    }
+  </style>
+
+  <div class="min-h-screen bg-[#fff1f5] text-gray-800 font-quicksand pb-16">
+    <div class="max-w-md mx-auto">
+
+      <!-- Top Header -->
+      <header class="sticky top-0 z-30 bg-emerald-50/90 backdrop-blur-md border-b border-emerald-100 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <a href={baseUrl} aria-label="Back" class="w-9 h-9 rounded-full bg-white border border-emerald-100 shadow-sm flex items-center justify-center text-emerald-600 active:scale-95 transition">
+            <i class="fas fa-arrow-left text-sm"></i>
+          </a>
+          <h1 class="text-base font-extrabold text-emerald-950 flex items-center gap-1.5">
+            Daily Streak <span class="flame-anim text-lg">🔥</span>
+          </h1>
+        </div>
+        <a href={`${baseUrl}profile/`} class="text-xs font-bold text-emerald-600 bg-white border border-emerald-100 px-3 py-1.5 rounded-full shadow-sm hover:bg-emerald-50 transition">
+          Profile
+        </a>
+      </header>
+
+      <!-- Streak Hero Card -->
+      <section class="px-4 pt-5 pb-3">
+        <div class="rounded-3xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 p-6 text-white text-center shadow-xl shadow-orange-500/20 relative overflow-hidden">
+          <!-- Background Sparkle Decors -->
+          <div class="absolute -top-6 -right-6 w-24 h-24 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+          <div class="absolute -bottom-6 -left-6 w-28 h-28 bg-yellow-300/20 rounded-full blur-xl pointer-events-none"></div>
+
+          <span class="flame-anim text-5xl mb-2">🔥</span>
+          <div class="flex items-baseline justify-center gap-1.5 mt-1">
+            <span id="streakCount" class="text-6xl font-black tracking-tight leading-none">1</span>
+            <span class="text-lg font-extrabold uppercase tracking-wide opacity-95">Din</span>
+          </div>
+          <p id="streakStatusText" class="text-xs font-bold mt-2 text-white/95 bg-white/20 backdrop-blur-sm inline-block px-3.5 py-1 rounded-full">
+            Aaj ka streak active hai! 🎉
+          </p>
+
+          <!-- Personal Best Pill -->
+          <div class="mt-4 pt-3.5 border-t border-white/20 flex items-center justify-around text-xs font-bold">
+            <div class="flex items-center gap-1.5">
+              <i class="fas fa-trophy text-yellow-200"></i>
+              <span>Best Streak: <b id="bestStreakCount" class="text-white text-sm">1</b> din</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <i class="fas fa-calendar-check text-yellow-200"></i>
+              <span>Total Active: <b id="totalActiveDays" class="text-white text-sm">1</b> din</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7-Day Weekly Streak Row -->
+      <section class="px-4 py-2">
+        <div class="bg-white rounded-2xl border border-emerald-100 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-extrabold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
+              <i class="fas fa-calendar-day text-orange-500"></i> Pichle 7 Din
+            </h2>
+            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Roz aakar streak banayein</span>
+          </div>
+          <div id="weekDaysGrid" class="grid grid-cols-7 gap-1.5 text-center">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Next Milestone Card -->
+      <section class="px-4 py-2">
+        <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Agla Target</p>
+              <h3 id="nextBadgeTitle" class="text-sm font-extrabold text-emerald-950">7 Din: Weekly Star ⭐</h3>
+            </div>
+            <span id="nextBadgeRemaining" class="text-xs font-extrabold text-orange-600 bg-white border border-orange-200 px-2.5 py-1 rounded-xl shadow-sm">
+              6 din baaki
+            </span>
+          </div>
+          <div class="w-full bg-white/80 rounded-full h-3 border border-emerald-100 overflow-hidden mt-2 p-0.5">
+            <div id="nextBadgeProgress" class="bg-gradient-to-r from-orange-500 to-emerald-500 h-full rounded-full transition-all duration-700" style="width: 14%;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Achievements Section -->
+      <section class="px-4 pt-3">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <div>
+            <h2 class="text-sm font-extrabold text-emerald-950 flex items-center gap-1.5">
+              <i class="fas fa-medal text-amber-500"></i> Badges & Achievements
+            </h2>
+            <p class="text-[11px] text-gray-500">Streak poora karke sabhi badges unlock karein</p>
+          </div>
+          <span id="badgesUnlockedCount" class="text-xs font-extrabold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full">
+            0 / 7
+          </span>
+        </div>
+
+        <div id="badgesList" class="space-y-2.5">
+          <!-- Injected dynamically by JS -->
+        </div>
+      </section>
+
+      <!-- Share WhatsApp Button -->
+      <section class="px-4 pt-5">
+        <button type="button" onclick="shareStreakOnWhatsApp()" class="w-full py-3.5 rounded-2xl bg-[#25D366] text-white font-bold text-sm shadow-lg shadow-emerald-200 active:scale-95 transition flex items-center justify-center gap-2">
+          <i class="fab fa-whatsapp text-lg"></i>
+          <span>Doston ke sath Streak Share karein</span>
+        </button>
+      </section>
+
+      <p class="text-center text-[11px] text-gray-400 mt-6">{BRAND_NAME} • {SITE_DOMAIN}</p>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ baseUrl }}>
+    const BADGES = [
+      { id: 'streak_3', days: 3, title: 'Spark Starter', desc: '3 din lagatar poster maker use karein', icon: 'fa-seedling', color: 'from-amber-400 to-emerald-400', emoji: '🌱' },
+      { id: 'streak_7', days: 7, title: 'Weekly Champion', desc: '1 hafta poora streak banayein', icon: 'fa-award', color: 'from-orange-400 to-amber-500', emoji: '⭐' },
+      { id: 'streak_15', days: 15, title: 'Magic Creator', desc: '15 din lagatar aesthetic activity', icon: 'fa-wand-magic-sparkles', color: 'from-pink-500 to-rose-500', emoji: '✨' },
+      { id: 'streak_30', days: 30, title: 'Monthly Legend', desc: '30 din (1 mahina) unbroken streak', icon: 'fa-crown', color: 'from-purple-500 to-indigo-600', emoji: '👑' },
+      { id: 'streak_90', days: 90, title: 'Quarter Master', desc: '3 mahine lagatar dedicated designer', icon: 'fa-gem', color: 'from-blue-500 to-cyan-500', emoji: '💎' },
+      { id: 'streak_180', days: 180, title: 'Titan Creator', desc: '6 mahine unstoppable record', icon: 'fa-shield-halved', color: 'from-rose-600 to-red-600', emoji: '🚀' },
+      { id: 'streak_365', days: 365, title: 'Immortal Champion', desc: 'Poora 1 saal ka streak legend', icon: 'fa-trophy', color: 'from-amber-300 via-yellow-400 to-orange-500', emoji: '🏆' },
+    ];
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getYesterdayKey() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function recordAndGetStreak() {
+      const today = getTodayKey();
+      const yesterday = getYesterdayKey();
+      let data = { currentStreak: 1, bestStreak: 1, lastActiveDate: today, history: [today], unlockedAt: {} };
+
+      try {
+        const raw = localStorage.getItem('postyStreak');
+        if (raw) data = { ...data, ...JSON.parse(raw) };
+      } catch (e) {}
+
+      if (data.lastActiveDate === today) {
+        // Aaj pehle hi record ho chuka hai
+      } else if (data.lastActiveDate === yesterday) {
+        // Kal active tha, streak continue!
+        data.currentStreak = (data.currentStreak || 0) + 1;
+        data.lastActiveDate = today;
+        data.history = Array.isArray(data.history) ? [...new Set([...data.history, today])] : [today];
+      } else {
+        // Beech me din miss ho gaya, reset to 1
+        data.currentStreak = 1;
+        data.lastActiveDate = today;
+        data.history = Array.isArray(data.history) ? [...new Set([...data.history, today])] : [today];
+      }
+
+      if ((data.currentStreak || 1) > (data.bestStreak || 1)) {
+        data.bestStreak = data.currentStreak;
+      }
+
+      // Check badge unlock dates
+      data.unlockedAt = data.unlockedAt || {};
+      BADGES.forEach((b) => {
+        if (data.currentStreak >= b.days && !data.unlockedAt[b.id]) {
+          data.unlockedAt[b.id] = today;
+        }
+      });
+
+      // Keep last 60 days history to save space
+      if (Array.isArray(data.history) && data.history.length > 60) {
+        data.history = data.history.slice(-60);
+      }
+
+      try {
+        localStorage.setItem('postyStreak', JSON.stringify(data));
+      } catch (e) {}
+
+      return data;
+    }
+
+    function renderStreakUI() {
+      const data = recordAndGetStreak();
+      const cur = data.currentStreak || 1;
+      const best = data.bestStreak || cur;
+      const historySet = new Set(data.history || []);
+
+      document.getElementById('streakCount').innerText = cur;
+      document.getElementById('bestStreakCount').innerText = best;
+      document.getElementById('totalActiveDays').innerText = historySet.size;
+
+      // 7-Day Live Row
+      const daysGrid = document.getElementById('weekDaysGrid');
+      if (daysGrid) {
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        let html = '';
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const isToday = i === 0;
+          const isActive = historySet.has(key);
+
+          const bg = isActive
+            ? 'bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-sm'
+            : isToday
+            ? 'bg-emerald-100 text-emerald-800 border-2 border-emerald-400'
+            : 'bg-gray-50 text-gray-400 border border-gray-100';
+
+          const icon = isActive ? '✓' : isToday ? '🔥' : '·';
+
+          html += `
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] font-bold text-gray-400 uppercase mb-1">${dayNames[d.getDay()]}</span>
+              <div class="w-9 h-11 rounded-2xl flex flex-col items-center justify-center font-extrabold text-xs ${bg}">
+                <span class="text-sm leading-none">${icon}</span>
+                <span class="text-[9px] mt-0.5 opacity-90">${d.getDate()}</span>
+              </div>
+            </div>
+          `;
+        }
+        daysGrid.innerHTML = html;
+      }
+
+      // Next Target Milestone
+      const nextBadge = BADGES.find((b) => b.days > cur) || BADGES[BADGES.length - 1];
+      const remaining = Math.max(0, nextBadge.days - cur);
+      document.getElementById('nextBadgeTitle').innerText = `${nextBadge.days} Din: ${nextBadge.title} ${nextBadge.emoji}`;
+      document.getElementById('nextBadgeRemaining').innerText = remaining === 0 ? 'Max Reached! 🎉' : `${remaining} din baaki`;
+      const prevTargetDays = (BADGES.find((b, idx) => idx > 0 && BADGES[idx].days === nextBadge.days)?.days) || 0;
+      const progressPct = remaining === 0 ? 100 : Math.min(100, Math.max(10, Math.round(((cur - prevTargetDays) / (nextBadge.days - prevTargetDays)) * 100)));
+      document.getElementById('nextBadgeProgress').style.width = `${progressPct}%`;
+
+      // Badges List
+      let unlockedCount = 0;
+      const listEl = document.getElementById('badgesList');
+      if (listEl) {
+        listEl.innerHTML = BADGES.map((b) => {
+          const isUnlocked = cur >= b.days || Boolean(data.unlockedAt?.[b.id]);
+          if (isUnlocked) unlockedCount++;
+
+          const unlockDate = data.unlockedAt?.[b.id]
+            ? new Date(data.unlockedAt[b.id]).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+            : 'Unlocked';
+
+          if (isUnlocked) {
+            return `
+              <div class="badge-card bg-white rounded-2xl border-2 border-amber-300 p-3.5 flex items-center gap-3.5 shadow-sm">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr ${b.color} text-white flex items-center justify-center text-xl shrink-0 shadow-md">
+                  <i class="fas ${b.icon}"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-black text-gray-900 truncate">${b.title} ${b.emoji}</h4>
+                    <span class="text-[9px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full shrink-0">
+                      ✅ ${unlockDate}
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-gray-500 font-medium mt-0.5">${b.desc}</p>
+                </div>
+              </div>
+            `;
+          }
+
+          // Locked Badge
+          const pct = Math.min(100, Math.round((cur / b.days) * 100));
+          return `
+            <div class="badge-card bg-white/70 rounded-2xl border border-gray-200 p-3.5 flex items-center gap-3.5 opacity-85">
+              <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-400 border border-gray-200 flex items-center justify-center text-lg shrink-0">
+                <i class="fas fa-lock"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-bold text-gray-600 truncate">${b.title} (${b.days} Din)</h4>
+                  <span class="text-[10px] font-extrabold text-gray-400 shrink-0">${cur} / ${b.days} din</span>
+                </div>
+                <div class="w-full bg-gray-100 rounded-full h-1.5 mt-2 overflow-hidden">
+                  <div class="bg-gradient-to-r from-orange-400 to-amber-400 h-full rounded-full" style="width: ${pct}%;"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('badgesUnlockedCount').innerText = `${unlockedCount} / ${BADGES.length}`;
+    }
+
+    function shareStreakOnWhatsApp() {
+      const data = recordAndGetStreak();
+      const cur = data.currentStreak || 1;
+      const msg = `Maine Posty par lagatar ${cur} din ka Daily Streak banaya hai! 🔥✨\n\nApne naam aur photo wala aesthetic poster free me banayein: https://postbnao.in/`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    document.addEventListener('DOMContentLoaded', renderStreakUI);
+  </script>
+</Layout>
