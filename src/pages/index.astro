@@ -43,8 +43,34 @@ const localPosters = getLocalPosters();
 
   <script src="../scripts/app.js"></script>
   <script>
-    // PC par category bar kitni line ki hai uske hisab se feed ki upar ki jagah set hoti hai
     const bar = document.getElementById('categoryBar');
     if (bar && 'ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', (57 + bar.offsetHeight) + 'px')).observe(bar);
+
+    // Niche scroll karne par header hide, upar scroll karne par show
+    const mainEl = document.getElementById('mainContent');
+    if (mainEl) {
+      let lastY = 0;
+      let ticking = false;
+      mainEl.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          const y = mainEl.scrollTop;
+          const diff = y - lastY;
+          const atBottom = y + mainEl.clientHeight >= mainEl.scrollHeight - 10;
+          if (y <= 35) {
+            document.documentElement.classList.remove('header-hidden');
+            lastY = y;
+          } else if (diff > 12 && y > 65) {
+            document.documentElement.classList.add('header-hidden');
+            lastY = y;
+          } else if (diff < -12 && !atBottom) {
+            document.documentElement.classList.remove('header-hidden');
+            lastY = y;
+          }
+          ticking = false;
+        });
+      }, { passive: true });
+    }
   </script>
 </Layout>
