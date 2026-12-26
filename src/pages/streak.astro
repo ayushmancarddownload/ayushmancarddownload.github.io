@@ -29,6 +29,22 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
     .badge-card:hover {
       transform: translateY(-2px);
     }
+    .cal-cell-active {
+      background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
+      color: #ffffff !important;
+      box-shadow: 0 4px 10px rgba(234, 88, 12, 0.35);
+    }
+    .cal-cell-today {
+      background: #ffffff !important;
+      border: 2.5px solid #ea580c !important;
+      color: #ea580c !important;
+      box-shadow: 0 0 14px rgba(234, 88, 12, 0.5);
+      animation: todayPulse 2s infinite ease-in-out;
+    }
+    @keyframes todayPulse {
+      0%, 100% { box-shadow: 0 0 8px rgba(234, 88, 12, 0.4); }
+      50% { box-shadow: 0 0 18px rgba(234, 88, 12, 0.75); }
+    }
   </style>
 
   <div class="min-h-screen bg-[#fff1f5] text-gray-800 font-quicksand pb-16">
@@ -52,7 +68,6 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       <!-- Streak Hero Card -->
       <section class="px-4 pt-5 pb-3">
         <div class="rounded-3xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 p-6 text-white text-center shadow-xl shadow-orange-500/20 relative overflow-hidden">
-          <!-- Background Sparkle Decors -->
           <div class="absolute -top-6 -right-6 w-24 h-24 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
           <div class="absolute -bottom-6 -left-6 w-28 h-28 bg-yellow-300/20 rounded-full blur-xl pointer-events-none"></div>
 
@@ -65,7 +80,6 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
             Aaj ka streak active hai! 🎉
           </p>
 
-          <!-- Personal Best Pill -->
           <div class="mt-4 pt-3.5 border-t border-white/20 flex items-center justify-around text-xs font-bold">
             <div class="flex items-center gap-1.5">
               <i class="fas fa-trophy text-yellow-200"></i>
@@ -79,17 +93,57 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
         </div>
       </section>
 
-      <!-- 7-Day Weekly Streak Row -->
+      <!-- Full Month Calendar Section -->
       <section class="px-4 py-2">
-        <div class="bg-white rounded-2xl border border-emerald-100 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-xs font-extrabold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
-              <i class="fas fa-calendar-day text-orange-500"></i> Pichle 7 Din
-            </h2>
-            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Roz aakar streak banayein</span>
+        <div class="bg-white rounded-3xl border border-emerald-100 p-4 sm:p-5 shadow-sm">
+          
+          <!-- Month Header -->
+          <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
+            <div>
+              <h2 id="calendarMonthTitle" class="text-sm sm:text-base font-black text-emerald-950 flex items-center gap-1.5">
+                <i class="fas fa-calendar-alt text-orange-500"></i> December 2026
+              </h2>
+              <p id="monthActiveSummary" class="text-[11px] font-bold text-gray-500 mt-0.5">
+                Is mahine: <b>0 din</b> active
+              </p>
+            </div>
+            <div class="text-right">
+              <span id="monthScoreBadge" class="text-[10px] font-black uppercase tracking-wider bg-orange-50 text-orange-600 border border-orange-200 px-2.5 py-1 rounded-full">
+                0% Complete
+              </span>
+            </div>
           </div>
-          <div id="weekDaysGrid" class="grid grid-cols-7 gap-1.5 text-center">
-            <!-- Injected by JS -->
+
+          <!-- Day Names Header -->
+          <div class="grid grid-cols-7 gap-1 text-center mb-2">
+            <span class="text-[10px] font-extrabold text-rose-500 uppercase">Sun</span>
+            <span class="text-[10px] font-bold text-gray-400 uppercase">Mon</span>
+            <span class="text-[10px] font-bold text-gray-400 uppercase">Tue</span>
+            <span class="text-[10px] font-bold text-gray-400 uppercase">Wed</span>
+            <span class="text-[10px] font-bold text-gray-400 uppercase">Thu</span>
+            <span class="text-[10px] font-bold text-gray-400 uppercase">Fri</span>
+            <span class="text-[10px] font-extrabold text-emerald-600 uppercase">Sat</span>
+          </div>
+
+          <!-- Full Month Days Grid (Injected by JS) -->
+          <div id="fullMonthGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2">
+            <!-- Dynamic days rendered here -->
+          </div>
+
+          <!-- Calendar Legend (Status Indicators) -->
+          <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-around text-[10px] font-bold text-gray-500">
+            <div class="flex items-center gap-1">
+              <span class="w-3 h-3 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 inline-block shadow-xs"></span>
+              <span>Streak Active</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="w-3 h-3 rounded-full border-2 border-orange-500 bg-white inline-block"></span>
+              <span>Aaj</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="w-3 h-3 rounded-full border border-dashed border-gray-300 bg-gray-50 inline-block"></span>
+              <span>Upcoming</span>
+            </div>
           </div>
         </div>
       </section>
@@ -154,15 +208,22 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       { id: 'streak_365', days: 365, title: 'Immortal Champion', desc: 'Poora 1 saal ka streak legend', icon: 'fa-trophy', color: 'from-amber-300 via-yellow-400 to-orange-500', emoji: '🏆' },
     ];
 
+    const MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+
+    const pad = (n) => String(n).padStart(2, '0');
+
     function getTodayKey() {
       const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
 
     function getYesterdayKey() {
       const d = new Date();
       d.setDate(d.getDate() - 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
 
     function recordAndGetStreak() {
@@ -176,14 +237,12 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       } catch (e) {}
 
       if (data.lastActiveDate === today) {
-        // Aaj pehle hi record ho chuka hai
+        // Aaj already counted
       } else if (data.lastActiveDate === yesterday) {
-        // Kal active tha, streak continue!
         data.currentStreak = (data.currentStreak || 0) + 1;
         data.lastActiveDate = today;
         data.history = Array.isArray(data.history) ? [...new Set([...data.history, today])] : [today];
       } else {
-        // Beech me din miss ho gaya, reset to 1
         data.currentStreak = 1;
         data.lastActiveDate = today;
         data.history = Array.isArray(data.history) ? [...new Set([...data.history, today])] : [today];
@@ -193,7 +252,6 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
         data.bestStreak = data.currentStreak;
       }
 
-      // Check badge unlock dates
       data.unlockedAt = data.unlockedAt || {};
       BADGES.forEach((b) => {
         if (data.currentStreak >= b.days && !data.unlockedAt[b.id]) {
@@ -201,9 +259,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
         }
       });
 
-      // Keep last 60 days history to save space
-      if (Array.isArray(data.history) && data.history.length > 60) {
-        data.history = data.history.slice(-60);
+      if (Array.isArray(data.history) && data.history.length > 120) {
+        data.history = data.history.slice(-120);
       }
 
       try {
@@ -211,6 +268,91 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       } catch (e) {}
 
       return data;
+    }
+
+    function renderFullMonthCalendar(historySet) {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const todayDate = now.getDate();
+      const todayKey = getTodayKey();
+
+      // Set month title
+      const titleEl = document.getElementById('calendarMonthTitle');
+      if (titleEl) {
+        titleEl.innerHTML = `<i class="fas fa-calendar-alt text-orange-500"></i> ${MONTH_NAMES[month]} ${year}`;
+      }
+
+      const totalDays = new Date(year, month + 1, 0).getDate();
+      const startDay = new Date(year, month, 1).getDay(); // 0 = Sun
+
+      const gridEl = document.getElementById('fullMonthGrid');
+      if (!gridEl) return;
+
+      let html = '';
+      let activeInThisMonth = 0;
+
+      // Leading blank padding for 1st day of month
+      for (let i = 0; i < startDay; i++) {
+        html += `<div class="aspect-square rounded-2xl bg-gray-50/50 border border-dashed border-gray-100 opacity-30"></div>`;
+      }
+
+      // 1 to totalDays of current month
+      for (let d = 1; d <= totalDays; d++) {
+        const dateKey = `${year}-${pad(month + 1)}-${pad(d)}`;
+        const isToday = d === todayDate;
+        const isPast = d < todayDate;
+        const isFuture = d > todayDate;
+        const isActive = historySet.has(dateKey);
+
+        if (isActive) activeInThisMonth++;
+
+        if (isToday) {
+          html += `
+            <div class="aspect-square rounded-2xl cal-cell-today flex flex-col items-center justify-center relative cursor-default">
+              <span class="text-xs font-black leading-none">${d}</span>
+              <span class="text-[9px] leading-none mt-1 font-bold">🔥</span>
+            </div>
+          `;
+        } else if (isActive) {
+          html += `
+            <div class="aspect-square rounded-2xl cal-cell-active flex flex-col items-center justify-center relative shadow-xs cursor-default">
+              <span class="text-xs font-black leading-none">${d}</span>
+              <span class="text-[8px] leading-none mt-0.5 opacity-90 font-bold">✓</span>
+            </div>
+          `;
+        } else if (isPast) {
+          // Missed past day
+          html += `
+            <div class="aspect-square rounded-2xl bg-gray-50 border border-gray-100 flex flex-col items-center justify-center text-gray-300">
+              <span class="text-xs font-bold leading-none">${d}</span>
+              <span class="text-[7px] leading-none mt-1 opacity-50">·</span>
+            </div>
+          `;
+        } else {
+          // Future day (unbroken path motivation)
+          html += `
+            <div class="aspect-square rounded-2xl bg-white border border-dashed border-gray-200/80 flex flex-col items-center justify-center text-gray-400">
+              <span class="text-xs font-bold leading-none">${d}</span>
+            </div>
+          `;
+        }
+      }
+
+      gridEl.innerHTML = html;
+
+      // Summary text
+      const summaryEl = document.getElementById('monthActiveSummary');
+      if (summaryEl) {
+        summaryEl.innerHTML = `Is mahine: <b class="text-orange-600">${activeInThisMonth} / ${totalDays} din</b> active`;
+      }
+
+      // Score percentage
+      const scoreEl = document.getElementById('monthScoreBadge');
+      if (scoreEl) {
+        const pct = Math.round((activeInThisMonth / Math.max(1, todayDate)) * 100);
+        scoreEl.innerText = `${pct}% Consistent`;
+      }
     }
 
     function renderStreakUI() {
@@ -223,38 +365,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       document.getElementById('bestStreakCount').innerText = best;
       document.getElementById('totalActiveDays').innerText = historySet.size;
 
-      // 7-Day Live Row
-      const daysGrid = document.getElementById('weekDaysGrid');
-      if (daysGrid) {
-        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        let html = '';
-        for (let i = 6; i >= 0; i--) {
-          const d = new Date();
-          d.setDate(d.getDate() - i);
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-          const isToday = i === 0;
-          const isActive = historySet.has(key);
-
-          const bg = isActive
-            ? 'bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-sm'
-            : isToday
-            ? 'bg-emerald-100 text-emerald-800 border-2 border-emerald-400'
-            : 'bg-gray-50 text-gray-400 border border-gray-100';
-
-          const icon = isActive ? '✓' : isToday ? '🔥' : '·';
-
-          html += `
-            <div class="flex flex-col items-center">
-              <span class="text-[9px] font-bold text-gray-400 uppercase mb-1">${dayNames[d.getDay()]}</span>
-              <div class="w-9 h-11 rounded-2xl flex flex-col items-center justify-center font-extrabold text-xs ${bg}">
-                <span class="text-sm leading-none">${icon}</span>
-                <span class="text-[9px] mt-0.5 opacity-90">${d.getDate()}</span>
-              </div>
-            </div>
-          `;
-        }
-        daysGrid.innerHTML = html;
-      }
+      // Full Month Calendar
+      renderFullMonthCalendar(historySet);
 
       // Next Target Milestone
       const nextBadge = BADGES.find((b) => b.days > cur) || BADGES[BADGES.length - 1];
