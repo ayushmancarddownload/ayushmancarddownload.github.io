@@ -1800,3 +1800,32 @@ document.addEventListener('DOMContentLoaded', () => {
     window.history.replaceState({}, document.title, window.location.pathname);
   }, 350);
 });
+// Niche scroll karne par header hide, upar scroll karne par show
+document.addEventListener('DOMContentLoaded', () => {
+  const mainEl = document.getElementById('mainContent');
+  if (!mainEl) return;
+  let lastY = 0;
+  let ticking = false;
+
+  mainEl.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const y = mainEl.scrollTop;
+      const diff = y - lastY;
+      const atBottom = y + mainEl.clientHeight >= mainEl.scrollHeight - 15;
+
+      if (y <= 35) {
+        document.body.classList.remove('header-hidden');
+        lastY = y;
+      } else if (diff > 10 && y > 60) {
+        document.body.classList.add('header-hidden');
+        lastY = y;
+      } else if (diff < -10 && !atBottom) {
+        document.body.classList.remove('header-hidden');
+        lastY = y;
+      }
+      ticking = false;
+    });
+  }, { passive: true });
+});
