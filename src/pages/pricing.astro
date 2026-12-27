@@ -1,54 +1,395 @@
 ---
-import InfoPage from '../layouts/InfoPage.astro';
-const baseUrl = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
-const rows = [
-  ['Poster feed & categories', true, true],
-  ['Apna naam, photo, details poster par', true, true],
-  ['Share (WhatsApp etc.)', 'Watermark ke saath', 'Bina watermark'],
-  ['HD poster download', false, true],
-  ['Pro frames, fonts & card layouts', false, true],
-  ['Custom photo & quotes maker', false, true],
-];
+const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
 ---
-<InfoPage title="Pricing" subtitle="Simple, sasti aur ek baar ki payment" icon="fa-tag">
-  <div class="grid grid-cols-2 gap-3 not-doc">
-    <div class="rounded-2xl border-2 border-gray-200 p-4 text-center bg-gray-50/50">
-      <p class="text-[11px] font-bold uppercase text-gray-500">Monthly</p>
-      <p class="text-3xl font-extrabold text-gray-800 mt-1">₹49 <span class="text-sm line-through text-gray-400 font-bold">₹199</span></p>
-      <p class="text-xs font-bold text-emerald-600 mt-1">30 Days Validity</p>
+
+<div id="pricingModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[999] hidden items-center justify-center p-3" style="display: none;">
+  <div class="bg-white rounded-[1.75rem] w-full max-w-md overflow-hidden shadow-2xl border border-amber-200 max-h-[96dvh] overflow-y-auto">
+
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-3 text-white relative">
+      <button onclick="closePricingModal()" aria-label="Close" class="absolute top-2.5 right-3 bg-white/20 hover:bg-white/30 w-7 h-7 rounded-full flex items-center justify-center text-white">
+        <i class="fas fa-times text-[11px]"></i>
+      </button>
+      <div class="flex items-center gap-2.5 pr-8">
+        <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0"><i class="fas fa-crown text-yellow-200"></i></div>
+        <div>
+          <h2 class="text-base font-extrabold leading-tight">Posty Pro Pass ✨</h2>
+          <p class="text-[11px] text-white/90">Bina Watermark ke HD Posters & Pro Tools</p>
+        </div>
+      </div>
     </div>
-    <div class="rounded-2xl border-2 border-amber-500 p-4 text-center bg-amber-50/60 relative shadow-md">
-      <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">BEST VALUE 🔥</span>
-      <p class="text-[11px] font-bold uppercase text-amber-700">Quarterly</p>
-      <p class="text-3xl font-extrabold text-gray-900 mt-1">₹199 <span class="text-sm line-through text-gray-400 font-bold">₹599</span></p>
-      <p class="text-xs font-bold text-amber-600 mt-1">90 Days Validity</p>
+
+    <div class="p-4 space-y-3">
+      <!-- Pro active card -->
+      <div id="proActiveCard" class="hidden rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-300 p-3.5 text-center">
+        <p class="text-sm font-extrabold text-emerald-700">🎉 Congratulations! Your Pro Pass is active</p>
+        <div class="grid grid-cols-2 gap-2 mt-2.5">
+          <div class="bg-white rounded-xl py-2 border border-emerald-100"><p class="text-[10px] font-bold text-gray-500 uppercase">Bache hue din</p><p id="proDaysLeft" class="text-lg font-extrabold text-emerald-600">-</p></div>
+          <div class="bg-white rounded-xl py-2 border border-emerald-100"><p class="text-[10px] font-bold text-gray-500 uppercase">Khatam hoga</p><p id="proEndDate" class="text-sm font-extrabold text-emerald-600 mt-1">-</p></div>
+        </div>
+        <p class="text-[10px] text-gray-500 mt-2">Chahein to neeche se plan badha sakte hain.</p>
+      </div>
+
+      <!-- Login status -->
+      <div id="authStatusBox" class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+        <div id="loggedOutView" class="w-full flex items-center justify-between gap-2">
+          <p class="text-[11px] font-bold text-emerald-800 leading-tight">Pro Pass lene ke liye —<br/>Google se login karein</p>
+          <button type="button" onclick="loginWithGoogle()" class="bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 text-[11px] font-bold text-gray-700 active:scale-95 transition shrink-0">
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-3.5 h-3.5" alt="G" /> Sign in
+          </button>
+        </div>
+        <div id="loggedInView" class="hidden w-full flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 overflow-hidden">
+            <span class="relative shrink-0"><img id="authUserAvatar" src="" alt="" class="w-7 h-7 rounded-full border border-emerald-300 object-cover" /><span class="pro-mini hidden absolute -top-1.5 -right-2 bg-amber-500 text-white text-[7px] font-extrabold px-1 rounded-full leading-[11px] border border-white">PRO</span></span>
+            <div class="truncate">
+              <p id="authUserEmail" class="text-[11px] font-bold text-emerald-900 truncate"></p>
+              <p id="authPlanStatus" class="text-[10px] font-bold text-amber-600">Free Plan</p>
+            </div>
+          </div>
+          <button type="button" onclick="logoutGoogle()" class="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-1 rounded-md shrink-0">Logout</button>
+        </div>
+      </div>
+
+      <!-- Daily Offer -->
+      <div id="offerBox"><b>🔥 Daily Offer: 1 Saal Pro</b><p><s>₹1999</s> <strong>₹99</strong></p><p id="offerTime"></p>
+        <button id="offerBtn" type="button" disabled onclick="selectPlan('365days'); startRazorpayPayment()">Offer Claim Karein</button><small>Roz dopahar 1:00 se 1:20 baje tak</small></div>
+
+      <!-- Plans -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div id="plan-card-30days" onclick="selectPlan('30days')" class="cursor-pointer rounded-2xl p-3 border-2 border-gray-200 bg-gray-50/50 transition relative">
+          <span class="text-[10px] font-bold uppercase text-gray-500">Monthly</span>
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-2xl font-extrabold text-gray-800">₹49</span>
+            <span class="text-xs line-through text-gray-400">₹199</span>
+          </div>
+          <p class="text-[11px] font-bold text-emerald-600">30 Days Validity</p>
+        </div>
+
+        <div id="plan-card-90days" onclick="selectPlan('90days')" class="cursor-pointer rounded-2xl p-3 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md">
+          <span class="absolute -top-2.5 right-2.5 bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow">BEST VALUE 🔥</span>
+          <span class="text-[10px] font-bold uppercase text-amber-700">Quarterly</span>
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-2xl font-extrabold text-gray-900">₹199</span>
+            <span class="text-xs line-through text-gray-400">₹599</span>
+          </div>
+          <p class="text-[11px] font-bold text-amber-600">90 Days Validity</p>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-center text-gray-700 leading-snug"><b>Auto-payment nahi hai.</b> Plan khatam hone par account apne aap Free ho jayega, koi paise nahi katenge.</p>
+
+      <!-- Features -->
+      <div class="grid grid-cols-2 gap-x-2 gap-y-1.5 bg-gray-50 rounded-xl p-3 text-[11px] text-gray-700 font-semibold">
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Saare Posters Unlocked</div>
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> HD Download, No Watermark</div>
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Pro Frames, Fonts & Layouts</div>
+        <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Custom Photo Maker</div>
+      </div>
+
+      <!-- Mobile number -->
+      <div id="payPhoneWrap">
+        <label for="payPhoneInput" class="block text-[11px] font-bold text-gray-700 mb-1">📱 Mobile Number <span class="font-normal text-gray-400">(payment receipt ke liye)</span></label>
+        <div class="flex items-center bg-white border-2 border-amber-400 rounded-xl overflow-hidden">
+          <span class="pl-3 pr-2 text-sm font-bold text-gray-500 border-r border-gray-200">+91</span>
+          <input id="payPhoneInput" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14"
+            placeholder="10 digit mobile number" oninput="this.value = this.value.replace(/[^0-9+ ]/g, ''); document.getElementById('payPhoneError')?.classList.add('hidden');"
+            class="flex-1 min-w-0 px-3 py-2.5 text-sm font-bold tracking-wide text-gray-800 outline-none bg-transparent" />
+        </div>
+        <p id="payPhoneError" class="hidden text-[11px] text-rose-600 font-semibold mt-1">Kripya sahi 10 digit mobile number daalein (6, 7, 8 ya 9 se shuru).</p>
+      </div>
+
+      <!-- Payment Buttons: Razorpay + Instamojo dono -->
+      <div class="space-y-2">
+        <button id="payNowBtn" type="button" onclick="startRazorpayPayment()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-orange-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer">
+          <i class="fas fa-bolt"></i> <span id="payBtnText">Pay with Razorpay: 90 Days — ₹199</span>
+        </button>
+
+        <button id="payInstamojoBtn" type="button" onclick="startInstamojoPayment()" class="w-full py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer">
+          <i class="fas fa-shield-alt"></i> <span id="payInstamojoText">Ya Instamojo se Pay karein — ₹199</span>
+        </button>
+      </div>
+
+      <ul class="pro-benefits"><li>✅ Saare themes, styles aur card layouts</li><li>✅ Naam aur photo jitni baar chaho badlo</li><li>✅ Bina watermark HD poster</li><li>✅ Apni photo par poster aur quotes</li></ul>
+      <b>Pro themes ke sample</b><div id="themeSamples"></div>
+      <p class="text-[10px] text-center text-gray-400 leading-snug">Secure UPI / PhonePe / GPay / Cards via Razorpay & Instamojo • Instant Activation</p>
     </div>
   </div>
+</div>
 
-  <button type="button" onclick="openPricingModal()" class="mt-4 w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-orange-200 flex items-center justify-center gap-2 not-doc cursor-pointer active:scale-95 transition">
-    <i class="fas fa-bolt"></i> Pro Pass Kharidein
-  </button>
-  <p style="text-align:center;font-size:.7rem;color:#9ca3af;margin-top:6px">Razorpay se secure UPI / Card / NetBanking • Ek baar ki payment, auto-renewal nahi</p>
+<script is:inline define:vars={{ baseUrl }}>
+  (function () {
+    const SUPABASE_URL = "https://kdctpbmwqfmfrmtfvzqq.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6";
+    const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
+    let selectedPlan = window.__selectedPlanId || '90days';
 
-  <h2>Free vs Pro</h2>
-  <table>
-    <thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead>
-    <tbody>
-      {rows.map(([name, free, pro]) => (
-        <tr>
-          <td>{name}</td>
-          <td>{free === true ? '✅' : free === false ? '—' : free}</td>
-          <td>{pro === true ? '✅' : pro === false ? '—' : pro}</td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
+    function getSb() {
+      if (window.__postySb) return window.__postySb;
+      if (window.supabase) {
+        window.__postySb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        return window.__postySb;
+      }
+      return null;
+    }
 
-  <h2>Zaroori baatein</h2>
-  <ul>
-    <li>Pro Pass sirf aapke Google account par active hota hai.</li>
-    <li>Payment ke baad Pro turant active ho jaata hai; validity activation se shuru hoti hai.</li>
-    <li>Pass khatam hone par aapka account free plan par aa jaata hai — kuch bhi automatically charge nahi hota.</li>
-    <li>Refund ke niyam <a href={`${baseUrl}refund-policy/`}>Refund Policy</a> me hain.</li>
-  </ul>
-</InfoPage>
+    function cleanMob(v) {
+      const d = String(v || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+      if (!/^[6-9]\d{9}$/.test(d) || d === '9876543210') return '';
+      return d;
+    }
+
+    function showPhoneErr(msg) {
+      const err = document.getElementById('payPhoneError');
+      const input = document.getElementById('payPhoneInput');
+      if (err) {
+        err.textContent = msg || 'Kripya sahi 10 digit mobile number daalein (6, 7, 8 ya 9 se shuru).';
+        err.classList.remove('hidden');
+      }
+      input?.focus();
+    }
+
+    function loadRazorpaySdk() {
+      if (window.Razorpay) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Razorpay script load nahi hua, internet check karein ya Instamojo try karein.'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function syncModalAuth() {
+      const sb = getSb();
+      if (!sb) return null;
+      try {
+        const { data } = await sb.auth.getSession();
+        const user = data?.session?.user || null;
+        const loggedOut = document.getElementById('loggedOutView');
+        const loggedIn = document.getElementById('loggedInView');
+        if (user) {
+          const meta = user.user_metadata || {};
+          loggedOut?.classList.add('hidden');
+          loggedIn?.classList.remove('hidden');
+          const av = document.getElementById('authUserAvatar');
+          const em = document.getElementById('authUserEmail');
+          if (av) av.src = meta.avatar_url || meta.picture || 'https://api.dicebear.com/7.x/avataaars/svg?seed=User';
+          if (em) em.textContent = user.email || meta.full_name || 'Google User';
+          // Saved mobile number input me pre-fill karo
+          const inp = document.getElementById('payPhoneInput');
+          if (inp && !inp.value) {
+            const localU = JSON.parse(localStorage.getItem('aestheticUser') || '{}');
+            const p = cleanMob(localU.contact) || cleanMob(meta.custom_contact);
+            if (p) inp.value = p;
+          }
+        } else {
+          loggedOut?.classList.remove('hidden');
+          loggedIn?.classList.add('hidden');
+        }
+        return data?.session || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    window.selectPlan = function (planId) {
+      selectedPlan = planId;
+      window.__selectedPlanId = planId;
+      const c30 = document.getElementById('plan-card-30days');
+      const c90 = document.getElementById('plan-card-90days');
+      const btnText = document.getElementById('payBtnText');
+      const instText = document.getElementById('payInstamojoText');
+      const on = "cursor-pointer rounded-2xl p-3 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md";
+      const off = "cursor-pointer rounded-2xl p-3 border-2 border-gray-200 bg-gray-50/50 transition relative";
+      if (c30) c30.className = planId === '30days' ? on : off;
+      if (c90) c90.className = planId === '90days' ? on : off;
+      const prices = { '30days': ['30 Days — ₹49', '₹49'], '90days': ['90 Days — ₹199', '₹199'], '365days': ['1 Saal Offer — ₹99', '₹99'] };
+      const [rLabel, iPrice] = prices[planId] || prices['90days'];
+      if (btnText) btnText.textContent = `Pay with Razorpay: ${rLabel}`;
+      if (instText) instText.textContent = `Ya Instamojo se Pay karein — ${iPrice}`;
+    };
+
+    window.openPricingModal = function () {
+      window.renderSamples?.();
+      const modal = document.getElementById('pricingModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.style.setProperty('display', 'flex', 'important');
+      modal.style.zIndex = '9999';
+      if (location.hash !== '#pro') history.pushState(null, '', '#pro');
+      window.selectPlan(window.__selectedPlanId || selectedPlan);
+      syncModalAuth();
+      window.__refreshPricingUI?.();
+    };
+
+    window.closePricingModal = function () {
+      const modal = document.getElementById('pricingModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.setProperty('display', 'none', 'important');
+      }
+      if (location.hash === '#pro') history.replaceState(null, '', location.pathname);
+    };
+
+    if (!window.loginWithGoogle) {
+      window.loginWithGoogle = async function () {
+        const sb = getSb();
+        if (!sb) return alert('Page reload karke dobara try karein.');
+        await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${baseUrl}?openPricing=true` } });
+      };
+    }
+
+    if (!window.logoutGoogle) {
+      window.logoutGoogle = async function () {
+        const sb = getSb();
+        if (sb) await sb.auth.signOut();
+        syncModalAuth();
+      };
+    }
+
+    // 1) RAZORPAY CHECKOUT
+    window.startRazorpayPayment = async function () {
+      const sb = getSb();
+      if (!sb) return alert('System load ho raha hai, 2 second baad try karein.');
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) {
+        await window.loginWithGoogle();
+        return;
+      }
+
+      const typed = document.getElementById('payPhoneInput')?.value || '';
+      const localU = JSON.parse(localStorage.getItem('aestheticUser') || '{}');
+      const phone = cleanMob(typed) || cleanMob(localU.contact) || cleanMob(session.user.user_metadata?.custom_contact);
+      if (!phone) {
+        showPhoneErr('Payment ke liye pehle apna 10 digit mobile number upar box me daalein.');
+        return;
+      }
+
+      const btn = document.getElementById('payNowBtn');
+      if (btn.disabled) return;
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Razorpay khul raha hai...';
+
+      try {
+        await loadRazorpaySdk();
+        const planId = window.__selectedPlanId || selectedPlan;
+
+        const res = await fetch(`${FUNCTIONS_URL}/create-razorpay-order`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+          body: JSON.stringify({ planId, phone })
+        });
+        const orderData = await res.json();
+        if (!res.ok || !orderData.orderId) {
+          throw new Error(orderData.error || `Order nahi ban paya (${res.status}). Supabase me create-razorpay-order deploy hai?`);
+        }
+
+        const rzp = new window.Razorpay({
+          key: orderData.keyId || "rzp_test_UH685uGuH6jV7S",
+          amount: orderData.amount,
+          currency: orderData.currency || "INR",
+          name: "Posty",
+          description: orderData.planLabel || "Posty Pro Pass",
+          image: `${window.location.origin}${baseUrl}logo.png`,
+          order_id: orderData.orderId,
+          prefill: {
+            name: localU.name || session.user.user_metadata?.full_name || "Posty User",
+            email: session.user.email || "",
+            contact: `+91${phone}`
+          },
+          theme: { color: "#d81b60" },
+          modal: {
+            ondismiss: function () {
+              btn.innerHTML = oldHtml;
+              btn.disabled = false;
+            }
+          },
+          handler: async function (response) {
+            btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Verify ho raha hai...';
+            try {
+              const vRes = await fetch(`${FUNCTIONS_URL}/verify-razorpay-payment`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+                body: JSON.stringify({
+                  orderId: response.razorpay_order_id,
+                  paymentId: response.razorpay_payment_id,
+                  signature: response.razorpay_signature
+                })
+              });
+              const vData = await vRes.json();
+              if (!vRes.ok || !vData.success) throw new Error(vData.error || "Verification fail");
+
+              window.closePricingModal();
+              alert("🎉 Badhai ho! Aapka Posty Pro Pass active ho gaya!");
+              if (window.__onProActivated) await window.__onProActivated();
+              else location.reload();
+            } catch (e) {
+              alert("Payment verify error: " + e.message);
+            } finally {
+              btn.innerHTML = oldHtml;
+              btn.disabled = false;
+            }
+          }
+        });
+
+        rzp.on('payment.failed', function (resp) {
+          alert("Payment fail: " + (resp.error?.description || "Dobara try karein"));
+          btn.innerHTML = oldHtml;
+          btn.disabled = false;
+        });
+        rzp.open();
+      } catch (err) {
+        btn.innerHTML = oldHtml;
+        btn.disabled = false;
+        alert("Razorpay error: " + err.message + "\n\nAap neeche Instamojo button se bhi payment kar sakte hain!");
+      }
+    };
+
+    // 2) INSTAMOJO CHECKOUT (Aapka purana working Instamojo)
+    window.startInstamojoPayment = async function () {
+      const sb = getSb();
+      if (!sb) return alert('System load ho raha hai, 2 second baad try karein.');
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) {
+        await window.loginWithGoogle();
+        return;
+      }
+
+      const typed = document.getElementById('payPhoneInput')?.value || '';
+      const localU = JSON.parse(localStorage.getItem('aestheticUser') || '{}');
+      const phone = cleanMob(typed) || cleanMob(localU.contact) || cleanMob(session.user.user_metadata?.custom_contact);
+      if (!phone) {
+        showPhoneErr('Payment ke liye pehle apna 10 digit mobile number upar box me daalein.');
+        return;
+      }
+
+      const btn = document.getElementById('payInstamojoBtn');
+      if (btn.disabled) return;
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Instamojo...';
+
+      try {
+        const planId = window.__selectedPlanId || selectedPlan;
+        const res = await fetch(`${FUNCTIONS_URL}/create-instamojo-payment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+          body: JSON.stringify({ planId, phone })
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.paymentUrl) {
+          throw new Error(data?.error || 'Instamojo link nahi ban paya');
+        }
+        window.location.href = data.paymentUrl;
+        setTimeout(() => { btn.innerHTML = oldHtml; btn.disabled = false; }, 10000);
+      } catch (err) {
+        btn.innerHTML = oldHtml;
+        btn.disabled = false;
+        alert('Instamojo error: ' + err.message);
+      }
+    };
+  })();
+</script>

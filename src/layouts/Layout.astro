@@ -70,36 +70,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
 </head>
 <body class="text-gray-800">
   <slot />
-
-  <!-- Universal Pro Pass Modal (Har page par accessible) -->
   <PricingModal />
-
-  <script is:inline define:vars={{ baseUrl }}>
-    // Universal Fail-Safe Modal Opener (kisi bhi page par click karne par 100% chalega)
-    window.openPricingModal = function() {
-      const modal = document.getElementById('pricingModal');
-      if (modal) {
-        modal.classList.remove('hidden');
-        modal.style.display = 'flex';
-        modal.style.zIndex = '9999';
-        if (typeof window.__refreshPricingData === 'function') {
-          window.__refreshPricingData();
-        }
-      } else {
-        window.location.href = `${baseUrl}?openPricing=true`;
-      }
-    };
-
-    window.closePricingModal = function() {
-      const modal = document.getElementById('pricingModal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.style.display = 'none';
-      }
-      if (location.hash === '#pro') history.replaceState(null, '', location.pathname);
-    };
-  </script>
-
   <script>import '../scripts/limits.js';</script>
 </body>
 </html>
