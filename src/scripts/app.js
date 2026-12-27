@@ -721,7 +721,7 @@ async function startRazorpayPayment() {
   }
 }
 
-// ₹1 me 1 saal + auto-pay
+// ₹1 me 3 mahine + auto-pay
 async function startTrialOffer() {
   if (!currentAuthUser) { await loginWithGoogle(); return; }
   const btn = document.getElementById('offerBtn');
@@ -736,7 +736,7 @@ async function startTrialOffer() {
       key: data.key_id,
       subscription_id: data.subscription_id,
       name: 'Posty Pro',
-      description: '₹1 me 1 saal, phir ₹209 har 3 mahine auto-pay',
+      description: '₹1 me 3 mahine, phir ₹209 har 3 mahine auto-pay',
       prefill: { email: currentAuthUser.email || '', contact: cleanPhone(document.getElementById('payPhoneInput')?.value) || cleanPhone(user.contact) },
       theme: { color: '#e11d48' },
       modal: { ondismiss: () => { restore(); showToast('Payment cancel ho gaya.'); } },
@@ -745,7 +745,7 @@ async function startTrialOffer() {
           await verifyRazorpaySubscription(sb, response);
           await fetchUserSubscription(currentAuthUser.id);
           updateProUI();
-          showToast('🎉 Badhai ho! 1 saal ka Pro active ho gaya!', 7000);
+          showToast('🎉 Badhai ho! 3 mahine ka Pro active ho gaya!', 7000);
         } catch (err) {
           alert('Verify nahi ho paya: ' + err.message + '\nPayment ID: ' + response.razorpay_payment_id);
         }

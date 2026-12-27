@@ -141,7 +141,7 @@ async function verifyPayment(req: Request) {
   return res.ok ? json({ success: true }) : json({ error: res.error }, res.status);
 }
 
-// ---- ₹1 me 1 saal, phir Razorpay plan (₹209 har 3 mahine) auto-pay ----
+// ---- ₹1 me 3 mahine, phir Razorpay plan (₹209 har 3 mahine) auto-pay ----
 const TRIAL = "trial1"; // payments table me plan_id
 const DAY = 86400000;
 
@@ -176,7 +176,7 @@ async function activateTrial(subId: string, paymentId?: string) {
   if (!claimed?.length) return; // pehle hi ho chuka
   try {
     const userId = claimed[0].user_id;
-    await setExpiry(userId, Math.max(Date.now(), await currentExpiry(userId)) + 365 * DAY);
+    await setExpiry(userId, Math.max(Date.now(), await currentExpiry(userId)) + 90 * DAY);
   } catch (e) {
     await sb.from("payments").update({ status: "created" }).eq("payment_request_id", subId);
     throw e;
@@ -190,14 +190,14 @@ async function createSubscription(req: Request) {
   if (!env("RAZORPAY_PLAN_ID")) return json({ error: "RAZORPAY_PLAN_ID secret set nahi hai" }, 500);
   if ((await usedTrial(user.id)).length) return json({ error: "₹1 wala offer ek account par ek hi baar milta hai." }, 400);
 
-  // Pehla ₹209 tab katega jab ₹1 wala saal (aur bacha hua Pro) khatam hoga
-  const startAt = Math.max(Date.now(), await currentExpiry(user.id)) + 365 * DAY;
+  // Pehla ₹209 tab katega jab ₹1 wale 3 mahine (aur bacha hua Pro) khatam hoga
+  const startAt = Math.max(Date.now(), await currentExpiry(user.id)) + 90 * DAY;
   const r = await rzp("/subscriptions", {
     plan_id: env("RAZORPAY_PLAN_ID"),
     total_count: 40,
     start_at: Math.floor(startAt / 1000),
     customer_notify: 1,
-    addons: [{ item: { name: "Posty Pro 1 saal", amount: 100, currency: "INR" } }],
+    addons: [{ item: { name: "Posty Pro 3 mahine", amount: 100, currency: "INR" } }],
     notes: { user_id: user.id },
   });
   const s = await r.json();

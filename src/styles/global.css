@@ -379,7 +379,7 @@ html.dark-mode .ig-head, html.dark-mode .ig .action-bar > div:first-child, html.
 #offerBox .offer-price s { font-size: 18px; opacity: .8; margin-right: 6px; }
 #offerBox .offer-price strong { font-size: 52px; line-height: 1.1; font-weight: 800; }
 #offerBox .offer-title { font-size: 17px; font-weight: 800; }
-#offerBox button { width: 100%; padding: 13px; margin: 10px 0 8px; border-radius: 14px; background: #fff; color: #be123c; font-size: 15px; font-weight: 800; }
+#offerBox button { width: 100%; padding: 13px; margin: 10px 0 8px; border-radius: 14px; background: #fff; color: #be123c; font-size: 24px; font-weight: 800; }
 #offerBox button:disabled { opacity: .7; }
 #offerBox small { display: block; font-size: 11px; line-height: 1.4; }
 #offerBox .offer-cancel { width: auto; padding: 0; margin: 6px 0 0; background: none; color: #fff; font-size: 11px; font-weight: 600; text-decoration: underline; }
