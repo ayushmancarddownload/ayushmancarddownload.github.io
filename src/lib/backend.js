@@ -86,3 +86,6 @@ async function razorpayCall(sb, path, payload) {
 }
 export const createRazorpayOrder = (sb, planId) => razorpayCall(sb, 'create-order', { planId });
 export const verifyRazorpayPayment = (sb, response) => razorpayCall(sb, 'verify-payment', response);
+export const createRazorpaySubscription = (sb) => razorpayCall(sb, 'create-subscription', {});
+export const verifyRazorpaySubscription = (sb, response) => razorpayCall(sb, 'verify-subscription', response);
+export const cancelRazorpaySubscription = (sb) => razorpayCall(sb, 'cancel-subscription', {});

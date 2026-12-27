@@ -44,21 +44,6 @@ Storage.prototype.setItem = function (k, v) {
   rawSet.call(this, k, v);
 };
 
-// ===== Roz dopahar 1:00 se 1:20 (India time) =====
-export function offerState(now = Date.now()) {
-  const day = 864e5, t = (now + 19800000) % day, start = 13 * 36e5, len = 12e5;
-  const active = t >= start && t < start + len;
-  return { active, left: active ? start + len - t : (start - t + day) % day };
-}
-const hms = (ms) => [ms / 36e5, (ms / 6e4) % 60, (ms / 1e3) % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
-setInterval(() => {
-  const box = document.getElementById('offerBox'); if (!box) return;
-  const { active, left } = offerState();
-  box.classList.toggle('on', active);
-  document.getElementById('offerTime').textContent = (active ? 'Offer khatam hoga: ' : 'Offer shuru hoga: ') + hms(left);
-  document.getElementById('offerBtn').disabled = !active;
-}, 1000);
-
 // Pro page par theme ke sample
 window.renderSamples = () => {
   const box = document.getElementById('themeSamples'); if (!box || box.children.length) return;

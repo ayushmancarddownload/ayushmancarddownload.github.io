@@ -17,12 +17,6 @@ const json = (b: unknown, s = 200) =>
 const PLANS: Record<string, { amount: number; days: number; label: string }> = {
   "30days": { amount: 49, days: 30, label: "Posty Pro 30 Days" },
   "90days": { amount: 199, days: 90, label: "Posty Pro 90 Days" },
-  "365days": { amount: 99, days: 365, label: "Posty Pro 1 Year Offer" },
-};
-
-const offerOpen = () => {
-  const t = (Date.now() + 19800000) % 86400000;
-  return t >= 13 * 3600000 && t < 13 * 3600000 + 1200000;
 };
 
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -102,10 +96,6 @@ async function createOrder(req: Request) {
   const { planId } = await req.json().catch(() => ({}));
   const plan = Object.hasOwn(PLANS, planId) ? PLANS[planId] : null;
   if (!plan) return json({ error: "Invalid plan" }, 400);
-  if (planId === "365days") {
-    if (env("OFFER_ENABLED") !== "1") return json({ error: "Saal wala offer jald chalu hoga." }, 400);
-    if (!offerOpen()) return json({ error: "Offer roz dopahar 1:00 se 1:20 baje tak hi milta hai." }, 400);
-  }
   const user = await getUser(req);
   if (!user) return json({ error: "Pehle login karein" }, 401);
 
@@ -151,6 +141,124 @@ async function verifyPayment(req: Request) {
   return res.ok ? json({ success: true }) : json({ error: res.error }, res.status);
 }
 
+// ---- ₹1 me 1 saal, phir Razorpay plan (₹209 har 3 mahine) auto-pay ----
+const TRIAL = "trial1"; // payments table me plan_id
+const DAY = 86400000;
+
+const testBlocked = (email?: string) =>
+  env("RAZORPAY_KEY_ID").startsWith("rzp_test_") && email !== env("RAZORPAY_TEST_EMAIL");
+
+async function currentExpiry(userId: string) {
+  const { data, error } = await db().from("profiles").select("plan_expiry").eq("id", userId).maybeSingle();
+  if (error || !data) throw new Error(error?.message ?? "Profile nahi mili");
+  return data.plan_expiry ? new Date(data.plan_expiry).getTime() : 0;
+}
+
+async function setExpiry(userId: string, ms: number) {
+  const { data, error } = await db().from("profiles")
+    .update({ plan_expiry: new Date(ms).toISOString() }).eq("id", userId).select("id");
+  if (error || !data?.length) throw new Error(error?.message ?? "Profile nahi mili");
+}
+
+async function usedTrial(userId: string) {
+  const { data, error } = await db().from("payments").select("payment_request_id")
+    .eq("user_id", userId).eq("plan_id", TRIAL).eq("status", "paid");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+async function activateTrial(subId: string, paymentId?: string) {
+  const sb = db();
+  const { data: claimed, error } = await sb.from("payments")
+    .update({ status: "paid", ...(paymentId ? { payment_id: paymentId } : {}) })
+    .eq("payment_request_id", subId).eq("plan_id", TRIAL).eq("status", "created").select();
+  if (error) throw new Error(error.message);
+  if (!claimed?.length) return; // pehle hi ho chuka
+  try {
+    const userId = claimed[0].user_id;
+    await setExpiry(userId, Math.max(Date.now(), await currentExpiry(userId)) + 365 * DAY);
+  } catch (e) {
+    await sb.from("payments").update({ status: "created" }).eq("payment_request_id", subId);
+    throw e;
+  }
+}
+
+async function createSubscription(req: Request) {
+  const user = await getUser(req);
+  if (!user) return json({ error: "Pehle login karein" }, 401);
+  if (testBlocked(user.email)) return json({ error: "Razorpay abhi test mode me hai." }, 403);
+  if (!env("RAZORPAY_PLAN_ID")) return json({ error: "RAZORPAY_PLAN_ID secret set nahi hai" }, 500);
+  if ((await usedTrial(user.id)).length) return json({ error: "₹1 wala offer ek account par ek hi baar milta hai." }, 400);
+
+  // Pehla ₹209 tab katega jab ₹1 wala saal (aur bacha hua Pro) khatam hoga
+  const startAt = Math.max(Date.now(), await currentExpiry(user.id)) + 365 * DAY;
+  const r = await rzp("/subscriptions", {
+    plan_id: env("RAZORPAY_PLAN_ID"),
+    total_count: 40,
+    start_at: Math.floor(startAt / 1000),
+    customer_notify: 1,
+    addons: [{ item: { name: "Posty Pro 1 saal", amount: 100, currency: "INR" } }],
+    notes: { user_id: user.id },
+  });
+  const s = await r.json();
+  if (r.status === 401) return json({ error: "Razorpay keys galat hain" }, 401);
+  if (!r.ok || !s.id) {
+    console.error("Razorpay subscription error", r.status, JSON.stringify(s));
+    return json({ error: s?.error?.description ?? "Subscription nahi bana" }, 500);
+  }
+  const { error } = await db().from("payments").insert({ user_id: user.id, plan_id: TRIAL, amount: 1, payment_request_id: s.id });
+  if (error) return json({ error: error.message }, 500);
+  return json({ subscription_id: s.id, key_id: env("RAZORPAY_KEY_ID") });
+}
+
+async function verifySubscription(req: Request) {
+  const { razorpay_subscription_id: id, razorpay_payment_id: p, razorpay_signature: sig } = await req.json().catch(() => ({}));
+  if (!id || !p || !sig) return json({ error: "Missing fields" }, 400);
+  const expected = await hmacHex(`${p}|${id}`, env("RAZORPAY_KEY_SECRET"));
+  if (!safeEqual(expected, String(sig))) return json({ error: "Signature mismatch" }, 400);
+  const r = await rzp(`/payments/${encodeURIComponent(p)}`);
+  const pay = await r.json();
+  if (!r.ok || !["captured", "authorized"].includes(pay.status) || pay.amount < 100) {
+    return json({ error: "Payment abhi poora nahi hua" }, 400);
+  }
+  await activateTrial(String(id), String(p));
+  return json({ success: true });
+}
+
+async function cancelSubscription(req: Request) {
+  const user = await getUser(req);
+  if (!user) return json({ error: "Pehle login karein" }, 401);
+  const rows = await usedTrial(user.id);
+  if (!rows.length) return json({ error: "Aapke account par koi auto-pay nahi hai." }, 400);
+  for (const row of rows) {
+    const path = `/subscriptions/${row.payment_request_id}`;
+    const s = await (await rzp(path)).json();
+    if (["cancelled", "completed", "expired"].includes(s.status)) continue;
+    const r = await rzp(`${path}/cancel`, { cancel_at_cycle_end: 0 });
+    if (!r.ok) return json({ error: "Cancel nahi ho paya, thodi der me dobara try karein." }, 500);
+  }
+  return json({ success: true }); // Pro apni validity tak chalta rahega
+}
+
+// Auto-pay ke events. Dobara aayein tab bhi din double nahi hote.
+async function subscriptionEvent(event: any) {
+  const s = event.payload?.subscription?.entity;
+  if (!s?.id) return;
+  if (event.event === "subscription.authenticated") {
+    // Browser band ho gaya ho: ₹1 kat chuka hai to Pro de dein
+    const r = await rzp(`/invoices?subscription_id=${encodeURIComponent(s.id)}`);
+    const list = await r.json();
+    if (!r.ok) throw new Error("Invoice check fail");
+    if (list.items?.some((i: any) => i.status === "paid")) await activateTrial(s.id);
+    return;
+  }
+  // subscription.charged: ₹209 kata, is cycle ke ant tak Pro (+3 din)
+  const userId = s.notes?.user_id;
+  if (!userId || !s.current_end) return;
+  const until = s.current_end * 1000 + 3 * DAY;
+  if (until > await currentExpiry(userId)) await setExpiry(userId, until);
+}
+
 async function webhook(req: Request) {
   const secret = env("RAZORPAY_WEBHOOK_SECRET");
   if (!secret) return new Response("webhook secret not set", { status: 500 });
@@ -158,6 +266,10 @@ async function webhook(req: Request) {
   const expected = await hmacHex(raw, secret);
   if (!safeEqual(expected, req.headers.get("x-razorpay-signature") ?? "")) return new Response("bad signature", { status: 400 });
   const event = JSON.parse(raw);
+  if (event.event === "subscription.authenticated" || event.event === "subscription.charged") {
+    await subscriptionEvent(event);
+    return new Response("ok");
+  }
   if (event.event !== "payment.captured" && event.event !== "order.paid") return new Response("ignored");
   const p = event.payload?.payment?.entity;
   if (!p?.order_id || !p?.id) return new Response("ignored");
@@ -173,6 +285,9 @@ Deno.serve(async (req) => {
   try {
     if (route === "create-order") return await createOrder(req);
     if (route === "verify-payment") return await verifyPayment(req);
+    if (route === "create-subscription") return await createSubscription(req);
+    if (route === "verify-subscription") return await verifySubscription(req);
+    if (route === "cancel-subscription") return await cancelSubscription(req);
     if (route === "webhook") return await webhook(req);
     return json({ error: "Not found" }, 404);
   } catch (e) {

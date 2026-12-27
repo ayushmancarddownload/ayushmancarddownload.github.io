@@ -9,7 +9,7 @@ window.refreshFeed = () => {
 import { cycleFeedBanner } from './banner.js';
 import './tall.js';
 import { fitTallImage } from './tallfit.js';
-import { createBackendClient, ensureValidSession, getPlanExpiry, createRazorpayOrder, verifyRazorpayPayment, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
+import { createBackendClient, ensureValidSession, getPlanExpiry, createRazorpayOrder, verifyRazorpayPayment, createRazorpaySubscription, verifyRazorpaySubscription, cancelRazorpaySubscription, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
@@ -626,7 +626,6 @@ function selectPlan(planId) {
   if (btnText) btnText.innerText = {
     '30days': 'Instant Buy: 30 Days Pass — ₹49',
     '90days': 'Instant Buy: 90 Days Pass — ₹199',
-    '365days': '1 Saal Offer — ₹99',
   }[planId];
 }
 
@@ -719,6 +718,57 @@ async function startRazorpayPayment() {
     restore();
     if (err.code === 'AUTH') { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} alert(err.message); await loginWithGoogle(); return; }
     alert('Payment start nahi ho paya: ' + err.message);
+  }
+}
+
+// ₹1 me 1 saal + auto-pay
+async function startTrialOffer() {
+  if (!currentAuthUser) { await loginWithGoogle(); return; }
+  const btn = document.getElementById('offerBtn');
+  if (btn.disabled) return;
+  const oldHtml = btn.innerHTML;
+  const restore = () => { btn.innerHTML = oldHtml; btn.disabled = false; };
+  btn.disabled = true;
+  btn.innerHTML = 'Khul raha hai...';
+  try {
+    const [data] = await Promise.all([createRazorpaySubscription(sb), loadRazorpay()]);
+    const rzp = new window.Razorpay({
+      key: data.key_id,
+      subscription_id: data.subscription_id,
+      name: 'Posty Pro',
+      description: '₹1 me 1 saal, phir ₹209 har 3 mahine auto-pay',
+      prefill: { email: currentAuthUser.email || '', contact: cleanPhone(document.getElementById('payPhoneInput')?.value) || cleanPhone(user.contact) },
+      theme: { color: '#e11d48' },
+      modal: { ondismiss: () => { restore(); showToast('Payment cancel ho gaya.'); } },
+      handler: async (response) => {
+        try {
+          await verifyRazorpaySubscription(sb, response);
+          await fetchUserSubscription(currentAuthUser.id);
+          updateProUI();
+          showToast('🎉 Badhai ho! 1 saal ka Pro active ho gaya!', 7000);
+        } catch (err) {
+          alert('Verify nahi ho paya: ' + err.message + '\nPayment ID: ' + response.razorpay_payment_id);
+        }
+        restore();
+      },
+    });
+    rzp.on('payment.failed', (r) => showToast('Payment fail: ' + (r.error?.description || 'dobara try karein')));
+    rzp.open();
+  } catch (err) {
+    restore();
+    if (err.code === 'AUTH') { alert(err.message); await loginWithGoogle(); return; }
+    alert(err.message);
+  }
+}
+
+async function cancelAutoPay() {
+  if (!currentAuthUser) { await loginWithGoogle(); return; }
+  if (!confirm('Auto-pay band karein? Pro apni validity tak chalta rahega.')) return;
+  try {
+    await cancelRazorpaySubscription(sb);
+    alert('Auto-pay band ho gaya. Ab koi paisa nahi katega.');
+  } catch (err) {
+    alert(err.message);
   }
 }
 
@@ -1818,7 +1868,7 @@ Object.assign(window, {
   shareFeedItem, downloadFeedItem, filterCategory, toggleFavorite,
   setTextColor, setPhotoRing, setCardLayout, openQuotePanel, savePosterQuote, removePosterQuote,
   isProUser, requirePro, loginWithGoogle, logoutGoogle, openPricingModal,
-  closePricingModal, selectPlan, startRazorpayPayment, toggleWatermark, shareReferralOnWhatsApp,
+  closePricingModal, selectPlan, startRazorpayPayment, startTrialOffer, cancelAutoPay, toggleWatermark, shareReferralOnWhatsApp,
   triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
   selectCustomFont, cycleFeedStyle, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
 });
