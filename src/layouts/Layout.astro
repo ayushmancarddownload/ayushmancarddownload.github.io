@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import PricingModal from '../components/PricingModal.astro';
 import { getLocalFonts } from '../lib/assets.js';
 const localFonts = getLocalFonts();
 const fontFaceCss = localFonts
@@ -28,10 +29,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   <link rel="manifest" href={`${baseUrl}manifest.json`} />
 
   <script is:inline>
-    // Install prompt jaldi aata hai, isliye yahin pakad lete hain
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
-    // Bhaari libraries sirf zarurat par (ya page khulne ke baad) load hoti hain
     (function () {
       var base = 'https://cdnjs.cloudflare.com/ajax/libs/';
       var libs = { html2canvas: 'html2canvas/1.4.1/html2canvas.min.js', cropper: 'cropperjs/1.5.13/cropper.min.js' };
@@ -55,29 +54,52 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
     })();
   </script>
 
-  <!-- Speed: in sites se pehle hi connection bana lo -->
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://postbnao.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 
-  <!-- Icons / fonts: page ko rokte nahi (async) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" media="print" onload="this.media='all'" />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Playfair+Display:wght@700&family=Meow+Script&family=Pacifico&family=Quicksand:wght@400;700&family=Montserrat:wght@700&family=Courgette&family=Baloo+2:wght@700&family=Kalam:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 
-  <!-- Bhaari scripts defer: pehle page dikhega, phir ye load honge -->
   <script is:inline defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
-
-  <!-- Official Razorpay Standard Checkout SDK -->
   <script is:inline src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
-  <!-- Apne fonts (public/fonts/ folder se apne aap) -->
   {fontFaceCss && <style is:inline set:html={fontFaceCss}></style>}
-
 </head>
 <body class="text-gray-800">
   <slot />
-<script>import '../scripts/limits.js';</script>
+
+  <!-- Universal Pro Pass Modal (Har page par accessible) -->
+  <PricingModal />
+
+  <script is:inline define:vars={{ baseUrl }}>
+    // Universal Fail-Safe Modal Opener (kisi bhi page par click karne par 100% chalega)
+    window.openPricingModal = function() {
+      const modal = document.getElementById('pricingModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+        modal.style.zIndex = '9999';
+        if (typeof window.__refreshPricingData === 'function') {
+          window.__refreshPricingData();
+        }
+      } else {
+        window.location.href = `${baseUrl}?openPricing=true`;
+      }
+    };
+
+    window.closePricingModal = function() {
+      const modal = document.getElementById('pricingModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+      }
+      if (location.hash === '#pro') history.replaceState(null, '', location.pathname);
+    };
+  </script>
+
+  <script>import '../scripts/limits.js';</script>
 </body>
 </html>
