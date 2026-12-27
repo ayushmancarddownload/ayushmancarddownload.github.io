@@ -9,18 +9,13 @@ window.refreshFeed = () => {
 import { cycleFeedBanner } from './banner.js';
 import './tall.js';
 import { fitTallImage } from './tallfit.js';
-import { createBackendClient, ensureValidSession, getPlanExpiry, readAuthRedirectError } from '../lib/backend.js';
+import { createBackendClient, ensureValidSession, getPlanExpiry, startPaymentRequest, createRazorpayOrder, verifyRazorpayPayment, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
+import { RAZORPAY_ENABLED } from '../config.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
-const FREE_LAUNCH_MODE = false;
+// === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
 
-function onReady(fn) {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', fn);
-  } else {
-    fn();
-  }
-}
+const FREE_LAUNCH_MODE = false;
 
 function captureReferralParam() {
   try {
@@ -73,8 +68,8 @@ function recordDailyVisitStreak() {
       }
     });
 
-    if (Array.isArray(data.history) && data.history.length > 120) {
-      data.history = data.history.slice(-120);
+    if (Array.isArray(data.history) && data.history.length > 60) {
+      data.history = data.history.slice(-60);
     }
 
     localStorage.setItem('postyStreak', JSON.stringify(data));
@@ -85,6 +80,7 @@ let sb = null;
 let currentAuthUser = null;
 let userSubscription = { plan: 'free', proUntil: 0 };
 let lastSubRefresh = 0;
+let selectedPlanId = '90days';
 let hideWatermark = false;
 
 let cropper;
@@ -140,13 +136,13 @@ const SWIPE_STYLE_PRESETS = [
 
 const profileShapes = ['rounded-full', 'rounded-none', 'rounded-2xl'];
 const filters = ['', 'grayscale(100%)', 'sepia(80%)', 'contrast(150%)', 'hue-rotate(45deg)'];
+const fonts = ['font-poppins', 'font-playfair', 'font-meow-script', 'font-pacifico', 'font-quicksand'];
 
 function initSupabaseAuth() {
   const authErr = readAuthRedirectError();
   if (authErr) setTimeout(() => alert('Login nahi ho paya: ' + authErr + '\n\nDobara try karein. Phir bhi na ho to ye message support ko bhejein.'), 300);
   sb = createBackendClient();
   if (!sb) return;
-  if (!window.__postySb) window.__postySb = sb;
 
   let lastHandledUid = null;
   sb.auth.onAuthStateChange((event, session) => {
@@ -219,7 +215,7 @@ function safeRun(fn) {
   }
 }
 
-onReady(() => {
+document.addEventListener('DOMContentLoaded', () => {
   safeRun(recordDailyVisitStreak);
   safeRun(setupPWA);
   safeRun(checkInstamojoReturn);
@@ -247,8 +243,6 @@ onReady(() => {
   safeRun(() => { user = normalizeUser(user); });
   safeRun(startApp);
   safeRun(initSwipeGestureDetection);
-  safeRun(initScrollHeaderToggle);
-  safeRun(handleInitialUrlParams);
 
   safeRun(() => {
     document.getElementById('profilePicInput')?.addEventListener('change', handleFileSelect);
@@ -263,47 +257,6 @@ onReady(() => {
     safeRun(loadFeed);
   });
 });
-
-function initScrollHeaderToggle() {
-  const mainEl = document.getElementById('mainContent');
-  if (!mainEl) return;
-  let lastY = 0;
-  let ticking = false;
-
-  mainEl.addEventListener('scroll', () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      const y = mainEl.scrollTop;
-      const diff = y - lastY;
-      const atBottom = y + mainEl.clientHeight >= mainEl.scrollHeight - 15;
-
-      if (y <= 35) {
-        document.body.classList.remove('header-hidden');
-        lastY = y;
-      } else if (diff > 10 && y > 60) {
-        document.body.classList.add('header-hidden');
-        lastY = y;
-      } else if (diff < -10 && !atBottom) {
-        document.body.classList.remove('header-hidden');
-        lastY = y;
-      }
-      ticking = false;
-    });
-  }, { passive: true });
-}
-
-function handleInitialUrlParams() {
-  const params = new URLSearchParams(window.location.search);
-  const cat = params.get('cat');
-  const wantPricing = params.get('openPricing') === 'true';
-  if (!cat && !wantPricing) return;
-  setTimeout(() => {
-    if (cat) filterCategory(cat);
-    if (wantPricing) window.openPricingModal?.();
-    window.history.replaceState({}, document.title, window.location.pathname);
-  }, 350);
-}
 
 function normalizeUser(u) {
   const s = (u && u.socials) || {};
@@ -474,6 +427,56 @@ async function claimPendingReferral(myUid) {
   }
 }
 
+async function fetchReferralCount(myUid) {
+  if (!sb || !myUid) return;
+  try {
+    const { count, error } = await sb
+      .from('referrals')
+      .select('*', { count: 'exact', head: true })
+      .eq('referrer_id', myUid);
+
+    if (error) return;
+
+    const total = count || 0;
+    const textEl = document.getElementById('refCountText');
+    const barEl = document.getElementById('refProgressBar');
+    const statusMsg = document.getElementById('refStatusMsg');
+
+    if (textEl) textEl.innerText = `${Math.min(total, 10)} / 10`;
+    if (barEl) barEl.style.width = `${Math.min(100, (total / 10) * 100)}%`;
+
+    const m1 = document.getElementById('milestone-box-1');
+    const mb1 = document.getElementById('milestone-badge-1');
+    if (total >= 2) {
+      m1?.classList.add('bg-emerald-100', 'border-emerald-500');
+      if (mb1) { mb1.innerText = '✅ UNLOCKED'; mb1.className = 'text-[8px] font-bold text-emerald-700 block mt-0.5'; }
+    }
+
+    const m2 = document.getElementById('milestone-box-2');
+    const mb2 = document.getElementById('milestone-badge-2');
+    if (total >= 5) {
+      m2?.classList.add('bg-teal-100', 'border-teal-500');
+      if (mb2) { mb2.innerText = '✅ UNLOCKED'; mb2.className = 'text-[8px] font-bold text-teal-700 block mt-0.5'; }
+    }
+
+    const m3 = document.getElementById('milestone-box-3');
+    const mb3 = document.getElementById('milestone-badge-3');
+    if (total >= 10) {
+      m3?.classList.add('bg-amber-100', 'border-amber-500');
+      if (mb3) { mb3.innerText = '✅ UNLOCKED'; mb3.className = 'text-[8px] font-bold text-amber-700 block mt-0.5'; }
+    }
+
+    if (statusMsg) {
+      if (total < 2) statusMsg.innerText = `Sirf ${2 - total} dost aur invite karein -> 7 Din Pro Free!`;
+      else if (total < 5) statusMsg.innerText = `Sirf ${5 - total} dost aur invite karein -> 30 Din Pro Free!`;
+      else if (total < 10) statusMsg.innerText = `Sirf ${10 - total} dost aur invite karein -> 90 Din Pro Free!`;
+      else statusMsg.innerText = `🎉 Mubarak ho! Saare 3 Free Pro Milestones Unlock Ho Gaye!`;
+    }
+  } catch (err) {
+    console.error('Fetch referral count error:', err);
+  }
+}
+
 async function shareReferralOnWhatsApp() {
   if (!currentAuthUser) {
     await loginWithGoogle();
@@ -515,13 +518,13 @@ function requirePro(callback) {
   if (isProUser()) {
     callback();
   } else {
-    window.openPricingModal?.();
+    openPricingModal();
   }
 }
 
 async function loginWithGoogle() {
   if (!sb) {
-    alert("Supabase client initialize nahi hua!");
+    alert("Pehle app.js me apna SUPABASE_URL aur SUPABASE_ANON_KEY daalein!");
     return;
   }
   const baseUrl = import.meta.env.BASE_URL.endsWith('/')
@@ -597,37 +600,44 @@ function updateProUI() {
   }
 }
 
-// PricingModal.astro ke saath sync hooks
-window.__refreshPricingUI = () => {
+function openPricingModal() {
+  window.renderSamples?.();
+  if (location.hash !== '#pro') history.pushState(null, '', '#pro');
   updateAuthUI();
   updateProUI();
   refreshSubscription(true);
-};
+  document.getElementById('pricingModal')?.classList.remove('hidden');
+}
 
-window.__onProActivated = async () => {
-  if (currentAuthUser) {
-    await fetchUserSubscription(currentAuthUser.id);
-    updateProUI();
-  }
-  showToast('🎉 Badhai ho! Aapka Posty Pro Pass active ho gaya!', 7000);
-};
+window.addEventListener('popstate', () => document.getElementById('pricingModal')?.classList.add('hidden'));
+function closePricingModal() {
+  if (location.hash === '#pro') history.replaceState(null, '', location.pathname);
+  document.getElementById('pricingModal')?.classList.add('hidden');
+}
 
-window.addEventListener('popstate', () => {
-  const pm = document.getElementById('pricingModal');
-  if (pm) {
-    pm.classList.add('hidden');
-    pm.style.display = 'none';
-  }
-  const modal = document.getElementById('modal');
-  if (modal && !modal.classList.contains('hidden')) hideModalUI();
-});
+function selectPlan(planId) {
+  selectedPlanId = planId;
+  const c30 = document.getElementById('plan-card-30days');
+  const c90 = document.getElementById('plan-card-90days');
+  const btnText = document.getElementById('payBtnText');
+  const on = "cursor-pointer rounded-2xl p-3 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md";
+  const off = "cursor-pointer rounded-2xl p-3 border-2 border-gray-200 bg-gray-50/50 transition relative";
+
+  if (c30) c30.className = planId === '30days' ? on : off;
+  if (c90) c90.className = planId === '90days' ? on : off;
+  if (btnText) btnText.innerText = {
+    '30days': 'Instant Buy: 30 Days Pass — ₹49',
+    '90days': 'Instant Buy: 90 Days Pass — ₹199',
+    '365days': '1 Saal Offer — ₹99',
+  }[planId];
+}
 
 function showToast(msg, ms = 4500) {
   let t = document.getElementById('postyToast');
   if (!t) {
     t = document.createElement('div');
     t.id = 'postyToast';
-    t.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 z-[1000] bg-emerald-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center transition-opacity duration-300';
+    t.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 z-[600] bg-emerald-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center transition-opacity duration-300';
     document.body.appendChild(t);
   }
   t.textContent = msg;
@@ -636,7 +646,128 @@ function showToast(msg, ms = 4500) {
   t._h = setTimeout(() => { t.style.opacity = '0'; }, ms);
 }
 
-// Instamojo se return hone par Pro verify aur activate message
+function cleanPhone(v) {
+  const d = String(v || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+  if (!/^[6-9]\d{9}$/.test(d)) return '';
+  if (d === '9876543210') return '';
+  return d;
+}
+
+function askForPayPhone(showError) {
+  const wrap = document.getElementById('payPhoneWrap');
+  const err = document.getElementById('payPhoneError');
+  wrap?.classList.remove('hidden');
+  err?.classList.toggle('hidden', !showError);
+  document.getElementById('payPhoneInput')?.focus();
+}
+
+let resetPayButton = null;
+window.addEventListener('pageshow', () => resetPayButton?.());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resetPayButton?.(); });
+window.addEventListener('focus', () => resetPayButton?.());
+
+async function startInstamojoPayment() {
+  if (!currentAuthUser) {
+    await loginWithGoogle();
+    return;
+  }
+
+  const typed = document.getElementById('payPhoneInput')?.value || '';
+  const phoneWrapOpen = !document.getElementById('payPhoneWrap')?.classList.contains('hidden');
+  let phone = cleanPhone(typed);
+  if (phoneWrapOpen && typed && !phone) { askForPayPhone(true); return; }
+  if (!phone) phone = cleanPhone(user.contact) || cleanPhone(currentAuthUser.user_metadata?.custom_contact);
+  if (!phone) { askForPayPhone(false); return; }
+
+  const btn = document.getElementById('payNowBtn');
+  if (btn.disabled) return;
+  const oldBtnHtml = btn.innerHTML;
+  const restore = () => { btn.innerHTML = oldBtnHtml; btn.disabled = false; selectPlan(selectedPlanId); resetPayButton = null; };
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Instamojo...';
+
+  try {
+    const data = await startPaymentRequest(sb, { planId: selectedPlanId, phone });
+    if (!cleanPhone(user.contact)) {
+      user.contact = phone;
+      localStorage.setItem('aestheticUser', JSON.stringify(user));
+      sb.auth.updateUser({ data: { custom_contact: phone } }).catch(() => {});
+    }
+    resetPayButton = restore;
+    window.location.href = data.paymentUrl;
+    setTimeout(() => resetPayButton?.(), 10000);
+  } catch (err) {
+    restore();
+    if (err.code === 'PHONE_REQUIRED' || /PHONE_REQUIRED/.test(err.message)) { askForPayPhone(true); return; }
+    if (err.code === 'AUTH') { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} alert(err.message); await loginWithGoogle(); return; }
+    alert('Payment start nahi ho paya: ' + err.message);
+  }
+}
+
+// ---- Razorpay ----
+let razorpayScript = null;
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  return razorpayScript || (razorpayScript = new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = ok;
+    s.onerror = () => { razorpayScript = null; s.remove(); fail(new Error('Razorpay load nahi hua, internet check karein.')); };
+    document.head.appendChild(s);
+  }));
+}
+
+async function startRazorpayPayment() {
+  if (!currentAuthUser) { await loginWithGoogle(); return; }
+  const btn = document.getElementById('rzpBtn');
+  if (btn.disabled) return;
+  const oldHtml = btn.innerHTML;
+  const restore = () => { btn.innerHTML = oldHtml; btn.disabled = false; };
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Razorpay...';
+
+  try {
+    const [order] = await Promise.all([createRazorpayOrder(sb, selectedPlanId), loadRazorpay()]);
+    const typed = cleanPhone(document.getElementById('payPhoneInput')?.value) || cleanPhone(user.contact);
+    const meta = currentAuthUser.user_metadata || {};
+    const rzp = new window.Razorpay({
+      key: order.key_id,
+      order_id: order.order_id,
+      amount: order.amount,
+      currency: order.currency,
+      name: 'Posty Pro',
+      description: order.description,
+      prefill: { name: meta.full_name || meta.name || '', email: currentAuthUser.email || '', contact: typed },
+      theme: { color: '#f97316' },
+      modal: { ondismiss: () => { restore(); showToast('Payment cancel ho gaya.'); } },
+      handler: async (response) => {
+        showToast('Payment check ho raha hai...', 8000);
+        try {
+          await verifyRazorpayPayment(sb, response);
+          await fetchUserSubscription(currentAuthUser.id);
+          updateProUI();
+          showToast('🎉 Badhai ho! Aapka Posty Pro Pass active ho gaya!', 7000);
+        } catch (err) {
+          alert('Payment verify nahi ho paya: ' + err.message + '\nPaisa kata ho to thodi der me page refresh karein. Payment ID: ' + response.razorpay_payment_id);
+        }
+        restore();
+      },
+    });
+    rzp.on('payment.failed', (r) => showToast('Payment fail: ' + (r.error?.description || 'dobara try karein')));
+    rzp.open();
+  } catch (err) {
+    restore();
+    if (err.code === 'AUTH') { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} alert(err.message); await loginWithGoogle(); return; }
+    alert('Payment start nahi ho paya: ' + err.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (RAZORPAY_ENABLED || new URLSearchParams(location.search).has('rzp')) {
+    document.getElementById('rzpBtn')?.classList.remove('hidden');
+  }
+});
+
 async function checkInstamojoReturn() {
   const params = new URLSearchParams(window.location.search);
   const status = params.get('payment_status');
@@ -733,6 +864,11 @@ function checkDisplayMode() {
     banner.classList.add('flex');
   }
 }
+
+window.addEventListener('popstate', () => {
+  const modal = document.getElementById('modal');
+  if (modal && !modal.classList.contains('hidden')) hideModalUI();
+});
 
 function hideModalUI() {
   document.getElementById('modal')?.classList.add('hidden');
@@ -1054,55 +1190,6 @@ function toggleFavorite(url, btn) {
   if (activeCategory === 'Favorites') loadFeed();
 }
 
-// ===== 3 Mahine (90 Din) Seen Expiry System =====
-const SEEN_EXPIRY_KEY = 'postySeen3Months';
-const THREE_MONTHS_MS = 90 * 24 * 60 * 60 * 1000;
-
-function getActiveSeenMap() {
-  const now = Date.now();
-  let map = {};
-  try {
-    map = JSON.parse(localStorage.getItem(SEEN_EXPIRY_KEY) || '{}');
-  } catch (e) {
-    map = {};
-  }
-
-  let expiredFound = false;
-  const activeMap = {};
-
-  for (const [url, seenTime] of Object.entries(map)) {
-    if (now - Number(seenTime) < THREE_MONTHS_MS) {
-      activeMap[url] = Number(seenTime);
-    } else {
-      expiredFound = true;
-    }
-  }
-
-  if (expiredFound) {
-    try {
-      localStorage.setItem(SEEN_EXPIRY_KEY, JSON.stringify(activeMap));
-    } catch (e) {}
-  }
-
-  return activeMap;
-}
-
-function markUrlsSeenWithExpiry(urls) {
-  try {
-    const now = Date.now();
-    const map = getActiveSeenMap();
-    urls.forEach((u) => {
-      map[u] = now;
-    });
-    localStorage.setItem(SEEN_EXPIRY_KEY, JSON.stringify(map));
-  } catch (e) {}
-}
-
-window.resetSeenHistory = () => {
-  localStorage.removeItem(SEEN_EXPIRY_KEY);
-  loadFeed();
-};
-
 let feedObserver = null;
 function loadFeed() {
   const gallery = document.getElementById('gallery');
@@ -1126,23 +1213,39 @@ function loadFeed() {
     return;
   }
 
-  // 3 Mahine ke andar dekhi hui images filter out karein
-  const seenMap = getActiveSeenMap();
-  let unseenPosters = filtered;
-
-  if (activeCategory !== 'Favorites') {
-    unseenPosters = filtered.filter(p => !seenMap[p.url]);
-
-    if (unseenPosters.length === 0) {
-      unseenPosters = [...filtered].sort((a, b) => (seenMap[a.url] || 0) - (seenMap[b.url] || 0));
-    }
-  }
-
-  // Fisher-Yates Random Shuffle
-  const displayList = [...unseenPosters];
+  // Asli Fisher-Yates Shuffle (Images aur Videos dono ke liye)
+  const displayList = [...filtered];
   for (let i = displayList.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [displayList[i], displayList[j]] = [displayList[j], displayList[i]];
+  }
+
+  // Smart Repeat-Avoid: dekhe hue images & videos refresh par neeche, naye hamesha upar!
+  let seenSet = new Set();
+  const seenKey = 'postySeen_' + activeCategory;
+  const topKey = 'postyLastTop_' + activeCategory;
+
+  if (activeCategory !== 'Favorites' && displayList.length > 1) {
+    try {
+      const prevSeen = JSON.parse(localStorage.getItem(seenKey) || '[]');
+      const prevTop = JSON.parse(localStorage.getItem(topKey) || '[]');
+      let fresh = displayList.filter((p) => !prevSeen.includes(p.url) && !prevTop.includes(p.url));
+      let old = displayList.filter((p) => prevSeen.includes(p.url) || prevTop.includes(p.url));
+
+      if (fresh.length === 0) {
+        seenSet = new Set();
+        fresh = displayList.filter((p) => !prevTop.includes(p.url));
+        old = displayList.filter((p) => prevTop.includes(p.url));
+      } else {
+        seenSet = new Set(prevSeen);
+      }
+
+      if (fresh.length > 0) {
+        displayList.splice(0, displayList.length, ...fresh, ...old);
+      }
+      const markTopCount = Math.min(5, Math.max(1, Math.floor(displayList.length / 2)));
+      localStorage.setItem(topKey, JSON.stringify(displayList.slice(0, markTopCount).map((p) => p.url)));
+    } catch (e) {}
   }
 
   gallery.innerHTML = '';
@@ -1158,12 +1261,9 @@ function loadFeed() {
   const renderMore = () => {
     const end = Math.min(rendered + BATCH, displayList.length);
     const frag = document.createDocumentFragment();
-    const batchUrls = [];
-
     for (let index = rendered; index < end; index++) {
       const item = displayList[index];
-      batchUrls.push(item.url);
-
+      if (activeCategory !== 'Favorites') seenSet.add(item.url);
       const div = document.createElement('div');
       div.className = 'gallery-item';
       div.id = `feed-item-${index}`;
@@ -1171,25 +1271,22 @@ function loadFeed() {
       fitTallImage(div);
       frag.appendChild(div);
     }
-
-    if (activeCategory !== 'Favorites' && batchUrls.length > 0) {
-      markUrlsSeenWithExpiry(batchUrls);
+    if (activeCategory !== 'Favorites' && displayList.length > 1) {
+      try {
+        localStorage.setItem(seenKey, JSON.stringify([...seenSet].slice(-150)));
+      } catch (e) {}
     }
-
     gallery.insertBefore(frag, sentinel);
     rendered = end;
     if (rendered >= displayList.length) { feedObserver?.disconnect(); sentinel.remove(); }
   };
-
   renderMore();
   if (rendered < displayList.length && 'IntersectionObserver' in window) {
     feedObserver = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) renderMore();
     }, { rootMargin: '1400px 0px' });
     feedObserver.observe(sentinel);
-  } else {
-    while (rendered < displayList.length) renderMore();
-  }
+  } else { while (rendered < displayList.length) renderMore(); }
 
   document.getElementById('loadingGallery')?.classList.add('hidden');
 }
@@ -1236,6 +1333,7 @@ function getPosterHTML(url, category, index) {
           <img src="${escapeAttr(url)}" ${index < 2 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="this.parentElement.classList.remove('img-pending','img-failed'); window.fitTall && fitTall(this)" onerror="if(window.imgFallback(this))return;if(!this.dataset.r||this.dataset.r<3){this.dataset.r=(+this.dataset.r||0)+1;var u=this.src.split('#')[0];setTimeout(()=>{this.src=u+(u.includes('?')?'&':'?')+'r='+this.dataset.r},1500*this.dataset.r)}else{this.parentElement.classList.add('img-failed')}" class="main-img w-full block" alt="${escapeAttr(category)}" crossorigin="anonymous">
           <button title="Pichhla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'prev')" class="capture-hide style-arrow left-2"><i class="fas fa-chevron-left"></i></button>
           <button title="Agla style" onclick="event.stopPropagation(); cycleFeedStyle(this.closest('.poster-capture-area'), 'next')" class="capture-hide style-arrow right-2"><i class="fas fa-chevron-right"></i></button>
+
         </div>
 
         <div class="poster-overlay-container ${defaultPreset.theme}" style="background: linear-gradient(to top, rgba(0,0,0,${FEED_OPACITY_BOTTOM}), rgba(0,0,0,${FEED_OPACITY_TOP})), url('${defaultPreset.bg}');">
@@ -1789,7 +1887,6 @@ function saveProfileText() {
 
 function showDownloadOptions() { togglePanel('qualityPopup'); }
 
-// Global window exports (PricingModal ke buttons ko overwrite nahi karega)
 Object.assign(window, {
   initManualCrop, saveUserSetup, closeModal, togglePanel,
   selectFont, setTheme, updateProfileSize, updateCardOpacity, editProfileText,
@@ -1798,8 +1895,50 @@ Object.assign(window, {
   applyFilter, changeProfileBackground, downloadPoster, openEditor,
   shareFeedItem, downloadFeedItem, filterCategory, toggleFavorite,
   setTextColor, setPhotoRing, setCardLayout, openQuotePanel, savePosterQuote, removePosterQuote,
-  isProUser, requirePro, loginWithGoogle, logoutGoogle,
-  toggleWatermark, shareReferralOnWhatsApp,
+  isProUser, requirePro, loginWithGoogle, logoutGoogle, openPricingModal,
+  closePricingModal, selectPlan, startInstamojoPayment, startRazorpayPayment, toggleWatermark, shareReferralOnWhatsApp,
   triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
   selectCustomFont, cycleFeedStyle, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const cat = params.get('cat');
+  const wantPricing = params.get('openPricing') === 'true';
+  if (!cat && !wantPricing) return;
+  setTimeout(() => {
+    if (cat) filterCategory(cat);
+    if (wantPricing) openPricingModal();
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }, 350);
+});
+
+// Niche scroll karne par header hide, upar scroll karne par show
+document.addEventListener('DOMContentLoaded', () => {
+  const mainEl = document.getElementById('mainContent');
+  if (!mainEl) return;
+  let lastY = 0;
+  let ticking = false;
+
+  mainEl.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const y = mainEl.scrollTop;
+      const diff = y - lastY;
+      const atBottom = y + mainEl.clientHeight >= mainEl.scrollHeight - 15;
+
+      if (y <= 35) {
+        document.body.classList.remove('header-hidden');
+        lastY = y;
+      } else if (diff > 10 && y > 60) {
+        document.body.classList.add('header-hidden');
+        lastY = y;
+      } else if (diff < -10 && !atBottom) {
+        document.body.classList.remove('header-hidden');
+        lastY = y;
+      }
+      ticking = false;
+    });
+  }, { passive: true });
 });

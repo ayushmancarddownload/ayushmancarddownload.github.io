@@ -48,7 +48,7 @@
 
       <!-- Plans -->
       <div id="offerBox"><b>🔥 Daily Offer: 1 Saal Pro</b><p><s>₹1999</s> <strong>₹99</strong></p><p id="offerTime"></p>
-        <button id="offerBtn" type="button" disabled onclick="selectPlan('365days'); startRazorpayPayment()">Offer Claim Karein</button><small>Roz dopahar 1:00 se 1:20 baje tak</small></div>
+        <button id="offerBtn" type="button" disabled onclick="selectPlan('365days'); startInstamojoPayment()">Offer Claim Karein</button><small>Roz dopahar 1:00 se 1:20 baje tak</small></div>
       <div class="grid grid-cols-2 gap-2.5">
         <div id="plan-card-30days" onclick="selectPlan('30days')" class="cursor-pointer rounded-2xl p-3 border-2 border-gray-200 bg-gray-50/50 transition relative">
           <span class="text-[10px] font-bold uppercase text-gray-500">Monthly</span>
@@ -80,7 +80,7 @@
         <div class="flex items-start gap-1.5"><i class="fas fa-check-circle text-emerald-500 mt-0.5"></i> Custom Photo Maker</div>
       </div>
 
-      <!-- Mobile number -->
+      <!-- Mobile number (Instamojo ke liye zaroori) — hamesha dikhta hai -->
       <div id="payPhoneWrap">
         <label for="payPhoneInput" class="block text-[11px] font-bold text-gray-700 mb-1">📱 Mobile Number <span class="font-normal text-gray-400">(payment receipt ke liye)</span></label>
         <div class="flex items-center bg-white border-2 border-amber-400 rounded-xl overflow-hidden">
@@ -92,12 +92,13 @@
         <p id="payPhoneError" class="hidden text-[11px] text-rose-600 font-semibold mt-1">Sahi 10 digit mobile number daalein (6, 7, 8 ya 9 se shuru).</p>
       </div>
 
-      <button id="payNowBtn" onclick="startRazorpayPayment()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-orange-200 active:scale-95 transition flex items-center justify-center gap-2">
+      <button id="payNowBtn" onclick="startInstamojoPayment()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-orange-200 active:scale-95 transition flex items-center justify-center gap-2">
         <i class="fas fa-bolt"></i> <span id="payBtnText">Instant Buy: 90 Days Pass — ₹199</span>
       </button>
+      <button id="rzpBtn" type="button" onclick="startRazorpayPayment()" class="hidden w-full py-3 rounded-2xl bg-blue-600 text-white font-bold text-sm active:scale-95 transition">Razorpay se Pay Karein (UPI / Card)</button>
       <ul class="pro-benefits"><li>✅ Saare themes, styles aur card layouts</li><li>✅ Naam aur photo jitni baar chaho badlo</li><li>✅ Bina watermark HD poster</li><li>✅ Apni photo par poster aur quotes</li></ul>
       <b>Pro themes ke sample</b><div id="themeSamples"></div>
-      <p class="text-[10px] text-center text-gray-400 leading-snug">Secure UPI / PhonePe / GPay / Cards / NetBanking via Razorpay • Instant Activation</p>
+      <p class="text-[10px] text-center text-gray-400 leading-snug">Secure UPI / PhonePe / GPay / Cards • One-time payment, no auto-renewal</p>
     </div>
   </div>
 </div>

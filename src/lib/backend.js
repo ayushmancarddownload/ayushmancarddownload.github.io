@@ -93,3 +93,24 @@ export async function startPaymentRequest(sb, { planId, phone }) {
   if (res.status === 404) throw Object.assign(new Error('Payment function Supabase me deploy nahi hai (404).'), { code: 'SERVER' });
   throw Object.assign(new Error(msg || `Payment server error (${res.status})`), { code: 'SERVER' });
 }
+
+// ---- Razorpay ----
+async function razorpayCall(sb, path, payload) {
+  const token = await freshToken(sb);
+  if (!token) throw Object.assign(new Error('Login expire ho gaya, dobara login karein.'), { code: 'AUTH' });
+  let res;
+  try {
+    res = await fetch(`${FUNCTIONS_URL}/razorpay/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw Object.assign(new Error('Server tak request nahi pahunchi. Internet check karein.'), { code: 'NETWORK' });
+  }
+  const json = await res.json().catch(() => null);
+  if (res.ok && json) return json;
+  throw Object.assign(new Error(json?.error || json?.message || `Payment server error (${res.status})`), { code: res.status === 401 ? 'AUTH' : 'SERVER' });
+}
+export const createRazorpayOrder = (sb, planId) => razorpayCall(sb, 'create-order', { planId });
+export const verifyRazorpayPayment = (sb, response) => razorpayCall(sb, 'verify-payment', response);
