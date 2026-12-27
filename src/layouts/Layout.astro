@@ -69,6 +69,9 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   <!-- Bhaari scripts defer: pehle page dikhega, phir ye load honge -->
   <script is:inline defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 
+  <!-- Official Razorpay Standard Checkout SDK -->
+  <script is:inline src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
   <!-- Apne fonts (public/fonts/ folder se apne aap) -->
   {fontFaceCss && <style is:inline set:html={fontFaceCss}></style>}
 
