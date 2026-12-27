@@ -1,4 +1,4 @@
-// Razorpay ka poora backend ek hi function me (Instamojo wale functions ko ye nahi chhoota).
+// Razorpay ka poora backend ek hi function me.
 //   POST /functions/v1/razorpay/create-order    -> order banata hai
 //   POST /functions/v1/razorpay/verify-payment  -> signature jaanch kar Pro activate
 //   POST /functions/v1/razorpay/webhook         -> browser band ho jaye tab bhi Pro mile
@@ -13,7 +13,7 @@ const cors = {
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
-// Price sirf server par (rupaye me). create-instamojo-payment wale PLANS se same rakhein.
+// Price sirf server par (rupaye me).
 const PLANS: Record<string, { amount: number; days: number; label: string }> = {
   "30days": { amount: 49, days: 30, label: "Posty Pro 30 Days" },
   "90days": { amount: 199, days: 90, label: "Posty Pro 90 Days" },

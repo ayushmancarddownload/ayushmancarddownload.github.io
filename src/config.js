@@ -33,7 +33,3 @@ export const LAST_UPDATED = '19 December 2026';
 // Cloudflare Worker ka URL (cloudflare/worker.js deploy karne par milta hai), jaise 'https://hls-proxy.aapka-naam.workers.dev'
 // Sirf tab use hota hai jab video link seedha na chale. Khali ('') = proxy band.
 export const HLS_PROXY_URL = '';
-
-// ===== Razorpay =====
-// false = button chhupa rahega (test ke liye URL me ?rzp=1 lagayein). Live keys lagane ke baad true karein.
-export const RAZORPAY_ENABLED = false;

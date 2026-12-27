@@ -5,9 +5,9 @@
 -> Users ko delete NAHI karna, logout karwane ki zarurat nahi.
 
 ## Kab Supabase me kuch karna hai
-- Sirf tab jab `supabase/*.sql` ya Edge Function (create-instamojo-payment) badli ho.
+- Sirf tab jab `supabase/*.sql` ya Edge Function (razorpay) badli ho.
 - SQL: Supabase -> SQL Editor me chalayein. Naya column hamesha DEFAULT ke saath jodein.
-- Function: `supabase functions deploy create-instamojo-payment`
+- Function: `supabase functions deploy razorpay --no-verify-jwt`
 
 ## Rules (taaki purane users na tootein)
 1. Login / Pro status / payment ka code sirf `src/lib/backend.js` me hai. UI se seedha `sb.auth` ya `functions.invoke` na likhein.
@@ -18,5 +18,5 @@
 ## Update ke baad login / payment toote to
 1. Login fail par ab site khud error dikhati hai (jaise "Database error granting user"). Wo line note karein.
 2. `supabase/CHECK_DB.sql` ke 4 queries chalakar result dekhein.
-3. Supabase -> Edge Functions -> create-instamojo-payment -> Logs, aur Authentication -> Logs dekhein.
+3. Supabase -> Edge Functions -> razorpay -> Logs, aur Authentication -> Logs dekhein.
 4. User ko kabhi delete na karein.

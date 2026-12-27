@@ -6,7 +6,6 @@
 export const SUPABASE_URL = 'https://kdctpbmwqfmfrmtfvzqq.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_h1jrG1-_bvFzh5gAO1BLYw_X7FZl9c6';
 export const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
-const PAYMENT_FUNCTION = 'create-instamojo-payment';
 
 export function createBackendClient() {
   if (!(window.supabase && SUPABASE_URL && !SUPABASE_URL.includes('YOUR_PROJECT_ID'))) return null;
@@ -65,33 +64,6 @@ export function readAuthRedirectError() {
     history.replaceState(null, '', location.pathname);
     return `${(desc || code).replace(/\+/g, ' ')}${code && desc ? ` (${code})` : ''}`;
   } catch { return null; }
-}
-
-// Payment link banata hai. Fail ho to Error me saaf wajah aur .code ('AUTH' | 'PHONE_REQUIRED' | 'NETWORK' | 'SERVER') deta hai.
-export async function startPaymentRequest(sb, { planId, phone }) {
-  const token = await freshToken(sb);
-  if (!token) throw Object.assign(new Error('Login expire ho gaya, dobara login karein.'), { code: 'AUTH' });
-  const body = JSON.stringify({ planId, phone });
-  const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
-  let res;
-  try {
-    res = await fetch(`${FUNCTIONS_URL}/${PAYMENT_FUNCTION}`, { method: 'POST', headers, body });
-    if (res.status === 401) { // token purana ho sakta hai: ek baar naya lekar dobara
-      const r = await sb.auth.refreshSession();
-      const t2 = r.data?.session?.access_token;
-      if (t2) res = await fetch(`${FUNCTIONS_URL}/${PAYMENT_FUNCTION}`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${t2}` }, body });
-    }
-  } catch {
-    throw Object.assign(new Error('Server tak request nahi pahunchi. Internet check karein. (Agar baar baar aaye to Edge Function deploy / CORS check karein.)'), { code: 'NETWORK' });
-  }
-  let json = null;
-  try { json = await res.json(); } catch {}
-  if (res.ok && json?.paymentUrl) return json;
-  const msg = (typeof json?.error === 'string' ? json.error : json?.error ? JSON.stringify(json.error) : json?.message) || '';
-  if (/PHONE_REQUIRED/.test(msg)) throw Object.assign(new Error(msg), { code: 'PHONE_REQUIRED' });
-  if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Login session purana ho gaya hai, logout karke dobara login karein.'), { code: 'AUTH' });
-  if (res.status === 404) throw Object.assign(new Error('Payment function Supabase me deploy nahi hai (404).'), { code: 'SERVER' });
-  throw Object.assign(new Error(msg || `Payment server error (${res.status})`), { code: 'SERVER' });
 }
 
 // ---- Razorpay ----

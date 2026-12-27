@@ -54,7 +54,7 @@ self.addEventListener('fetch', (e) => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
-  if (u.hostname.endsWith('supabase.co') || u.hostname.includes('instamojo') || u.hostname.includes('razorpay')) return;
+  if (u.hostname.endsWith('supabase.co') || u.hostname.includes('razorpay')) return;
   const own = u.origin === self.location.origin;
   // Login (Google) ya payment se wapas aane wale URL SW ko chhoone hi nahi dete
   if (r.mode === 'navigate' && /[?&#](code|error|error_description|access_token|payment_status|payment_id|payment_request_id)=/.test(u.search + u.hash)) return;

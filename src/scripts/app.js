@@ -9,8 +9,7 @@ window.refreshFeed = () => {
 import { cycleFeedBanner } from './banner.js';
 import './tall.js';
 import { fitTallImage } from './tallfit.js';
-import { createBackendClient, ensureValidSession, getPlanExpiry, startPaymentRequest, createRazorpayOrder, verifyRazorpayPayment, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
-import { RAZORPAY_ENABLED } from '../config.js';
+import { createBackendClient, ensureValidSession, getPlanExpiry, createRazorpayOrder, verifyRazorpayPayment, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
@@ -218,7 +217,6 @@ function safeRun(fn) {
 document.addEventListener('DOMContentLoaded', () => {
   safeRun(recordDailyVisitStreak);
   safeRun(setupPWA);
-  safeRun(checkInstamojoReturn);
 
   const saved = localStorage.getItem('aestheticUser');
   if (saved) {
@@ -666,44 +664,6 @@ window.addEventListener('pageshow', () => resetPayButton?.());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resetPayButton?.(); });
 window.addEventListener('focus', () => resetPayButton?.());
 
-async function startInstamojoPayment() {
-  if (!currentAuthUser) {
-    await loginWithGoogle();
-    return;
-  }
-
-  const typed = document.getElementById('payPhoneInput')?.value || '';
-  const phoneWrapOpen = !document.getElementById('payPhoneWrap')?.classList.contains('hidden');
-  let phone = cleanPhone(typed);
-  if (phoneWrapOpen && typed && !phone) { askForPayPhone(true); return; }
-  if (!phone) phone = cleanPhone(user.contact) || cleanPhone(currentAuthUser.user_metadata?.custom_contact);
-  if (!phone) { askForPayPhone(false); return; }
-
-  const btn = document.getElementById('payNowBtn');
-  if (btn.disabled) return;
-  const oldBtnHtml = btn.innerHTML;
-  const restore = () => { btn.innerHTML = oldBtnHtml; btn.disabled = false; selectPlan(selectedPlanId); resetPayButton = null; };
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Instamojo...';
-
-  try {
-    const data = await startPaymentRequest(sb, { planId: selectedPlanId, phone });
-    if (!cleanPhone(user.contact)) {
-      user.contact = phone;
-      localStorage.setItem('aestheticUser', JSON.stringify(user));
-      sb.auth.updateUser({ data: { custom_contact: phone } }).catch(() => {});
-    }
-    resetPayButton = restore;
-    window.location.href = data.paymentUrl;
-    setTimeout(() => resetPayButton?.(), 10000);
-  } catch (err) {
-    restore();
-    if (err.code === 'PHONE_REQUIRED' || /PHONE_REQUIRED/.test(err.message)) { askForPayPhone(true); return; }
-    if (err.code === 'AUTH') { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} alert(err.message); await loginWithGoogle(); return; }
-    alert('Payment start nahi ho paya: ' + err.message);
-  }
-}
-
 // ---- Razorpay ----
 let razorpayScript = null;
 function loadRazorpay() {
@@ -719,10 +679,10 @@ function loadRazorpay() {
 
 async function startRazorpayPayment() {
   if (!currentAuthUser) { await loginWithGoogle(); return; }
-  const btn = document.getElementById('rzpBtn');
+  const btn = document.getElementById('payNowBtn');
   if (btn.disabled) return;
   const oldHtml = btn.innerHTML;
-  const restore = () => { btn.innerHTML = oldHtml; btn.disabled = false; };
+  const restore = () => { btn.innerHTML = oldHtml; btn.disabled = false; selectPlan(selectedPlanId); };
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> Opening Razorpay...';
 
@@ -760,44 +720,6 @@ async function startRazorpayPayment() {
     if (err.code === 'AUTH') { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} alert(err.message); await loginWithGoogle(); return; }
     alert('Payment start nahi ho paya: ' + err.message);
   }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  if (RAZORPAY_ENABLED || new URLSearchParams(location.search).has('rzp')) {
-    document.getElementById('rzpBtn')?.classList.remove('hidden');
-  }
-});
-
-async function checkInstamojoReturn() {
-  const params = new URLSearchParams(window.location.search);
-  const status = params.get('payment_status');
-  if (!status) return;
-
-  ['payment_id', 'payment_status', 'payment_request_id', 'payment'].forEach((k) => params.delete(k));
-  const qs = params.toString();
-  window.history.replaceState({}, document.title, window.location.pathname + (qs ? '?' + qs : ''));
-
-  if (status !== 'Credit') {
-    showToast('Payment complete nahi hua ya cancel ho gaya.');
-    return;
-  }
-
-  showToast('✅ Payment mil gaya! Pro activate ho raha hai...', 8000);
-  for (let i = 0; i < 15; i++) {
-    if (sb) {
-      const { data } = await sb.auth.getSession();
-      if (data?.session?.user) {
-        currentAuthUser = data.session.user;
-        await fetchUserSubscription(currentAuthUser.id);
-        if (isProUser()) {
-          showToast('🎉 Badhai ho! Aapka Posty Pro Pass active ho gaya!', 7000);
-          return;
-        }
-      }
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  showToast('Payment mil gaya, Pro activate hone me thoda time lag raha hai. Thodi der baad page refresh karein.', 9000);
 }
 
 function toggleWatermark() {
@@ -1896,7 +1818,7 @@ Object.assign(window, {
   shareFeedItem, downloadFeedItem, filterCategory, toggleFavorite,
   setTextColor, setPhotoRing, setCardLayout, openQuotePanel, savePosterQuote, removePosterQuote,
   isProUser, requirePro, loginWithGoogle, logoutGoogle, openPricingModal,
-  closePricingModal, selectPlan, startInstamojoPayment, startRazorpayPayment, toggleWatermark, shareReferralOnWhatsApp,
+  closePricingModal, selectPlan, startRazorpayPayment, toggleWatermark, shareReferralOnWhatsApp,
   triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
   selectCustomFont, cycleFeedStyle, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
 });
