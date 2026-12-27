@@ -2,7 +2,7 @@
   <div class="bg-white rounded-[1.75rem] w-full max-w-md overflow-hidden shadow-2xl border border-amber-200 max-h-[96dvh] overflow-y-auto">
 
     <!-- Header -->
-    <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-3 text-white relative">
+    <div class="pro-head px-4 py-4 text-white relative">
       <button onclick="closePricingModal()" aria-label="Close" class="absolute top-2.5 right-3 bg-white/20 hover:bg-white/30 w-7 h-7 rounded-full flex items-center justify-center text-white">
         <i class="fas fa-times text-[11px]"></i>
       </button>
@@ -47,10 +47,16 @@
       </div>
 
       <!-- Plans -->
-      <div id="offerBox">
+      <div id="offerBox" class="offer-card">
+        <div class="offer-main">
         <span class="offer-tag">🔥 DHAMAKA OFFER</span>
-        <button id="offerBtn" type="button" onclick="startTrialOffer()">₹1 me Pro Buy Karein 👑</button>
+        <p class="offer-timer hidden"></p>
+        <div class="offer-row"><strong>₹1</strong><p>3 Mahine ka Pro</p></div>
+        <div class="offer-chips"><span>✓ No Watermark</span><span>✓ HD Download</span><span>✓ Pro Themes</span></div>
+        <button id="offerBtn" type="button" onclick="startTrialOffer()">₹1 me Pro Buy Karein 👑 →</button>
+        <p class="offer-pay">UPI / Card • Turant Unlock</p>
         <small>3 mahine ka Pro. Uske baad ₹209 har 3 mahine auto-pay se katega. Kabhi bhi cancel karein.</small>
+        </div>
         <button type="button" class="offer-cancel" onclick="cancelAutoPay()">Auto-pay cancel karein</button>
       </div>
       <div class="grid grid-cols-2 gap-2.5">
@@ -64,7 +70,7 @@
         </div>
 
         <div id="plan-card-90days" onclick="selectPlan('90days')" class="cursor-pointer rounded-2xl p-3 border-2 border-amber-500 bg-amber-50/60 transition relative shadow-md">
-          <span class="absolute -top-2.5 right-2.5 bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow">BEST VALUE 🔥</span>
+          <span class="absolute -top-2.5 right-2.5 bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow">90 DIN PACK</span>
           <span class="text-[10px] font-bold uppercase text-amber-700">Quarterly</span>
           <div class="flex items-baseline gap-1.5">
             <span class="text-2xl font-extrabold text-gray-900">₹199</span>
@@ -103,5 +109,18 @@
       <b>Pro themes ke sample</b><div id="themeSamples"></div>
       <p class="text-[10px] text-center text-gray-400 leading-snug">Secure UPI / PhonePe / GPay / Cards via Razorpay • One-time payment, no auto-renewal</p>
     </div>
+  </div>
+</div>
+
+<div id="offerPopup" class="hidden fixed inset-0 z-[360] bg-black/70 flex items-center justify-center p-4">
+  <div class="offer-card relative w-full max-w-sm">
+    <button type="button" class="offer-x" aria-label="Band karein" onclick="closeOfferPopup()">✕</button>
+        <span class="offer-tag">🔥 DHAMAKA OFFER</span>
+        <p class="offer-timer hidden"></p>
+        <div class="offer-row"><strong>₹1</strong><p>3 Mahine ka Pro</p></div>
+        <div class="offer-chips"><span>✓ No Watermark</span><span>✓ HD Download</span><span>✓ Pro Themes</span></div>
+        <button id="offerPopBtn" type="button" onclick="startTrialOffer(this)">₹1 me Pro Buy Karein 👑 →</button>
+        <p class="offer-pay">UPI / Card • Turant Unlock</p>
+        <small>3 mahine ka Pro. Uske baad ₹209 har 3 mahine auto-pay se katega. Kabhi bhi cancel karein.</small>
   </div>
 </div>

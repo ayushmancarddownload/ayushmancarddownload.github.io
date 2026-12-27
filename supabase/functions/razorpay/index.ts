@@ -19,7 +19,7 @@ const PLANS: Record<string, { amount: number; days: number; label: string }> = {
   "90days": { amount: 199, days: 90, label: "Posty Pro 90 Days" },
 };
 
-const env = (k: string) => Deno.env.get(k) ?? "";
+const env = (k: string) => (Deno.env.get(k) ?? "").trim(); // paste ke space hata do
 const db = () => createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
 
 const rzp = (path: string, body?: unknown) =>
@@ -176,11 +176,36 @@ async function activateTrial(subId: string, paymentId?: string) {
   if (!claimed?.length) return; // pehle hi ho chuka
   try {
     const userId = claimed[0].user_id;
+    // Ek account par offer ek hi baar: dusri subscription ho to days nahi, auto-pay bhi band
+    if ((await usedTrial(userId)).some((r) => r.payment_request_id !== subId)) {
+      const c = await rzp(`/subscriptions/${subId}/cancel`, { cancel_at_cycle_end: 0 });
+      if (!c.ok) console.error("Duplicate subscription cancel fail", subId);
+      return;
+    }
     await setExpiry(userId, Math.max(Date.now(), await currentExpiry(userId)) + 90 * DAY);
   } catch (e) {
     await sb.from("payments").update({ status: "created" }).eq("payment_request_id", subId);
     throw e;
   }
+}
+
+// Offer ki asli samay seema: pehli baar dikhne se 24 ghante. app_metadata ko user badal nahi sakta.
+const OFFER_HOURS = 24;
+async function offerUntil(user: any): Promise<number> {
+  const saved = Number(user.app_metadata?.offer_until);
+  if (saved) return saved;
+  const until = Date.now() + OFFER_HOURS * 3600000;
+  const { error } = await db().auth.admin.updateUserById(user.id, { app_metadata: { offer_until: until } });
+  if (error) throw new Error(error.message);
+  return until;
+}
+
+async function offerStatus(req: Request) {
+  const user = await getUser(req);
+  if (!user) return json({ error: "Pehle login karein" }, 401);
+  if (testBlocked(user.email) || (await usedTrial(user.id)).length) return json({ eligible: false });
+  const left = (await offerUntil(user)) - Date.now();
+  return json({ eligible: left > 0, ms_left: Math.max(0, left) });
 }
 
 async function createSubscription(req: Request) {
@@ -189,6 +214,8 @@ async function createSubscription(req: Request) {
   if (testBlocked(user.email)) return json({ error: "Razorpay abhi test mode me hai." }, 403);
   if (!env("RAZORPAY_PLAN_ID")) return json({ error: "RAZORPAY_PLAN_ID secret set nahi hai" }, 500);
   if ((await usedTrial(user.id)).length) return json({ error: "₹1 wala offer ek account par ek hi baar milta hai." }, 400);
+
+  if (Date.now() > await offerUntil(user)) return json({ error: "Ye offer khatam ho chuka hai." }, 400);
 
   // Pehla ₹209 tab katega jab ₹1 wale 3 mahine (aur bacha hua Pro) khatam hoga
   const startAt = Math.max(Date.now(), await currentExpiry(user.id)) + 90 * DAY;
@@ -211,11 +238,31 @@ async function createSubscription(req: Request) {
   return json({ subscription_id: s.id, key_id: env("RAZORPAY_KEY_ID") });
 }
 
+async function invoicePaid(subId: string, paymentId: string) {
+  for (let i = 0; i < 4; i++) { // invoice banne me kuch second lag sakte hain
+    const r = await rzp(`/invoices?subscription_id=${encodeURIComponent(subId)}`);
+    const list = await r.json();
+    if (!r.ok) {
+      console.error("Invoice check fail", r.status, JSON.stringify(list));
+      return false;
+    }
+    if (list.items?.some((x: any) => x.payment_id === paymentId && x.status === "paid")) return true;
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+  return false;
+}
+
 async function verifySubscription(req: Request) {
   const { razorpay_subscription_id: id, razorpay_payment_id: p, razorpay_signature: sig } = await req.json().catch(() => ({}));
   if (!id || !p || !sig) return json({ error: "Missing fields" }, 400);
   const expected = await hmacHex(`${p}|${id}`, env("RAZORPAY_KEY_SECRET"));
-  if (!safeEqual(expected, String(sig))) return json({ error: "Signature mismatch" }, 400);
+  if (!safeEqual(expected, String(sig))) {
+    // Backup: Razorpay se seedha confirm karein ki yahi payment isi subscription ka paid invoice hai
+    console.warn("Subscription signature mismatch", id, p);
+    if (!(await invoicePaid(String(id), String(p)))) {
+      return json({ error: "Payment confirm nahi ho paya. Thodi der me page refresh karein." }, 400);
+    }
+  }
   const r = await rzp(`/payments/${encodeURIComponent(p)}`);
   const pay = await r.json();
   if (!r.ok || !["captured", "authorized"].includes(pay.status) || pay.amount < 100) {
@@ -285,6 +332,7 @@ Deno.serve(async (req) => {
   try {
     if (route === "create-order") return await createOrder(req);
     if (route === "verify-payment") return await verifyPayment(req);
+    if (route === "offer-status") return await offerStatus(req);
     if (route === "create-subscription") return await createSubscription(req);
     if (route === "verify-subscription") return await verifySubscription(req);
     if (route === "cancel-subscription") return await cancelSubscription(req);

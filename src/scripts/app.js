@@ -9,7 +9,7 @@ window.refreshFeed = () => {
 import { cycleFeedBanner } from './banner.js';
 import './tall.js';
 import { fitTallImage } from './tallfit.js';
-import { createBackendClient, ensureValidSession, getPlanExpiry, createRazorpayOrder, verifyRazorpayPayment, createRazorpaySubscription, verifyRazorpaySubscription, cancelRazorpaySubscription, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
+import { createBackendClient, ensureValidSession, getPlanExpiry, createRazorpayOrder, verifyRazorpayPayment, createRazorpaySubscription, verifyRazorpaySubscription, cancelRazorpaySubscription, getOfferStatus, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
@@ -600,6 +600,7 @@ function updateProUI() {
 
 function openPricingModal() {
   window.renderSamples?.();
+  loadOffer();
   if (location.hash !== '#pro') history.pushState(null, '', '#pro');
   updateAuthUI();
   updateProUI();
@@ -722,9 +723,8 @@ async function startRazorpayPayment() {
 }
 
 // ₹1 me 3 mahine + auto-pay
-async function startTrialOffer() {
+async function startTrialOffer(btn = document.getElementById('offerBtn')) {
   if (!currentAuthUser) { await loginWithGoogle(); return; }
-  const btn = document.getElementById('offerBtn');
   if (btn.disabled) return;
   const oldHtml = btn.innerHTML;
   const restore = () => { btn.innerHTML = oldHtml; btn.disabled = false; };
@@ -753,6 +753,7 @@ async function startTrialOffer() {
       },
     });
     rzp.on('payment.failed', (r) => showToast('Payment fail: ' + (r.error?.description || 'dobara try karein')));
+    closeOfferPopup();
     rzp.open();
   } catch (err) {
     restore();
@@ -771,6 +772,54 @@ async function cancelAutoPay() {
     alert(err.message);
   }
 }
+
+// ---- Offer popup aur timer ----
+let offerEndsAt = 0;
+let offerTick = null;
+function paintOfferTimer() {
+  const left = Math.max(0, offerEndsAt - Date.now());
+  const t = [left / 36e5, (left / 6e4) % 60, (left / 1e3) % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
+  document.querySelectorAll('.offer-timer').forEach((el) => { el.textContent = '⏳ Offer khatam hoga: ' + t; el.classList.remove('hidden'); });
+  if (!left) { clearInterval(offerTick); hideOffer(); }
+}
+function hideOffer() {
+  document.getElementById('offerBtn')?.classList.add('hidden');
+  document.querySelector('#offerBox .offer-main')?.classList.add('hidden');
+  closeOfferPopup();
+}
+// true = offer dikha sakte hain
+async function loadOffer() {
+  if (!currentAuthUser) return true; // login ke baad timer chalu hoga
+  try {
+    const s = await getOfferStatus(sb);
+    if (!s.eligible) { hideOffer(); return false; }
+    offerEndsAt = Date.now() + s.ms_left;
+    clearInterval(offerTick);
+    offerTick = setInterval(paintOfferTimer, 1000);
+    paintOfferTimer();
+    return true;
+  } catch { return false; }
+}
+function closeOfferPopup() { document.getElementById('offerPopup')?.classList.add('hidden'); }
+
+let offerPopupBusy = false;
+async function maybeShowOfferPopup() {
+  const force = new URLSearchParams(location.search).has('offer'); // test ke liye ?offer=1
+  if (offerPopupBusy || (!force && (isProUser() || localStorage.getItem('offerPopupDay') === new Date().toDateString()))) return;
+  if (document.querySelector('[id$="Modal"]:not(.hidden)')) return;
+  offerPopupBusy = true;
+  if (await loadOffer()) {
+    document.getElementById('offerPopup')?.classList.remove('hidden');
+    localStorage.setItem('offerPopupDay', new Date().toDateString()); // din me ek baar
+  }
+  setTimeout(() => { offerPopupBusy = false; }, 60000);
+}
+// Feed me do screen jitna scroll hone par
+document.addEventListener('scroll', (e) => {
+  const el = e.target === document ? document.scrollingElement : e.target;
+  if (el.closest?.('[id$="Modal"], #offerPopup')) return;
+  if (el.scrollTop > window.innerHeight * 2) maybeShowOfferPopup();
+}, { capture: true, passive: true });
 
 function toggleWatermark() {
   hideWatermark = !hideWatermark;
@@ -1868,7 +1917,7 @@ Object.assign(window, {
   shareFeedItem, downloadFeedItem, filterCategory, toggleFavorite,
   setTextColor, setPhotoRing, setCardLayout, openQuotePanel, savePosterQuote, removePosterQuote,
   isProUser, requirePro, loginWithGoogle, logoutGoogle, openPricingModal,
-  closePricingModal, selectPlan, startRazorpayPayment, startTrialOffer, cancelAutoPay, toggleWatermark, shareReferralOnWhatsApp,
+  closePricingModal, selectPlan, startRazorpayPayment, startTrialOffer, cancelAutoPay, closeOfferPopup, toggleWatermark, shareReferralOnWhatsApp,
   triggerPendingShare, closeShareReadyModal, closeUserSetupModal,
   selectCustomFont, cycleFeedStyle, openCategorySheet, closeCategorySheet, pickCategoryFromSheet
 });
