@@ -1,3 +1,5 @@
+import { active, colors } from './themes/index.js';
+import './themes/store.js';
 // Code se banne wale profile banners (Canvas). Data purane #profileOverlay se hi padha jata hai.
 const W = 1200, H = 460, Y = 170, GOLD = '#ffc45a', CREAM = '#fff4e6';
 export const LAYOUTS = { curve:'Curve', center:'Center Photo', pill:'Floating Pill', slant:'Slant', ribbon:'Ribbon', scallop:'Scallop', arch:'Arch', square:'Square', hexagon:'Hexagon', ccurve:'Curve Center', cpill:'Pill Center', cslant:'Slant Center', carch:'Arch Center', old:'Purana Banner' };
@@ -90,6 +92,7 @@ function ring(x,y,r,c='rgba(255,255,255,.9)'){ ctx.beginPath(); ctx.arc(x,y,r,0,
 function glyph(g,x,y,size,color,brand=true,align='center') {
   ctx.font=`${brand?400:900} ${size}px "Font Awesome 6 ${brand?'Brands':'Free'}"`; ctx.textAlign=align; ctx.textBaseline='middle'; ctx.fillStyle=color; ctx.fillText(g,x,y); ctx.textBaseline='alphabetic';
 }
+let frameStyle=null, frameColors=null;
 const GL={IG:'\uf16d',X:'\uf099',f:'\uf39e'};
 function wa(x,y,r,color){ glyph('\uf232',x,y,r*2.1,color); }
 function photo(x,y,r,shape,ring) {
@@ -98,6 +101,14 @@ function photo(x,y,r,shape,ring) {
     else if (shape==='square') ctx.roundRect(x-R,y-R,R*2,R*2,R*.28);
     else ctx.arc(x,y,R,0,7);
     ctx.closePath(); };
+  if (frameStyle) { // store ka border: 100x100 wale shape ko photo ke size par le aate hain
+    const k=(r+8)/46; ctx.save(); ctx.translate(x-50*k,y-50*k); ctx.scale(k,k);
+    frameStyle.under?.(ctx,frameColors);
+    ctx.save(); ctx.clip(frameStyle.shape); ctx.fillStyle='#96aac4'; ctx.fillRect(0,0,100,100);
+    if (pic.complete && pic.naturalWidth) { const m=Math.min(pic.naturalWidth,pic.naturalHeight); ctx.drawImage(pic,(pic.naturalWidth-m)/2,(pic.naturalHeight-m)/2,m,m,8,8,84,84); }
+    ctx.restore(); frameStyle.deco?.(ctx,frameColors); ctx.restore();
+    hits.push([x-r,y-r,r*2,r*2,'.profile-pic-container']); return;
+  }
   path(r+8); fill(ring||'#3a1f10'); path(r-3); ctx.save(); ctx.clip();
   ctx.fillStyle='#96aac4'; ctx.fillRect(x-r,y-r,r*2,r*2);
   if (pic.complete && pic.naturalWidth) { const m=Math.min(pic.naturalWidth,pic.naturalHeight); ctx.drawImage(pic,(pic.naturalWidth-m)/2,(pic.naturalHeight-m)/2,m,m,x-r,y-r,r*2,r*2); }
@@ -111,7 +122,8 @@ function gather() {
   const custom=pt.style.fontFamily||/font-(playfair|meow|pacifico|quicksand|poppins)/.test(pt.className);
   const nf=custom?getComputedStyle(pt).fontFamily:null;
   const hide=ov.querySelector('.social-media-section').classList.contains('hidden');
-  return { layout:state.layout, style:state.style, color:state.color, poster:$('modalImage'), overlap:Y-40, crop:60,
+  const use=active();
+  return { use, layout:use.theme?'curve':state.layout, style:use.theme?'plain':state.style, color:state.color, poster:$('modalImage'), overlap:Y-40, crop:60,
     name:$('modalProfileName').textContent, job:$('modalProfileExtra').textContent, phone:$('modalProfileContact').textContent,
     nf, fontKey:state.font==='auto'?STYLE_FONT[state.style]:state.font, tc:ov.style.color||'#fff', pic:src?getPic(src,queue):null,
     mirror:ov.classList.contains('theme-right'), opacity:+($('cardOpacitySlider')?.value??80),
@@ -120,7 +132,7 @@ function gather() {
 }
 function draw() {
   queued=false; const ov=$('profileOverlay'); if(!cv||!ov) return;
-  const old=state.layout==='old';
+  const old=state.layout==='old' && !active().theme && !active().border;
   if(ov.style.display!==(old?'':'none')) ov.style.display=old?'':'none';
   cv.style.display=old?'none':'block'; if(old) return;
   const d=gather(); if(d) paint(cv,d,true);
@@ -136,6 +148,7 @@ export function paint(canvas, d, editor) {
   const X=x=>mirror?W-x:x;
   const [h,s]=d.color==='auto'?posterColor(d.poster):d.color.split(',').map(Number);
   const dark=`hsl(${h},${s}%,14%)`, mid=`hsl(${h},${s+15}%,42%)`;
+  const theme=d.use?.theme; frameStyle=d.use?.border||null; frameColors=colors(h);
   const {name,job,phone,tc,socials:soc}=d, state={style:d.style};
   const F=FONTS[d.fontKey]||FONTS.poppins, nf=d.nf||F.n[0], nw=d.nf?700:F.n[1], jf=d.nf||F.j[0], jw=d.nf?400:F.j[1];
   const ring=d.ringCls?.contains('ring-none')?dark:d.ringCls?.contains('ring-white')?GOLD:(d.ringColor||GOLD);
@@ -148,7 +161,10 @@ export function paint(canvas, d, editor) {
   smoothFade(d,h,s);
   const g=ctx.createLinearGradient(0,Y-60,0,Y+110); g.addColorStop(0,`hsla(${h},${s}%,14%,.35)`); g.addColorStop(1,dark);
   ctx.beginPath(); edge(L,px); ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
-  ctx.save(); ctx.globalAlpha=.55+.45*d.opacity/100; fill(g); ctx.clip(); pattern(d.style,mid); ctx.restore();
+  ctx.save(); ctx.globalAlpha=.55+.45*d.opacity/100; fill(g); ctx.clip();
+  if (theme) { ctx.globalAlpha=1; ctx.translate(0,Y-40); ctx.scale(3.5,3.5); theme.draw(ctx,W/3.5,(H-Y+40)/3.5,frameColors); }
+  else pattern(d.style,mid);
+  ctx.restore();
   if (L!=='pill'&&L!=='cpill'&&L!=='ribbon') { ctx.beginPath(); edge(L,px); stroke(GOLD,L==='slant'?14:5); }
   ctx.restore();
   // Festival icons upar
@@ -254,10 +270,10 @@ function randomLook() {
 
 export function feedData(card) {
   const u=window.__postyUser?.(); if(!u) return null;
-  const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], mirror=card.dataset.mirror==='1', sc=u.socials||{};
+  const [layout,style]=FEED_PRESETS[+card.dataset.bn%FEED_PRESETS.length], mirror=card.dataset.mirror==='1', sc=u.socials||{}, use=active();
   const vis=sc.visible!==false;
-  return { layout, style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, res:+(card.dataset.bnres||.75), name:u.name, job:u.extra, phone:u.contact,
-    nf:null, fontKey:STYLE_FONT[style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>schedule(card)):null, mirror, opacity:80,
+  return { use, layout:use.theme?'curve':layout, style:use.theme?'plain':style, color:'auto', poster:card.querySelector('.main-img'), overlap:Y-40, crop:60, res:+(card.dataset.bnres||.75), name:u.name, job:u.extra, phone:u.contact,
+    nf:null, fontKey:STYLE_FONT[use.theme?'plain':style], tc:'#fff', pic:u.pic?getPic(u.pic,()=>schedule(card)):null, mirror, opacity:80,
     socials:vis?[['insta','IG'],['twitter','X'],['fb','f']].filter(([k])=>sc[k]?.visible).map(([k,t])=>({t,v:(sc[k].val||'').trim()})):[], size:80,
     water:!window.__postyIsPro?.() };
 }
@@ -302,3 +318,5 @@ window.__bannerHiRes = (el) => {
   card.dataset.bnres = '1'; drawFeed(card);
   return () => { delete card.dataset.bnres; drawFeed(card); };
 };
+
+window.addEventListener('storeuse',()=>{ document.querySelectorAll('canvas.feed-banner').forEach(c=>drawFeed(c.parentElement)); queue(); });

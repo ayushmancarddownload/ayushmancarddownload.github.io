@@ -9,7 +9,7 @@ window.refreshFeed = () => {
 import { cycleFeedBanner } from './banner.js';
 import './tall.js';
 import { fitTallImage } from './tallfit.js';
-import { createBackendClient, ensureValidSession, getPlanExpiry, createRazorpayOrder, verifyRazorpayPayment, createRazorpaySubscription, verifyRazorpaySubscription, cancelRazorpaySubscription, getOfferStatus, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
+import { createBackendClient, ensureValidSession, getPlanExpiry, createRazorpayOrder, verifyRazorpayPayment, createRazorpaySubscription, verifyRazorpaySubscription, cancelRazorpaySubscription, getOfferStatus, createItemOrder, getOwned, readAuthRedirectError, FUNCTIONS_URL } from '../lib/backend.js';
 import { SITE_LOGO_URL, FEED_OPACITY_BOTTOM, FEED_OPACITY_TOP, MY_GALLERY_IMAGES, ASSETS_BASE_URL } from '../data/posters.js';
 
 // === 1. APNA SUPABASE URL & ANON KEY YAHAN DALEIN ===
@@ -820,6 +820,31 @@ document.addEventListener('scroll', (e) => {
   if (el.closest?.('[id$="Modal"], #offerPopup')) return;
   if (el.scrollTop > window.innerHeight * 2) maybeShowOfferPopup();
 }, { capture: true, passive: true });
+
+// ---- Store ----
+window.getOwnedItems = async () => {
+  if (!currentAuthUser) return [];
+  try { return (await getOwned(sb)).items; } catch { return undefined; }
+};
+window.buyStoreItem = async (itemId) => {
+  if (!currentAuthUser) { await loginWithGoogle(); return false; }
+  try {
+    const [order] = await Promise.all([createItemOrder(sb, itemId), loadRazorpay()]);
+    return await new Promise((done) => {
+      const rzp = new window.Razorpay({
+        key: order.key_id, order_id: order.order_id, amount: order.amount, currency: order.currency,
+        name: 'Posty Store', description: order.description, prefill: { email: currentAuthUser.email || '' },
+        modal: { ondismiss: () => done(false) },
+        handler: async (res) => {
+          try { await verifyRazorpayPayment(sb, res); showToast('🎉 Kharid liya!'); done(true); }
+          catch (e) { alert(e.message + '\nPayment ID: ' + res.razorpay_payment_id); done(false); }
+        },
+      });
+      rzp.on('payment.failed', (r) => showToast('Payment fail: ' + (r.error?.description || 'dobara try karein')));
+      rzp.open();
+    });
+  } catch (e) { alert(e.message); return false; }
+};
 
 function toggleWatermark() {
   hideWatermark = !hideWatermark;

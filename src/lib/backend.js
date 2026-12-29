@@ -90,3 +90,5 @@ export const createRazorpaySubscription = (sb) => razorpayCall(sb, 'create-subsc
 export const verifyRazorpaySubscription = (sb, response) => razorpayCall(sb, 'verify-subscription', response);
 export const cancelRazorpaySubscription = (sb) => razorpayCall(sb, 'cancel-subscription', {});
 export const getOfferStatus = (sb) => razorpayCall(sb, 'offer-status', {});
+export const createItemOrder = (sb, itemId) => razorpayCall(sb, 'create-order', { itemId });
+export const getOwned = (sb) => razorpayCall(sb, 'owned', {});

@@ -19,6 +19,9 @@ const PLANS: Record<string, { amount: number; days: number; label: string }> = {
   "90days": { amount: 199, days: 90, label: "Posty Pro 90 Days" },
 };
 
+const STORE_PRICE = 9; // store ka har item (rupaye)
+const ITEM = /^(theme|border)-[a-z0-9-]{1,30}$/;
+
 const env = (k: string) => (Deno.env.get(k) ?? "").trim(); // paste ke space hata do
 const db = () => createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
 
@@ -59,7 +62,8 @@ async function activate(orderId: string, paymentId: string): Promise<{ ok: boole
   if (findErr) return { ok: false, status: 500, error: findErr.message };
   if (!pay) return { ok: false, status: 400, error: "Order nahi mila" };
   if (pay.status === "paid") return { ok: true, status: 200 };
-  const plan = PLANS[pay.plan_id];
+  const isItem = String(pay.plan_id).startsWith("item:");
+  const plan = isItem ? { days: 0 } : PLANS[pay.plan_id];
   if (!plan) return { ok: false, status: 400, error: "Unknown plan" };
 
   let r = await rzp(`/payments/${encodeURIComponent(paymentId)}`);
@@ -80,6 +84,7 @@ async function activate(orderId: string, paymentId: string): Promise<{ ok: boole
     .eq("payment_request_id", orderId).eq("status", "created").select();
   if (claimErr) return { ok: false, status: 500, error: claimErr.message };
   if (!claimed?.length) return { ok: true, status: 200 };
+  if (isItem) return { ok: true, status: 200 }; // item ke liye din nahi badhte
 
   const { data: prof } = await sb.from("profiles").select("plan_expiry").eq("id", pay.user_id).maybeSingle();
   const start = Math.max(Date.now(), prof?.plan_expiry ? new Date(prof.plan_expiry).getTime() : 0);
@@ -93,8 +98,10 @@ async function activate(orderId: string, paymentId: string): Promise<{ ok: boole
 }
 
 async function createOrder(req: Request) {
-  const { planId } = await req.json().catch(() => ({}));
-  const plan = Object.hasOwn(PLANS, planId) ? PLANS[planId] : null;
+  const { planId: pid, itemId } = await req.json().catch(() => ({}));
+  const isItem = typeof itemId === "string" && ITEM.test(itemId);
+  const planId = isItem ? `item:${itemId}` : pid;
+  const plan = isItem ? { amount: STORE_PRICE, label: "Posty Store item" } : Object.hasOwn(PLANS, planId) ? PLANS[planId] : null;
   if (!plan) return json({ error: "Invalid plan" }, 400);
   const user = await getUser(req);
   if (!user) return json({ error: "Pehle login karein" }, 401);
@@ -206,6 +213,14 @@ async function offerStatus(req: Request) {
   if (testBlocked(user.email) || (await usedTrial(user.id)).length) return json({ eligible: false });
   const left = (await offerUntil(user)) - Date.now();
   return json({ eligible: left > 0, ms_left: Math.max(0, left) });
+}
+
+async function ownedItems(req: Request) {
+  const user = await getUser(req);
+  if (!user) return json({ error: "Pehle login karein" }, 401);
+  const { data, error } = await db().from("payments").select("plan_id").eq("user_id", user.id).eq("status", "paid").like("plan_id", "item:%");
+  if (error) return json({ error: error.message }, 500);
+  return json({ items: (data ?? []).map((r) => r.plan_id.slice(5)) });
 }
 
 async function createSubscription(req: Request) {
@@ -332,6 +347,7 @@ Deno.serve(async (req) => {
   try {
     if (route === "create-order") return await createOrder(req);
     if (route === "verify-payment") return await verifyPayment(req);
+    if (route === "owned") return await ownedItems(req);
     if (route === "offer-status") return await offerStatus(req);
     if (route === "create-subscription") return await createSubscription(req);
     if (route === "verify-subscription") return await verifySubscription(req);
