@@ -1,7 +1,8 @@
 import './limits.js';
 import { isVideo, videoCard } from './video.js';
 import { reshuffle } from './rotate.js';
-import { orderFeed, markSeen } from './feedOrder.js';
+import { settings, loadSettings, searchFilter, promote } from './extras.js';
+import { orderFeed, markSeen, watchDwell } from './feedOrder.js';
 window.refreshFeed = () => {
   reshuffle();
   loadFeed();
@@ -807,6 +808,7 @@ function closeOfferPopup() { document.getElementById('offerPopup')?.classList.ad
 let offerPopupBusy = false;
 async function maybeShowOfferPopup() {
   const force = new URLSearchParams(location.search).has('offer'); // test ke liye ?offer=1
+  if (settings.offerPopup === false && !force) return;
   if (offerPopupBusy || (!force && (isProUser() || localStorage.getItem('offerPopupDay') === new Date().toDateString()))) return;
   if (document.querySelector('[id$="Modal"]:not(.hidden)')) return;
   offerPopupBusy = true;
@@ -1123,6 +1125,7 @@ const assetUrl = (u, base) => { const d = directLink(u); if (/^https?:\/\/i\.pin
 async function initPostersData() {
   const gallery = document.getElementById('gallery');
   if (!gallery) return;
+  await loadSettings(loadFeed);
   let raw = [];
   try { raw = JSON.parse(gallery.dataset.posters || '[]'); } catch (e) {}
 
@@ -1250,6 +1253,8 @@ function loadFeed() {
     filtered = allPosters.filter(p => p.category === activeCategory);
   }
 
+  filtered = searchFilter(filtered);
+
   if (filtered.length === 0) {
     gallery.innerHTML = `
       <div class="h-screen flex flex-col items-center justify-center text-center px-6">
@@ -1261,7 +1266,7 @@ function loadFeed() {
     return;
   }
 
-  const displayList = activeCategory === 'Favorites' ? [...filtered] : orderFeed(filtered);
+  const displayList = activeCategory === 'Favorites' ? [...filtered] : promote(orderFeed(filtered));
   // Image screen par sach me dikhe tabhi "dekhi hui" ginein
   seenObserver?.disconnect();
   seenObserver = 'IntersectionObserver' in window ? new IntersectionObserver((entries, obs) => {
@@ -1287,6 +1292,8 @@ function loadFeed() {
       div.className = 'gallery-item';
       div.id = `feed-item-${index}`;
       div.dataset.seenUrl = item.url;
+      div.dataset.cat = item.category;
+      watchDwell(div);
       if (activeCategory !== 'Favorites') seenObserver?.observe(div);
       div.innerHTML = getPosterHTML(item.url, item.category, index);
       fitTallImage(div);
@@ -1439,7 +1446,7 @@ async function triggerPendingShare() {
     await navigator.share({
       files: [file],
       title: 'Apne naam aur photo ke sath poster banayein!',
-      text: 'Banayein apna poster: https://postbnao.com/'
+      text: 'Banayein apna poster: https://postbnao.com/' + (currentAuthUser ? `?ref=${currentAuthUser.id}` : '')
     });
   } catch (err) {
     if (err?.name !== 'AbortError') alert("Share cancelled ya browser supported nahi hai.");
@@ -1466,7 +1473,7 @@ async function handleShareCanvas(canvas) {
       await navigator.share({
         files: [file],
         title: 'Apne naam aur photo ke sath poster banayein!',
-        text: 'Banayein apna poster: https://postbnao.com/'
+        text: 'Banayein apna poster: https://postbnao.com/' + (currentAuthUser ? `?ref=${currentAuthUser.id}` : '')
       });
     } catch (shareErr) {
       if (shareErr?.name === 'AbortError') return;
