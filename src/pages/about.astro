@@ -1,0 +1,24 @@
+---
+import InfoPage from '../layouts/InfoPage.astro';
+import { BRAND_NAME, SITE_DOMAIN, SUPPORT_EMAIL, WHATSAPP_CHANNEL_URL } from '../config.js';
+const baseUrl = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+<InfoPage title="About Us" subtitle="Aapka apna poster banane wala app" icon="fa-heart">
+  <h2>Posty kya hai?</h2>
+  <p>{BRAND_NAME} ({SITE_DOMAIN}) ek free-to-start online poster maker hai. Isme aap Good Morning, Bhakti, Festival, Motivational jaise sundar posters par apna <b>naam, photo, profession aur contact details</b> lagakar sirf kuch seconds me apna personal poster bana sakte hain aur WhatsApp, Instagram ya Facebook par share kar sakte hain.</p>
+
+  <h2>Hum ye kyun bana rahe hain?</h2>
+  <p>Roz subah lakhon log apne doston aur parivar ko posters bhejte hain. Hum chahte hain ki har koi bina kisi design skill ke, apni pehchaan ke saath, saaf aur khoobsurat poster bana sake — mobile par, bina kisi complicated app ke.</p>
+
+  <h2>Kya khaas hai?</h2>
+  <ul>
+    <li>Roz naye posters aur alag-alag categories</li>
+    <li>Aapka naam, photo, logo aur social handles poster par ek tap me</li>
+    <li>Pro Pass se HD download, bina watermark aur extra frames/fonts</li>
+    <li>Mobile-first design — browser me chalta hai, install karna zaroori nahi</li>
+    <li>Aapki apni photo poster banate waqt aapke browser me hi process hoti hai</li>
+  </ul>
+
+  <h2>Hamse jude rahein</h2>
+  <p>Naye posters ki update ke liye hamara <a href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer">WhatsApp Channel</a> join karein. Koi sawal ya suggestion ho to <a href={`${baseUrl}contact/`}>Contact</a> page ya <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> par likhein.</p>
+</InfoPage>

@@ -1,0 +1,69 @@
+---
+import { WHATSAPP_CHANNEL_URL } from '../config.js';
+const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+
+<nav id="mainNav" class="fixed top-0 left-0 right-0 bg-emerald-50/90 backdrop-blur-md z-40 px-4 md:px-8 py-2.5 flex justify-between items-center border-b border-emerald-100 shadow-sm hidden">
+  <div class="flex items-center gap-2 cursor-pointer" onclick="location.replace('/')">
+    <img src={`${baseUrl}logo.png`} alt="Posty" width="36" height="36" class="w-9 h-9 object-contain drop-shadow-sm" />
+    <span class="text-xl font-extrabold tracking-tight italic bg-gradient-to-r from-emerald-600 via-purple-600 to-teal-500 bg-clip-text text-transparent">Posty<span class="text-teal-500">.</span></span>
+  </div>
+
+  <!-- PC par menu links (mobile me neeche footer me hain) -->
+  <div class="hidden md:flex items-center gap-1 text-sm font-bold text-emerald-700">
+    <button onclick="location.replace('/')" class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-home mr-1.5"></i>Home</button>
+    <button onclick="openCategorySheet()" class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-th-large mr-1.5"></i>Categories</button>
+    <a href={`${baseUrl}profile/`} class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-user-circle mr-1.5"></i>Profile</a>
+    <a href={`${baseUrl}pricing/`} class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-crown mr-1.5 text-amber-500"></i>Pricing</a>
+    <a href={`${baseUrl}help/`} class="px-3 py-1.5 rounded-full hover:bg-emerald-100 transition"><i class="fas fa-question-circle mr-1.5"></i>Help</a>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <button type="button" id="darkBtn" aria-label="Dark mode" class="w-9 h-9 rounded-full flex items-center justify-center text-lg"
+      onclick="const d=document.documentElement.classList.toggle('dark-mode');this.textContent=d?'☀️':'🌙';try{localStorage.setItem('postyDark',d?'1':'0')}catch(e){}">🌙</button>
+
+    <!-- Pro Pass Button -->
+    <button id="navProBadge" onclick="openPricingModal()" class="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1.5 rounded-full text-[11px] font-bold shadow-sm hover:scale-105 transition flex items-center gap-1">
+      <i class="fas fa-crown text-yellow-200"></i> <span id="navProText">Get Pro</span>
+    </button>
+
+    <!-- Custom Upload (Pro Locked) -->
+    <button onclick="requirePro(() => document.getElementById('customPosterInput').click())" class="bg-emerald-500 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-sm hover:bg-emerald-600 transition flex items-center gap-1">
+      <i class="fas fa-plus"></i> <span class="hidden sm:inline">Apni Photo</span>
+    </button>
+
+    <!-- WhatsApp Channel (red dot = naya update) -->
+    <a href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer" title="Join our WhatsApp Channel" aria-label="WhatsApp Channel"
+       class="wa-channel-btn relative w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-md">
+      <i class="fab fa-whatsapp text-xl"></i>
+      <span class="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+        <span class="relative inline-flex h-3 w-3 rounded-full bg-red-500 border-2 border-white"></span>
+      </span>
+    </a>
+  </div>
+</nav>
+
+<input type="file" id="customPosterInput" accept="image/*" class="hidden" />
+
+<!-- Bottom Navigation for Mobile -->
+<nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 bg-emerald-50/95 backdrop-blur-md border-t border-emerald-100 flex justify-around items-center py-3 z-40 md:hidden">
+  <button onclick="location.replace('/')" class="flex flex-col items-center text-emerald-600 min-w-[56px]">
+    <i class="fas fa-home text-lg"></i><span class="text-[9px] font-bold">Home</span>
+  </button>
+  <button onclick="refreshFeed()" class="flex flex-col items-center text-teal-600 min-w-[56px]">
+    <i class="fas fa-rotate-right text-lg"></i><span class="text-[9px] font-bold">Refresh</span>
+  </button>
+  <button onclick="openPricingModal()" class="flex flex-col items-center text-amber-600 min-w-[56px]">
+    <i class="fas fa-crown text-lg"></i><span class="text-[9px] font-bold">Pro Pass</span>
+  </button>
+  <a href={`${baseUrl}profile/`} class="flex flex-col items-center text-emerald-500 min-w-[56px]">
+    <span class="relative"><i class="fas fa-user-circle text-lg"></i><span class="pro-mini hidden absolute -top-1 -right-3 bg-amber-500 text-white text-[7px] font-extrabold px-1 rounded-full leading-[11px]">PRO</span></span><span class="text-[9px] font-bold">Profile</span>
+  </a>
+</nav>
+
+<script is:inline>
+  try { if (localStorage.getItem('postyDark') === '1') { document.documentElement.classList.add('dark-mode'); document.getElementById('darkBtn').textContent = '☀️'; } } catch (e) {}
+</script>
