@@ -1,6 +1,8 @@
 import './limits.js';
 import { isVideo, videoCard } from './video.js';
 import { reshuffle } from './rotate.js';
+import { settings, loadSettings, searchFilter, promote } from './extras.js';
+import { orderFeed, markSeen, watchDwell } from './feedOrder.js';
 window.refreshFeed = () => {
   reshuffle();
   loadFeed();
@@ -86,6 +88,7 @@ let cropper;
 let deferredPrompt;
 let activeEditId = null;
 let allPosters = [];
+let seenObserver = null;
 let activeCategory = 'All';
 let favoriteUrls = JSON.parse(localStorage.getItem('postyFavorites') || '[]');
 let pendingShareFile = null;
@@ -805,6 +808,7 @@ function closeOfferPopup() { document.getElementById('offerPopup')?.classList.ad
 let offerPopupBusy = false;
 async function maybeShowOfferPopup() {
   const force = new URLSearchParams(location.search).has('offer'); // test ke liye ?offer=1
+  if (settings.offerPopup === false && !force) return;
   if (offerPopupBusy || (!force && (isProUser() || localStorage.getItem('offerPopupDay') === new Date().toDateString()))) return;
   if (document.querySelector('[id$="Modal"]:not(.hidden)')) return;
   offerPopupBusy = true;
@@ -1121,6 +1125,7 @@ const assetUrl = (u, base) => { const d = directLink(u); if (/^https?:\/\/i\.pin
 async function initPostersData() {
   const gallery = document.getElementById('gallery');
   if (!gallery) return;
+  await loadSettings(loadFeed);
   let raw = [];
   try { raw = JSON.parse(gallery.dataset.posters || '[]'); } catch (e) {}
 
@@ -1248,6 +1253,8 @@ function loadFeed() {
     filtered = allPosters.filter(p => p.category === activeCategory);
   }
 
+  filtered = searchFilter(filtered);
+
   if (filtered.length === 0) {
     gallery.innerHTML = `
       <div class="h-screen flex flex-col items-center justify-center text-center px-6">
@@ -1259,40 +1266,12 @@ function loadFeed() {
     return;
   }
 
-  // Asli Fisher-Yates Shuffle (Images aur Videos dono ke liye)
-  const displayList = [...filtered];
-  for (let i = displayList.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [displayList[i], displayList[j]] = [displayList[j], displayList[i]];
-  }
-
-  // Smart Repeat-Avoid: dekhe hue images & videos refresh par neeche, naye hamesha upar!
-  let seenSet = new Set();
-  const seenKey = 'postySeen_' + activeCategory;
-  const topKey = 'postyLastTop_' + activeCategory;
-
-  if (activeCategory !== 'Favorites' && displayList.length > 1) {
-    try {
-      const prevSeen = JSON.parse(localStorage.getItem(seenKey) || '[]');
-      const prevTop = JSON.parse(localStorage.getItem(topKey) || '[]');
-      let fresh = displayList.filter((p) => !prevSeen.includes(p.url) && !prevTop.includes(p.url));
-      let old = displayList.filter((p) => prevSeen.includes(p.url) || prevTop.includes(p.url));
-
-      if (fresh.length === 0) {
-        seenSet = new Set();
-        fresh = displayList.filter((p) => !prevTop.includes(p.url));
-        old = displayList.filter((p) => prevTop.includes(p.url));
-      } else {
-        seenSet = new Set(prevSeen);
-      }
-
-      if (fresh.length > 0) {
-        displayList.splice(0, displayList.length, ...fresh, ...old);
-      }
-      const markTopCount = Math.min(5, Math.max(1, Math.floor(displayList.length / 2)));
-      localStorage.setItem(topKey, JSON.stringify(displayList.slice(0, markTopCount).map((p) => p.url)));
-    } catch (e) {}
-  }
+  const displayList = activeCategory === 'Favorites' ? [...filtered] : promote(orderFeed(filtered));
+  // Image screen par sach me dikhe tabhi "dekhi hui" ginein
+  seenObserver?.disconnect();
+  seenObserver = 'IntersectionObserver' in window ? new IntersectionObserver((entries, obs) => {
+    for (const e of entries) if (e.isIntersecting) { markSeen(e.target.dataset.seenUrl); obs.unobserve(e.target); }
+  }, { threshold: 0.4 }) : null;
 
   gallery.innerHTML = '';
   feedObserver?.disconnect();
@@ -1309,18 +1288,16 @@ function loadFeed() {
     const frag = document.createDocumentFragment();
     for (let index = rendered; index < end; index++) {
       const item = displayList[index];
-      if (activeCategory !== 'Favorites') seenSet.add(item.url);
       const div = document.createElement('div');
       div.className = 'gallery-item';
       div.id = `feed-item-${index}`;
+      div.dataset.seenUrl = item.url;
+      div.dataset.cat = item.category;
+      watchDwell(div);
+      if (activeCategory !== 'Favorites') seenObserver?.observe(div);
       div.innerHTML = getPosterHTML(item.url, item.category, index);
       fitTallImage(div);
       frag.appendChild(div);
-    }
-    if (activeCategory !== 'Favorites' && displayList.length > 1) {
-      try {
-        localStorage.setItem(seenKey, JSON.stringify([...seenSet].slice(-150)));
-      } catch (e) {}
     }
     gallery.insertBefore(frag, sentinel);
     rendered = end;
@@ -1469,7 +1446,7 @@ async function triggerPendingShare() {
     await navigator.share({
       files: [file],
       title: 'Apne naam aur photo ke sath poster banayein!',
-      text: 'Banayein apna poster: https://postbnao.com/'
+      text: 'Banayein apna poster: https://postbnao.com/' + (currentAuthUser ? `?ref=${currentAuthUser.id}` : '')
     });
   } catch (err) {
     if (err?.name !== 'AbortError') alert("Share cancelled ya browser supported nahi hai.");
@@ -1496,7 +1473,7 @@ async function handleShareCanvas(canvas) {
       await navigator.share({
         files: [file],
         title: 'Apne naam aur photo ke sath poster banayein!',
-        text: 'Banayein apna poster: https://postbnao.com/'
+        text: 'Banayein apna poster: https://postbnao.com/' + (currentAuthUser ? `?ref=${currentAuthUser.id}` : '')
       });
     } catch (shareErr) {
       if (shareErr?.name === 'AbortError') return;

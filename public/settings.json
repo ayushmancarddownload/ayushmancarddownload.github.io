@@ -1,0 +1,23 @@
+{
+  "notice": { "show": false, "text": "Naye posters aa gaye hain! 🎉", "link": "" },
+  "offerPopup": true,
+  "inviteCard": true,
+  "gaId": "",
+  "categoryOrder": [],
+  "festivalDaysBefore": 3,
+  "festivals": [
+    { "name": "New Year", "date": "2027-01-01", "tags": ["newyear", "new-year", "new year"] },
+    { "name": "Makar Sankranti", "date": "2027-01-14", "tags": ["sankranti"] },
+    { "name": "Republic Day", "date": "2027-01-26", "tags": ["republic", "26january", "26-january"] },
+    { "name": "Holi", "date": "2027-03-23", "tags": ["holi"] },
+    { "name": "Independence Day", "date": "2027-08-15", "tags": ["independence", "15august", "15-august"] },
+    { "name": "Raksha Bandhan", "date": "2027-08-17", "tags": ["rakhi", "raksha"] },
+    { "name": "Janmashtami", "date": "2027-08-25", "tags": ["janmashtami", "krishna"] },
+    { "name": "Ganesh Chaturthi", "date": "2027-09-04", "tags": ["ganesh"] },
+    { "name": "Navratri", "date": "2027-09-30", "tags": ["navratri"] },
+    { "name": "Dussehra", "date": "2027-10-09", "tags": ["dussehra", "dashahra"] },
+    { "name": "Diwali", "date": "2027-10-29", "tags": ["diwali", "deepawali"] },
+    { "name": "Chhath Puja", "date": "2027-11-04", "tags": ["chhath"] },
+    { "name": "Christmas", "date": "2027-12-25", "tags": ["christmas"] }
+  ]
+}
