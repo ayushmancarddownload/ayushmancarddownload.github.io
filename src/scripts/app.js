@@ -1266,7 +1266,7 @@ function loadFeed() {
     return;
   }
 
-  const displayList = activeCategory === 'Favorites' ? [...filtered] : promote(orderFeed(filtered));
+  const displayList = activeCategory === 'Favorites' ? [...filtered] : promote(orderFeed(filtered, activeCategory !== 'All'));
   // Image screen par sach me dikhe tabhi "dekhi hui" ginein
   seenObserver?.disconnect();
   seenObserver = 'IntersectionObserver' in window ? new IntersectionObserver((entries, obs) => {

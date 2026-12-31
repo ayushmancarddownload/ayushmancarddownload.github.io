@@ -75,7 +75,7 @@ function mix(groups) {
   return out;
 }
 
-export function orderFeed(list) {
+export function orderFeed(list, showAll = false) {
   const map = read();
   const unique = [...new Map(list.map((p) => [idOf(p.url), p])).values()];
   const isNew = newOnes(unique);
@@ -89,7 +89,7 @@ export function orderFeed(list) {
   for (const [c, g] of Object.entries(groups)) {
     g.sort((a, b) => isNew.has(b.url) - isNew.has(a.url));
     const old = (seen[c] || []).sort((a, b) => map[idOf(a.url)] - map[idOf(b.url)]);
-    g.push(...old.slice(0, Math.max(0, MIN - g.length)));
+    g.push(...(showAll ? old : old.slice(0, Math.max(0, MIN - g.length))));
   }
   return mix(groups);
 }
