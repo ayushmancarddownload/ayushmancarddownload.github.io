@@ -54,15 +54,15 @@ export function like(category, points) {
   try { localStorage.setItem(TASTE, JSON.stringify(t)); } catch {}
 }
 
-// Naye upload hue posters ko 3 din tak apni category me upar rakhein
+// Baad me jode gaye links: jab tak user dekh na le, apni category me sabse upar
 function newOnes(list) {
   try {
-    const known = JSON.parse(localStorage.getItem('postyKnown'));
+    const known = JSON.parse(localStorage.getItem('postyKnown2'));
     const map = known || {};
-    for (const p of list) if (!(p.url in map)) map[p.url] = known ? today() : 0;
-    localStorage.setItem('postyKnown', JSON.stringify(map));
-    return new Set(list.filter((p) => today() - map[p.url] < 3).map((p) => p.url));
-  } catch { return new Set(); }
+    for (const p of list) if (!(idOf(p.url) in map)) map[idOf(p.url)] = known ? Date.now() : 0;
+    localStorage.setItem('postyKnown2', JSON.stringify(map));
+    return new Map(list.map((p) => [p.url, map[idOf(p.url)]]));
+  } catch { return new Map(); }
 }
 
 // Har round me har category se ek. Pasand wali category round me pehle aati hai.
@@ -78,7 +78,8 @@ function mix(groups) {
 export function orderFeed(list, showAll = false) {
   const map = read();
   const unique = [...new Map(list.map((p) => [idOf(p.url), p])).values()];
-  const isNew = newOnes(unique);
+  const added = newOnes(unique);
+  const place = new Map(unique.map((p, i) => [p.url, i])); // list me niche = naya
   const groups = {}, seen = {};
   for (const p of shuffle(unique)) {
     groups[p.category] ||= [];
@@ -87,7 +88,8 @@ export function orderFeed(list, showAll = false) {
   }
   // category ke andar: pehle naye upload, baaki random; kam pade to sabse purane dekhe hue
   for (const [c, g] of Object.entries(groups)) {
-    g.sort((a, b) => isNew.has(b.url) - isNew.has(a.url));
+    g.sort((a, b) => (added.get(b.url) || 0) - (added.get(a.url) || 0)
+      || (added.get(a.url) ? place.get(b.url) - place.get(a.url) : 0));
     const old = (seen[c] || []).sort((a, b) => map[idOf(a.url)] - map[idOf(b.url)]);
     g.push(...(showAll ? old : old.slice(0, Math.max(0, MIN - g.length))));
   }
