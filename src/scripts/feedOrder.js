@@ -1,7 +1,7 @@
 // Feed ka order: dekhi hui image/video 60 din tak feed me nahi, aur All me categories mix.
 const KEY = 'postySeenAt';
 const KEEP_DAYS = 60; // 2 mahine
-const MIN = 20;       // naye khatam ho jayein to itne sabse purane dekhe hue dikhao
+const MIN = 6;        // har category me kam se kam itne, chahe dekhe hue hon
 
 // Photo ki pehchaan: Instagram/Facebook link ka ?... har baar badalta hai, file ka naam nahi
 function idOf(url) {
@@ -79,16 +79,19 @@ export function orderFeed(list) {
   const map = read();
   const unique = [...new Map(list.map((p) => [idOf(p.url), p])).values()];
   const isNew = newOnes(unique);
-  const groups = {}, seen = [];
+  const groups = {}, seen = {};
   for (const p of shuffle(unique)) {
-    if (idOf(p.url) in map) seen.push(p);
-    else (groups[p.category] ||= []).push(p);
+    groups[p.category] ||= [];
+    if (idOf(p.url) in map) (seen[p.category] ||= []).push(p);
+    else groups[p.category].push(p);
   }
-  // category ke andar: pehle naye upload, baaki random
-  for (const g of Object.values(groups)) g.sort((a, b) => isNew.has(b.url) - isNew.has(a.url));
-  const fresh = mix(groups);
-  seen.sort((a, b) => map[idOf(a.url)] - map[idOf(b.url)]);
-  return fresh.concat(seen.slice(0, Math.max(0, MIN - fresh.length)));
+  // category ke andar: pehle naye upload, baaki random; kam pade to sabse purane dekhe hue
+  for (const [c, g] of Object.entries(groups)) {
+    g.sort((a, b) => isNew.has(b.url) - isNew.has(a.url));
+    const old = (seen[c] || []).sort((a, b) => map[idOf(a.url)] - map[idOf(b.url)]);
+    g.push(...old.slice(0, Math.max(0, MIN - g.length)));
+  }
+  return mix(groups);
 }
 
 // ---- User kya karta hai ----
