@@ -1,19 +1,31 @@
-// Feed ka order: dekhi hui image 90 din tak peeche, aur All me categories mix.
+// Feed ka order: dekhi hui image/video 60 din tak feed me nahi, aur All me categories mix.
 const KEY = 'postySeenAt';
-const KEEP_DAYS = 90; // 3 mahine
+const KEEP_DAYS = 60; // 2 mahine
+const MIN = 20;       // naye khatam ho jayein to itne sabse purane dekhe hue dikhao
+
+// Photo ki pehchaan: Instagram/Facebook link ka ?... har baar badalta hai, file ka naam nahi
+function idOf(url) {
+  try {
+    const u = new URL(url);
+    if (u.hostname === 'images.weserv.nl') return idOf(u.searchParams.get('url'));
+    if (/(fbcdn\.net|cdninstagram\.com)$/.test(u.hostname)) return 'fb:' + u.pathname.split('/').pop();
+    return u.href;
+  } catch { return url; }
+}
 const today = () => Math.floor(Date.now() / 86400000);
 
 function read() {
   try {
     const map = JSON.parse(localStorage.getItem(KEY)) || {};
-    for (const url in map) if (today() - map[url] >= KEEP_DAYS) delete map[url];
-    return map;
+    const out = {};
+    for (const [url, day] of Object.entries(map)) if (today() - day < KEEP_DAYS) out[idOf(url)] = day;
+    return out;
   } catch { return {}; }
 }
 
 export function markSeen(url) {
   const map = read();
-  map[url] = today();
+  map[idOf(url)] = today();
   try { localStorage.setItem(KEY, JSON.stringify(map)); } catch {}
 }
 
@@ -65,14 +77,18 @@ function mix(groups) {
 
 export function orderFeed(list) {
   const map = read();
-  const unique = [...new Map(list.map((p) => [p.url, p])).values()];
+  const unique = [...new Map(list.map((p) => [idOf(p.url), p])).values()];
   const isNew = newOnes(unique);
-  const groups = {};
-  for (const p of shuffle(unique)) (groups[p.category] ||= []).push(p);
-  // category ke andar: naye, phir bina dekhe, phir sabse purane dekhe hue
-  const rank = (p) => (p.url in map ? map[p.url] : isNew.has(p.url) ? -1 : 0);
-  for (const g of Object.values(groups)) g.sort((a, b) => rank(a) - rank(b));
-  return mix(groups);
+  const groups = {}, seen = [];
+  for (const p of shuffle(unique)) {
+    if (idOf(p.url) in map) seen.push(p);
+    else (groups[p.category] ||= []).push(p);
+  }
+  // category ke andar: pehle naye upload, baaki random
+  for (const g of Object.values(groups)) g.sort((a, b) => isNew.has(b.url) - isNew.has(a.url));
+  const fresh = mix(groups);
+  seen.sort((a, b) => map[idOf(a.url)] - map[idOf(b.url)]);
+  return fresh.concat(seen.slice(0, Math.max(0, MIN - fresh.length)));
 }
 
 // ---- User kya karta hai ----
