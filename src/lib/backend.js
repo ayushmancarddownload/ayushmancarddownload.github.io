@@ -51,7 +51,9 @@ export async function getPlanExpiry(sb, userId) {
     sb.from('subscriptions').select('pro_until').eq('user_id', userId).maybeSingle().then(r => r, e => ({ error: e })),
   ]);
   if (a.error && b.error) return { ok: false, error: `${a.error.message || a.error} | ${b.error.message || b.error}` };
-  return { ok: true, until: Math.max(ms(a.data?.plan_expiry), ms(b.data?.pro_until)) };
+  const until = Math.max(ms(a.data?.plan_expiry), ms(b.data?.pro_until));
+  try { localStorage.setItem('postyProUntil', String(until)); } catch {}
+  return { ok: true, until };
 }
 
 // Login ke baad ya koi bhi galat redirect se URL me error aaye (jaise "Database error granting user") to usko dikha deta hai.

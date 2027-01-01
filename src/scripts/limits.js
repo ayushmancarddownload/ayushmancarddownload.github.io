@@ -3,7 +3,14 @@ import { LAYOUTS, STYLES, paint, feedData, drawFeed } from './banner.js';
 export const FREE_LAYOUTS = ['curve', 'center', 'old'];
 export const FREE_STYLES = ['plain', 'diwali'];
 const MAX_CHANGES = 2;
-const isPro = () => !!window.__postyIsPro?.();
+// Profile jaise pages par app.js load nahi hota, isliye saved Pro expiry bhi dekhte hain
+const isPro = () => !!window.__postyIsPro?.() || +localStorage.getItem('postyProUntil') > Date.now();
+// Default naam/avatar ko badalna free limit me nahi ginte
+const isDefault = (val) => val === 'Aesthetic Creator' || String(val).includes('api.dicebear.com');
+// Limit ke baad memory wale user ko bhi saved value par wapas lao
+window.syncSavedUser = (u) => {
+  try { const s = JSON.parse(localStorage.getItem('aestheticUser')); if (s) { u.name = s.name; u.pic = s.pic; } } catch (e) {}
+};
 const isProDesign = (d) => !!d && (!FREE_LAYOUTS.includes(d.layout) || !FREE_STYLES.includes(d.style));
 for (const [obj, free] of [[LAYOUTS, FREE_LAYOUTS], [STYLES, FREE_STYLES]])
   for (const k in obj) if (!free.includes(k)) obj[k] += ' 👑';
@@ -34,7 +41,7 @@ Storage.prototype.setItem = function (k, v) {
       const old = JSON.parse(this.getItem(k)) || {}, next = JSON.parse(v);
       let blocked = false;
       for (const f of ['name', 'pic']) {
-        if (!old[f] || !next[f] || old[f] === next[f]) continue; // pehli baar set karna free
+        if (!old[f] || !next[f] || old[f] === next[f] || isDefault(old[f])) continue; // pehli baar set karna free
         const used = +this.getItem('postyEdits_' + f) || 0;
         if (used >= MAX_CHANGES) { next[f] = old[f]; blocked = true; } else rawSet.call(this, 'postyEdits_' + f, used + 1);
       }

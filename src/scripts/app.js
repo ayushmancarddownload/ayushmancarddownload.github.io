@@ -1,4 +1,5 @@
 import './limits.js';
+import { showWelcome } from './welcome.js';
 import { isVideo, videoCard } from './video.js';
 import { reshuffle } from './rotate.js';
 import { settings, loadSettings, searchFilter, promote } from './extras.js';
@@ -152,6 +153,7 @@ function initSupabaseAuth() {
     updateAuthUI();
 
     if (!currentAuthUser) {
+      if (event === 'SIGNED_OUT') { localStorage.removeItem('postyProUntil'); clearInterval(offerTick); offerEndsAt = 0; document.getElementById('offerChip')?.classList.add('hidden'); }
       lastHandledUid = null;
       userSubscription = { plan: 'free', proUntil: 0 };
       updateProUI();
@@ -219,6 +221,7 @@ function safeRun(fn) {
 
 document.addEventListener('DOMContentLoaded', () => {
   safeRun(recordDailyVisitStreak);
+  if (new URLSearchParams(location.search).has('welcome')) showWelcome(30); // test: ?welcome=1
   safeRun(setupPWA);
 
   const saved = localStorage.getItem('aestheticUser');
@@ -502,6 +505,18 @@ async function fetchUserSubscription(userId) {
   const until = res.until;
   userSubscription = { plan: until > Date.now() ? 'pro' : 'free', proUntil: until };
   updateProUI();
+  maybeWelcome();
+  if (!offerEndsAt) loadOffer(); // footer wala ₹1 timer
+}
+
+// Sirf naye account (24 ghante ke andar) par, ek hi baar, aur tabhi jab free Pro sach me mila ho
+function maybeWelcome() {
+  const u = currentAuthUser;
+  const days = Math.ceil((userSubscription.proUntil - Date.now()) / 86400000);
+  const key = `postyWelcome_${u?.id}`;
+  if (!u || days < 25 || days > 31 || Date.now() - new Date(u.created_at) > 86400000 || localStorage.getItem(key)) return;
+  localStorage.setItem(key, '1');
+  showWelcome(days);
 }
 
 async function refreshSubscription(force = false) {
@@ -578,6 +593,7 @@ function updateProUI() {
 
   const proActive = isProUser();
   window.__redrawFeed?.();
+  paintOfferChip();
   document.querySelectorAll('.pro-mini').forEach(el => el.classList.toggle('hidden', !proActive));
   card?.classList.toggle('hidden', !proActive);
   if (proActive) {
@@ -779,13 +795,26 @@ async function cancelAutoPay() {
 // ---- Offer popup aur timer ----
 let offerEndsAt = 0;
 let offerTick = null;
+// Footer me Pro button ke upar chhota timer. 31 din se zyada Pro = kharid chuka hai
+function paintOfferChip() {
+  const chip = document.getElementById('offerChip');
+  if (!chip) return;
+  const left = offerEndsAt - Date.now();
+  const show = Boolean(currentAuthUser) && left > 0 && userSubscription.proUntil - Date.now() < 31 * 86400000;
+  chip.classList.toggle('hidden', !show);
+  const p = (n) => String(Math.floor(n)).padStart(2, '0');
+  if (show) chip.textContent = `₹1 · ${p(left / 3600000)}:${p(left / 60000 % 60)}:${p(left / 1000 % 60)}`;
+}
 function paintOfferTimer() {
+  paintOfferChip();
   const left = Math.max(0, offerEndsAt - Date.now());
   const t = [left / 36e5, (left / 6e4) % 60, (left / 1e3) % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
   document.querySelectorAll('.offer-timer').forEach((el) => { el.textContent = '⏳ Offer khatam hoga: ' + t; el.classList.remove('hidden'); });
-  if (!left) { clearInterval(offerTick); hideOffer(); }
+  if (!left) { clearInterval(offerTick); offerEndsAt = 0; document.getElementById('offerChip')?.classList.add('hidden'); }
 }
 function hideOffer() {
+  offerEndsAt = 0;
+  document.getElementById('offerChip')?.classList.add('hidden');
   document.getElementById('offerBtn')?.classList.add('hidden');
   document.querySelector('#offerBox .offer-main')?.classList.add('hidden');
   closeOfferPopup();
@@ -807,6 +836,7 @@ function closeOfferPopup() { document.getElementById('offerPopup')?.classList.ad
 
 let offerPopupBusy = false;
 async function maybeShowOfferPopup() {
+  if (document.getElementById('welcomePop')) return;
   const force = new URLSearchParams(location.search).has('offer'); // test ke liye ?offer=1
   if (settings.offerPopup === false && !force) return;
   if (offerPopupBusy || (!force && (isProUser() || localStorage.getItem('offerPopupDay') === new Date().toDateString()))) return;
@@ -933,7 +963,19 @@ function handleFileSelect(event) {
   const file = event.target.files[0];
   if (file) {
     const reader = new FileReader();
-    reader.onload = (e) => updateAppImage(e.target.result);
+    reader.onload = (e) => {
+      // Badi photo chhoti karo, warna localStorage full hokar save fail hota hai
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        updateAppImage(c.toDataURL('image/png'));
+      };
+      img.onerror = () => alert('Ye photo open nahi hui. JPG ya PNG chunein.');
+      img.src = e.target.result;
+    };
     reader.readAsDataURL(file);
   }
   event.target.value = '';
@@ -951,11 +993,13 @@ function handleCustomPosterUpload(event) {
 
 function updateAppImage(src) {
   user.pic = src;
+  localStorage.setItem('aestheticUser', JSON.stringify(user));
+  window.syncSavedUser(user);
+  src = user.pic;
   ['modalProfilePic', 'previewProfilePic', 'navUserPic'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.src = src;
   });
-  localStorage.setItem('aestheticUser', JSON.stringify(user));
   window.__redrawFeed?.();
 }
 
@@ -1019,6 +1063,7 @@ function saveUserSetup() {
   };
 
   localStorage.setItem('aestheticUser', JSON.stringify(user));
+  window.syncSavedUser(user);
   document.getElementById('userDetailsModal')?.classList.add('hidden');
   startApp();
   loadFeed();

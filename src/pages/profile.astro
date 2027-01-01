@@ -361,7 +361,8 @@ const groups = [
         await sb.auth.updateUser({
           data: {
             custom_name: userState.name, custom_extra: userState.extra, custom_contact: userState.contact,
-            custom_pic: userState.pic, custom_socials: userState.socials
+            // base64 photo login token ko bahut bada kar deti hai, isliye sirf URL sync
+            custom_pic: userState.pic?.startsWith('data:') ? null : userState.pic, custom_socials: userState.socials
           }
         });
       } catch (err) { console.warn('Cloud save error:', err); }
@@ -376,11 +377,12 @@ const groups = [
       userState.contact = $('contactInput').value.trim();
       userState.socials = {
         visible: $('socialsToggle').checked,
-        insta: { val: $('instaInput').value.trim(), visible: true },
-        twitter: { val: $('twitterInput').value.trim(), visible: true },
-        fb: { val: $('fbInput').value.trim(), visible: true }
+        insta: { val: $('instaInput').value.trim(), visible: userState.socials?.insta?.visible ?? true },
+        twitter: { val: $('twitterInput').value.trim(), visible: userState.socials?.twitter?.visible ?? true },
+        fb: { val: $('fbInput').value.trim(), visible: userState.socials?.fb?.visible ?? true }
       };
       localStorage.setItem('aestheticUser', JSON.stringify(userState));
+      window.syncSavedUser(userState);
       renderHeader();
       closeEdit();
       toast('✅ Profile save ho gaya!');
@@ -431,6 +433,7 @@ const groups = [
       ]);
       if (a.error && b.error) { console.warn('plan fetch failed', a.error.message || a.error); return; }
       const until = Math.max(ms(a.data?.plan_expiry), ms(b.data?.pro_until));
+      localStorage.setItem('postyProUntil', String(until));
       const now = Date.now();
 
       const badge = $('planBadge');
@@ -536,6 +539,7 @@ const groups = [
       const canvas = cropper.getCroppedCanvas({ width: 300, height: 300 });
       userState.pic = canvas.toDataURL('image/png');
       localStorage.setItem('aestheticUser', JSON.stringify(userState));
+      window.syncSavedUser(userState);
       renderHeader();
       cancelCrop();
       toast('✅ Photo update ho gayi!');
@@ -547,6 +551,7 @@ const groups = [
       localStorage.removeItem('aestheticUser');
       localStorage.removeItem('postyFavorites');
       localStorage.removeItem('posty_ref');
+      localStorage.removeItem('postyProUntil');
     }
 
     async function handleLogout() {
