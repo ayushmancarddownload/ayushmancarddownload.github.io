@@ -27,9 +27,12 @@ export const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/YOUR_CHANNEL_I
 export const BRAND_NAME = 'Posty';
 export const SITE_DOMAIN = 'postbnao.com';
 export const SUPPORT_EMAIL = 'support@postbnao.com';
-export const LAST_UPDATED = '19 December 2026';
+export const LAST_UPDATED = '31 December 2026';
 
 // ===== Video (.m3u8) proxy =====
 // Cloudflare Worker ka URL (cloudflare/worker.js deploy karne par milta hai), jaise 'https://hls-proxy.aapka-naam.workers.dev'
 // Sirf tab use hota hai jab video link seedha na chale. Khali ('') = proxy band.
 export const HLS_PROXY_URL = '';
+
+// Push notification ki PUBLIC key (npx web-push generate-vapid-keys). Khali = notification band
+export const VAPID_PUBLIC_KEY = 'BLzAyxG7pFRQ8d7XHqmLgpS7KCvpClfZNUjlB3-CVLPaj1fpLyUZQ-FoB6KQ6ntnWqtX9mle_Il_anhb9iNNQQw';

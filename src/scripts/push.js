@@ -1,0 +1,48 @@
+import { VAPID_PUBLIC_KEY } from '../config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../lib/backend.js';
+
+const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+// Notification me dikhane ke liye naam/photo service worker tak pahunchao
+async function saveUser() {
+  try {
+    const u = JSON.parse(localStorage.getItem('aestheticUser')) || {};
+    const name = u.name === 'Aesthetic Creator' ? '' : u.name;
+    await (await caches.open('posty-user')).put('/__user', new Response(JSON.stringify({ name, pic: u.pic })));
+  } catch {}
+}
+
+async function subscribe() {
+  const reg = await navigator.serviceWorker.ready;
+  const key = Uint8Array.from(atob(VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/save_push`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
+    body: JSON.stringify({ sub: sub.toJSON() }),
+  });
+  if (!res.ok) throw new Error('save failed');
+}
+
+function ask() {
+  if (location.pathname !== '/' || Notification.permission !== 'default' || localStorage.getItem('postyPushLater')) return;
+  document.body.insertAdjacentHTML('beforeend', `<div id="pushAsk" style="position:fixed;left:12px;right:12px;bottom:90px;z-index:45;max-width:360px;margin:auto;background:#fff;color:#111;border-radius:16px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <b>🔔 Roz subah-shaam naye poster ki yaad dilayein?</b>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button data-y style="flex:1;padding:10px;border-radius:10px;background:#059669;color:#fff;font-weight:700">Haan</button>
+      <button data-n style="flex:1;padding:10px;border-radius:10px;background:#f3f4f6;font-weight:700">Baad me</button>
+    </div></div>`);
+  const box = document.getElementById('pushAsk');
+  box.querySelector('[data-n]').onclick = () => { localStorage.setItem('postyPushLater', '1'); box.remove(); };
+  box.querySelector('[data-y]').onclick = async () => {
+    box.remove();
+    if ((await Notification.requestPermission()) === 'granted') subscribe().catch(() => {});
+  };
+}
+
+if (supported && VAPID_PUBLIC_KEY) {
+  saveUser();
+  document.addEventListener('visibilitychange', saveUser);
+  if (Notification.permission === 'granted') subscribe().catch(() => {});
+  else setTimeout(ask, 8000);
+}

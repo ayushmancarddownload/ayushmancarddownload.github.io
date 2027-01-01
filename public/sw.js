@@ -15,7 +15,7 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
 
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const keys = await caches.keys();
-  await Promise.all(keys.filter((k) => k !== CORE && k !== MEDIA).map((k) => caches.delete(k)));
+  await Promise.all(keys.filter((k) => k !== CORE && k !== MEDIA && k !== 'posty-user').map((k) => caches.delete(k)));
   await self.clients.claim();
 })()));
 
@@ -61,4 +61,21 @@ self.addEventListener('fetch', (e) => {
   if (r.mode === 'navigate') { if (own) e.respondWith(page(e, u)); return; }
   if ((own && u.pathname.startsWith('/_astro/')) || LIB_HOSTS.includes(u.hostname)) return e.respondWith(cached(e, CORE));
   if (r.destination === 'image' || r.destination === 'font') e.respondWith(cached(e, MEDIA));
+});
+
+// ===== Push notification: user ka naam/photo isi device se lagta hai =====
+self.addEventListener('push', (e) => e.waitUntil((async () => {
+  let d = {};
+  try { d = e.data.json(); } catch {}
+  let u = {};
+  try { u = await (await (await caches.open('posty-user')).match('/__user')).json(); } catch {}
+  const put = (t) => String(t || '').replaceAll('{name}', u.name || 'Dost');
+  await self.registration.showNotification(put(d.title || 'Posty'), {
+    body: put(d.body), icon: u.pic || '/app-icon-192.png', badge: '/app-icon-192.png',
+    image: d.image || undefined, data: { url: d.url || '/' },
+  });
+})()));
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.openWindow(e.notification.data?.url || '/'));
 });
