@@ -46,3 +46,14 @@ if (supported && VAPID_PUBLIC_KEY) {
   if (Notification.permission === 'granted') subscribe().catch(() => {});
   else setTimeout(ask, 8000);
 }
+// Test: https://postbnao.com/?pushtest=1
+if (new URLSearchParams(location.search).has('pushtest')) (async () => {
+  try {
+    if (!supported) throw new Error('Is browser me push support nahi hai');
+    if (!VAPID_PUBLIC_KEY) throw new Error('config.js me VAPID_PUBLIC_KEY khali hai');
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') throw new Error('Permission: ' + p);
+    await subscribe();
+    alert('✅ Phone save ho gaya');
+  } catch (e) { alert('❌ ' + e.message); }
+})();
