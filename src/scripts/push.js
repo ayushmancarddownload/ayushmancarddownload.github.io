@@ -53,6 +53,13 @@ if (new URLSearchParams(location.search).has('pushtest')) (async () => {
     if (!VAPID_PUBLIC_KEY) throw new Error('config.js me VAPID_PUBLIC_KEY khali hai');
     const p = await Notification.requestPermission();
     if (p !== 'granted') throw new Error('Permission: ' + p);
+        await navigator.serviceWorker.ready;
+    await fetch(`${SUPABASE_URL}/rest/v1/rpc/save_push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
+      body: '{}',
+    }).then((r) => alert('Server jawab: ' + r.status))
+      .catch((e) => alert('Fetch fail: ' + SUPABASE_URL + ' | ' + e.message));
     await subscribe();
     alert('✅ Phone save ho gaya');
   } catch (e) { alert('❌ ' + e.message); }
