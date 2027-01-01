@@ -26,12 +26,13 @@ async function subscribe() {
 
 function ask() {
   if (location.pathname !== '/' || Notification.permission !== 'default' || localStorage.getItem('postyPushLater')) return;
-  document.body.insertAdjacentHTML('beforeend', `<div id="pushAsk" style="position:fixed;left:12px;right:12px;bottom:90px;z-index:45;max-width:360px;margin:auto;background:#fff;color:#111;border-radius:16px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+  document.body.insertAdjacentHTML('beforeend', `<div id="pushAsk" role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.25);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)">
+    <div style="width:100%;max-width:320px;background:#fff;color:#111;border-radius:20px;padding:20px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3)">
     <b>🔔 Roz subah-shaam naye poster ki yaad dilayein?</b>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button data-y style="flex:1;padding:10px;border-radius:10px;background:#059669;color:#fff;font-weight:700">Haan</button>
       <button data-n style="flex:1;padding:10px;border-radius:10px;background:#f3f4f6;font-weight:700">Baad me</button>
-    </div></div>`);
+    </div></div></div>`);
   const box = document.getElementById('pushAsk');
   box.querySelector('[data-n]').onclick = () => { localStorage.setItem('postyPushLater', '1'); box.remove(); };
   box.querySelector('[data-y]').onclick = async () => {
