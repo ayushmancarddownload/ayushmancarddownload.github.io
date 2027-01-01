@@ -1,4 +1,4 @@
-<div id="installBanner" class="fixed left-3 z-[45] hidden items-center gap-2 w-[270px] max-w-[calc(100vw-80px)] py-1.5 pl-2 pr-1 rounded-full bottom-[calc(72px+env(safe-area-inset-bottom,0px))] md:bottom-3">
+<div id="installBanner" class="fixed inset-x-0 bottom-0 z-[39] hidden items-center gap-2 h-10 pl-3 pr-1">
   <img src={`${import.meta.env.BASE_URL.replace(/\/?$/, "/")}logo.png`} alt="" class="w-7 h-7 object-contain shrink-0" />
   <span class="flex-1 min-w-0 truncate text-xs font-bold text-emerald-800">Posty App</span>
   <button id="installBtn" type="button" class="shrink-0 bg-emerald-500 text-white px-4 py-1.5 rounded-full font-bold text-[11px] active:scale-95 transition">Install</button>
@@ -6,3 +6,14 @@
     <i class="fas fa-times"></i>
   </button>
 </div>
+<script is:inline>
+  // Patti ko footer menu ki asli height par chipkao (desktop par menu nahi hota, to neeche)
+  (() => {
+    const place = () => {
+      const nav = document.getElementById('bottom-nav'), bar = document.getElementById('installBanner');
+      if (!nav || !bar) return;
+      new ResizeObserver(() => { bar.style.bottom = nav.offsetHeight + 'px'; }).observe(nav);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', place); else place();
+  })();
+</script>

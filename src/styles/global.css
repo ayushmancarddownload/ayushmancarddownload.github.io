@@ -154,8 +154,8 @@ img {
 #installBanner {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border-top: 1px solid #fff1f5;
-  box-shadow: 0 -4px 20px rgba(216,27,96, 0.15);
+  border-top: 1px solid #d1fae5;
+  box-shadow: 0 -2px 8px rgba(0,0,0, 0.08);
 }
 
 .info-row { display: flex; align-items: center; gap: 0.375rem; }
