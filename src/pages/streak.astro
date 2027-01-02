@@ -104,7 +104,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
                 <i class="fas fa-calendar-alt text-orange-500"></i> December 2026
               </h2>
               <p id="monthActiveSummary" class="text-[11px] font-bold text-gray-500 mt-0.5">
-                Is mahine: <b>0 din</b> active
+                इस महीने: <b>0 din</b> active
               </p>
             </div>
             <div class="text-right">
@@ -112,6 +112,11 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
                 0% Complete
               </span>
             </div>
+          </div>
+
+          <div class="flex justify-between mb-3 text-xs font-bold text-orange-600">
+            <button id="prevMonth" type="button" class="px-3 py-1 rounded-full border border-orange-200">‹ पिछला</button>
+            <button id="nextMonth" type="button" class="px-3 py-1 rounded-full border border-orange-200">अगला ›</button>
           </div>
 
           <!-- Day Names Header -->
@@ -145,6 +150,13 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
               <span>Upcoming</span>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section class="px-4 py-2">
+        <div class="bg-white rounded-3xl border border-emerald-100 p-4 shadow-sm">
+          <h2 class="text-sm font-extrabold text-emerald-950 mb-2">🎊 आने वाले त्योहार</h2>
+          <ul id="festList" class="text-xs space-y-2"><li class="text-gray-400">अभी जानकारी नहीं है</li></ul>
         </div>
       </section>
 
@@ -259,8 +271,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
         }
       });
 
-      if (Array.isArray(data.history) && data.history.length > 120) {
-        data.history = data.history.slice(-120);
+      if (Array.isArray(data.history) && data.history.length > 800) {
+        data.history = data.history.slice(-800);
       }
 
       try {
@@ -270,11 +282,13 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       return data;
     }
 
+    let monthOffset = 0;
     function renderFullMonthCalendar(historySet) {
-      const now = new Date();
+      const real = new Date();
+      const now = new Date(real.getFullYear(), real.getMonth() + monthOffset, 1);
       const year = now.getFullYear();
       const month = now.getMonth();
-      const todayDate = now.getDate();
+      const todayDate = real.getDate();
       const todayKey = getTodayKey();
 
       // Set month title
@@ -300,9 +314,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       // 1 to totalDays of current month
       for (let d = 1; d <= totalDays; d++) {
         const dateKey = `${year}-${pad(month + 1)}-${pad(d)}`;
-        const isToday = d === todayDate;
-        const isPast = d < todayDate;
-        const isFuture = d > todayDate;
+        const isToday = dateKey === todayKey;
+        const isPast = dateKey < todayKey;
         const isActive = historySet.has(dateKey);
 
         if (isActive) activeInThisMonth++;
@@ -344,13 +357,13 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       // Summary text
       const summaryEl = document.getElementById('monthActiveSummary');
       if (summaryEl) {
-        summaryEl.innerHTML = `Is mahine: <b class="text-orange-600">${activeInThisMonth} / ${totalDays} din</b> active`;
+        summaryEl.innerHTML = `इस महीने: <b class="text-orange-600">${activeInThisMonth} / ${totalDays} din</b> active`;
       }
 
       // Score percentage
       const scoreEl = document.getElementById('monthScoreBadge');
       if (scoreEl) {
-        const pct = Math.round((activeInThisMonth / Math.max(1, todayDate)) * 100);
+        const pct = Math.round((activeInThisMonth / (monthOffset === 0 ? todayDate : totalDays)) * 100);
         scoreEl.innerText = `${pct}% Consistent`;
       }
     }
@@ -439,6 +452,35 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
-    document.addEventListener('DOMContentLoaded', renderStreakUI);
+    async function showFestivals() {
+      try {
+        const list = await (await fetch(`${baseUrl}festivals.json`)).json();
+        const next = list.filter((f) => f.date >= getTodayKey()).slice(0, 6);
+        if (!next.length) return;
+        const ul = document.getElementById('festList');
+        ul.textContent = '';
+        next.forEach((f) => {
+          const li = document.createElement('li');
+          li.className = 'flex justify-between gap-2 border-b border-gray-100 pb-1';
+          const a = document.createElement('span'), b = document.createElement('b');
+          a.textContent = f.name;
+          b.textContent = new Date(f.date + 'T00:00:00').toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' });
+          b.className = 'text-orange-600 whitespace-nowrap';
+          li.append(a, b);
+          ul.append(li);
+        });
+      } catch {}
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderStreakUI();
+      showFestivals();
+      const move = (step) => {
+        monthOffset = Math.min(12, Math.max(-24, monthOffset + step));
+        renderFullMonthCalendar(new Set(recordAndGetStreak().history || []));
+      };
+      document.getElementById('prevMonth').onclick = () => move(-1);
+      document.getElementById('nextMonth').onclick = () => move(1);
+    });
   </script>
 </Layout>

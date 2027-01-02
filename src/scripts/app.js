@@ -117,14 +117,11 @@ let currentBgIndex = 0;
 let currentShapeIndex = 0;
 let currentFilterIndex = 0;
 
+// Bahar ki images nahi: code se bane gradient backgrounds
 const profileBackgrounds = [
-  "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=1000",
-  "https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&q=80&w=1000",
-  "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&q=80&w=1000",
-  "https://images.unsplash.com/photo-1511447333015-45b65e60f6d5?auto=format&fit=crop&q=80&w=1000",
-  "https://images.unsplash.com/photo-1528459801416-a9e53bbf4e17?auto=format&fit=crop&q=80&w=1000",
-  "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1000"
-];
+  ['#4c1d95', '#db2777'], ['#0f172a', '#0ea5e9'], ['#7c2d12', '#f59e0b'],
+  ['#064e3b', '#10b981'], ['#831843', '#fb7185'], ['#1e1b4b', '#7c3aed']
+].map(([a, b]) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><rect width="1000" height="1000" fill="url(#g)"/></svg>`));
 
 const SWIPE_STYLE_PRESETS = [
   { theme: 'theme-left', font: 'font-poppins', bg: profileBackgrounds[0] },
@@ -153,7 +150,7 @@ function initSupabaseAuth() {
     updateAuthUI();
 
     if (!currentAuthUser) {
-      if (event === 'SIGNED_OUT') { localStorage.removeItem('postyProUntil'); clearInterval(offerTick); offerEndsAt = 0; document.getElementById('offerChip')?.classList.add('hidden'); }
+      if (event === 'SIGNED_OUT') { localStorage.removeItem('postyProUntil'); offerOk = true; }
       lastHandledUid = null;
       userSubscription = { plan: 'free', proUntil: 0 };
       updateProUI();
@@ -506,7 +503,7 @@ async function fetchUserSubscription(userId) {
   userSubscription = { plan: until > Date.now() ? 'pro' : 'free', proUntil: until };
   updateProUI();
   maybeWelcome();
-  if (!offerEndsAt) loadOffer(); // footer wala ₹1 timer
+  loadOffer(); // ₹1 badge aur feed card
 }
 
 // Sirf naye account (24 ghante ke andar) par, ek hi baar, aur tabhi jab free Pro sach me mila ho
@@ -793,31 +790,27 @@ async function cancelAutoPay() {
 }
 
 // ---- Offer popup aur timer ----
-let offerEndsAt = 0;
-let offerTick = null;
-// Footer me Pro button ke upar chhota timer. 31 din se zyada Pro = kharid chuka hai
+// Bina timer: footer badge aur feed card tab tak, jab tak user kharid na le
+let offerOk = true;
 function paintOfferChip() {
-  const chip = document.getElementById('offerChip');
-  if (!chip) return;
-  const left = offerEndsAt - Date.now();
-  const show = Boolean(currentAuthUser) && left > 0 && userSubscription.proUntil - Date.now() < 31 * 86400000;
-  chip.classList.toggle('hidden', !show);
-  const p = (n) => String(Math.floor(n)).padStart(2, '0');
-  if (show) chip.textContent = `₹1 · ${p(left / 3600000)}:${p(left / 60000 % 60)}:${p(left / 1000 % 60)}`;
-}
-function paintOfferTimer() {
-  paintOfferChip();
-  const left = Math.max(0, offerEndsAt - Date.now());
-  const t = [left / 36e5, (left / 6e4) % 60, (left / 1e3) % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
-  document.querySelectorAll('.offer-timer').forEach((el) => { el.textContent = '⏳ Offer khatam hoga: ' + t; el.classList.remove('hidden'); });
-  if (!left) { clearInterval(offerTick); offerEndsAt = 0; document.getElementById('offerChip')?.classList.add('hidden'); }
+  const show = offerOk && userSubscription.proUntil - Date.now() < 31 * 86400000;
+  document.querySelectorAll('#offerChip, .offer-card').forEach((el) => el.classList.toggle('hidden', !show));
 }
 function hideOffer() {
-  offerEndsAt = 0;
-  document.getElementById('offerChip')?.classList.add('hidden');
+  offerOk = false;
+  paintOfferChip();
   document.getElementById('offerBtn')?.classList.add('hidden');
   document.querySelector('#offerBox .offer-main')?.classList.add('hidden');
   closeOfferPopup();
+}
+function offerCard() {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'offer-card';
+  el.style.cssText = 'display:block;width:calc(100% - 24px);margin:12px;padding:20px;border-radius:20px;background:linear-gradient(135deg,#f59e0b,#e11d48);color:#fff;text-align:center;flex-shrink:0';
+  el.innerHTML = '<div style="font-size:34px">👑</div><div style="font-size:22px;font-weight:800">सिर्फ ₹1 में PRO</div><div style="font-size:13px;margin:4px 0 12px">सभी प्रीमियम डिज़ाइन 3 महीने के लिए</div><span style="display:inline-block;background:#fff;color:#be123c;border-radius:99px;padding:8px 22px;font-weight:800">अभी अनलॉक करें →</span><div style="font-size:10px;margin-top:10px;opacity:.9">3 महीने बाद ₹209 हर 3 महीने (ऑटोपे), कभी भी बंद करें</div>';
+  el.onclick = () => openPricingModal();
+  return el;
 }
 // true = offer dikha sakte hain
 async function loadOffer() {
@@ -825,10 +818,8 @@ async function loadOffer() {
   try {
     const s = await getOfferStatus(sb);
     if (!s.eligible) { hideOffer(); return false; }
-    offerEndsAt = Date.now() + s.ms_left;
-    clearInterval(offerTick);
-    offerTick = setInterval(paintOfferTimer, 1000);
-    paintOfferTimer();
+    offerOk = true;
+    paintOfferChip();
     return true;
   } catch { return false; }
 }
@@ -1343,9 +1334,11 @@ function loadFeed() {
       div.innerHTML = getPosterHTML(item.url, item.category, index);
       fitTallImage(div);
       frag.appendChild(div);
+      if (index % 8 === 3) frag.appendChild(offerCard());
     }
     gallery.insertBefore(frag, sentinel);
     rendered = end;
+    paintOfferChip();
     if (rendered >= displayList.length) { feedObserver?.disconnect(); sentinel.remove(); }
   };
   renderMore();

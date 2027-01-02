@@ -196,15 +196,9 @@ async function activateTrial(subId: string, paymentId?: string) {
   }
 }
 
-// Offer ki asli samay seema: pehli baar dikhne se 24 ghante. app_metadata ko user badal nahi sakta.
-const OFFER_HOURS = 24;
-async function offerUntil(user: any): Promise<number> {
-  const saved = Number(user.app_metadata?.offer_until);
-  if (saved) return saved;
-  const until = Date.now() + OFFER_HOURS * 3600000;
-  const { error } = await db().auth.admin.updateUserById(user.id, { app_metadata: { offer_until: until } });
-  if (error) throw new Error(error.message);
-  return until;
+// ₹1 offer tab tak khula hai jab tak user ise ek baar le na le (usedTrial rokta hai)
+async function offerUntil(_user: any): Promise<number> {
+  return Date.now() + 24 * 3600000;
 }
 
 async function offerStatus(req: Request) {

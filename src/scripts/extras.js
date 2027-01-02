@@ -31,6 +31,26 @@ function box(html, css) {
   return el;
 }
 
+function streakStrip() {
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem('postyStreak')) || {}; } catch {}
+  const done = new Set(d.history || []);
+  const n = d.currentStreak || 1;
+  const p = (v) => String(v).padStart(2, '0');
+  const week = [6, 5, 4, 3, 2, 1, 0].map((ago) => {
+    const t = new Date(); t.setDate(t.getDate() - ago);
+    const on = ago === 0 || done.has(`${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`);
+    return `<span style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px">${['र','सो','मं','बु','गु','शु','श'][t.getDay()]}<b style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:${on ? '#fff' : 'rgba(255,255,255,.25)'};color:#ea580c">${on ? '✓' : ''}</b></span>`;
+  }).join('');
+  const goal = [3, 7, 15, 30, 90, 180, 365].find((g) => g > n) || 365;
+  box(`<a href="${import.meta.env.BASE_URL.replace(/\/?$/, '/')}streak/" style="display:block;color:#fff">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div><div style="font-size:18px;font-weight:800">🔥 ${n} दिन की स्ट्रीक</div><div style="font-size:11px">कल ज़रूर आएँ, वरना टूट जाएगी!</div></div>
+      <span style="font-size:11px;font-weight:700;white-space:nowrap">🎯 ${goal - n} दिन बाकी ›</span></div>
+    <div style="display:flex;justify-content:space-between;margin-top:8px">${week}</div></a>`,
+    'padding:12px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#f43f5e)');
+}
+
 function analytics(id) {
   if (!id) return;
   window.dataLayer = window.dataLayer || [];
@@ -61,11 +81,6 @@ export function loadSettings(reload) {
       el.textContent = n.text;
       if (/^https:\/\//.test(n.link)) el.onclick = () => window.open(n.link, '_blank', 'noopener');
     }
-    const input = box('<input type="search" placeholder="🔍 Poster dhundhein: birthday, diwali…" aria-label="Poster search" style="width:100%;padding:10px 14px;border-radius:99px;border:1px solid #f9a8d4;background:#fff;color:#111;font-size:14px">', '').firstChild;
-    let timer;
-    input.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { query = input.value.trim().toLowerCase(); reload(); }, 400); };
-    if (settings.inviteCard) {
-      box('<button type="button" onclick="shareReferralOnWhatsApp()" style="width:100%;padding:10px;border-radius:12px;background:#16a34a;color:#fff;font-size:13px;font-weight:700">🎁 Dosto ko bulayein, WhatsApp par share karein</button>', '');
-    }
+    streakStrip();
   })());
 }
