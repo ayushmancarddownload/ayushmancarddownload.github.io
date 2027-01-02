@@ -385,7 +385,7 @@ html.dark-mode .ig-head, html.dark-mode .ig .action-bar > div:first-child, html.
 .offer-card button { width: 100%; padding: 13px; margin: 12px 0 6px; border-radius: 14px; background: linear-gradient(180deg,#ffe9a3,#d9a336); color: #2a1a02; font-size: 19px; font-weight: 800; box-shadow: 0 0 18px rgba(240,190,70,.45); }
 .offer-card button:disabled { opacity: .7; }
 .offer-card .offer-pay { font-size: 11px; color: #cfc6dc; margin-bottom: 6px; }
-.offer-card small { display: block; font-size: 12px; line-height: 1.45; color: #fff; }
+.offer-card small { display: block; font-size: 10px; line-height: 1.4; color: #e5dff0; }
 .offer-card .offer-cancel { width: auto; padding: 0; margin: 8px 0 0; background: none; box-shadow: none; color: #f7d77e; font-size: 12px; font-weight: 700; text-decoration: underline; }
 #payNowBtn { background: linear-gradient(180deg,#ffe9a3,#d9a336) !important; color: #2a1a02 !important; }
 .pro-benefits { font-size: 13px; font-weight: 600; line-height: 2; color: #222; }

@@ -804,7 +804,7 @@ async function cancelAutoPay() {
 let offerOk = true;
 function paintOfferChip() {
   const show = offerOk && userSubscription.proUntil - Date.now() < 31 * 86400000;
-  document.querySelectorAll('#offerChip, .offer-card').forEach((el) => el.classList.toggle('hidden', !show));
+  document.querySelectorAll('#offerChip, .feed-offer').forEach((el) => el.classList.toggle('hidden', !show));
 }
 function hideOffer() {
   offerOk = false;
@@ -816,9 +816,9 @@ function hideOffer() {
 function offerCard() {
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = 'offer-card';
+  el.className = 'feed-offer';
   el.style.cssText = 'display:block;width:calc(100% - 24px);margin:12px;padding:20px;border-radius:20px;background:linear-gradient(135deg,#f59e0b,#e11d48);color:#fff;text-align:center;flex-shrink:0';
-  el.innerHTML = '<div style="font-size:34px">👑</div><div style="font-size:22px;font-weight:800">सिर्फ ₹1 में PRO</div><div style="font-size:13px;margin:4px 0 12px">सभी प्रीमियम डिज़ाइन 3 महीने के लिए</div><span style="display:inline-block;background:#fff;color:#be123c;border-radius:99px;padding:8px 22px;font-weight:800">अभी अनलॉक करें →</span><div style="font-size:10px;margin-top:10px;opacity:.9">3 महीने बाद ₹209 हर 3 महीने (ऑटोपे), कभी भी बंद करें</div>';
+  el.innerHTML = '<div style="font-size:34px">👑</div><div style="font-size:22px;font-weight:800">सिर्फ ₹1 में PRO</div><div style="font-size:13px;margin:4px 0 12px">सभी प्रीमियम डिज़ाइन 3 महीने के लिए</div><span style="display:inline-block;background:#fff;color:#be123c;border-radius:99px;padding:8px 22px;font-weight:800">अभी अनलॉक करें →</span>';
   el.onclick = () => openPricingModal();
   return el;
 }
