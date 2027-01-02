@@ -422,3 +422,10 @@ body.header-hidden #categoryBar {
 /* Header ke niche wali category bar hata di (footer ka Category button hai) */
 :root { --bar-h: 57px; }
 #categoryBar { display: none !important; }
+
+/* PC par streak aur profile page do column me */
+@media (min-width: 900px) {
+  .pc-2col { max-width: 1000px; columns: 2; column-gap: 12px; padding: 0 16px; }
+  .pc-2col > * { break-inside: avoid; }
+  .pc-2col > header { column-span: all; }
+}

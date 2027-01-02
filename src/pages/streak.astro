@@ -48,7 +48,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
   </style>
 
   <div class="min-h-screen bg-[#fff1f5] text-gray-800 font-quicksand pb-16">
-    <div class="max-w-md mx-auto">
+    <div class="max-w-md mx-auto pc-2col">
 
       <!-- Top Header -->
       <header class="sticky top-0 z-30 bg-emerald-50/90 backdrop-blur-md border-b border-emerald-100 px-4 py-3 flex items-center justify-between">
@@ -116,6 +116,10 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
 
           <div class="flex justify-between mb-3 text-xs font-bold text-orange-600">
             <button id="prevMonth" type="button" class="px-3 py-1 rounded-full border border-orange-200">‹ पिछला</button>
+            <select id="monthPick" aria-label="2027 का महीना चुनें" class="rounded-full border border-orange-200 bg-white px-2 py-1">
+              <option value="" disabled>2027</option>
+              {['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'].map((m, i) => <option value={i}>{m} 2027</option>)}
+            </select>
             <button id="nextMonth" type="button" class="px-3 py-1 rounded-full border border-orange-200">अगला ›</button>
           </div>
 
@@ -283,6 +287,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
     }
 
     let monthOffset = 0;
+    let festivals = [];
     function renderFullMonthCalendar(historySet) {
       const real = new Date();
       const now = new Date(real.getFullYear(), real.getMonth() + monthOffset, 1);
@@ -353,6 +358,30 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       }
 
       gridEl.innerHTML = html;
+
+      // Tyohar wale din par nishaan; click karne par naam
+      let info = document.getElementById('dayFest');
+      if (!info) {
+        gridEl.insertAdjacentHTML('afterend', '<p id="dayFest" aria-live="polite" class="mt-3 text-xs font-bold text-orange-700 text-center"></p>');
+        info = document.getElementById('dayFest');
+      }
+      const prefix = `${year}-${pad(month + 1)}-`;
+      info.textContent = festivals.some((f) => f.date.startsWith(prefix)) ? '🪔 वाली तारीख दबाकर त्योहार देखें' : '';
+      for (let d = 1; d <= totalDays; d++) {
+        const names = festivals.filter((f) => f.date === prefix + pad(d)).map((f) => f.name);
+        if (!names.length) continue;
+        const cell = gridEl.children[startDay + d - 1];
+        cell.style.position = 'relative';
+        cell.style.cursor = 'pointer';
+        cell.tabIndex = 0;
+        cell.setAttribute('role', 'button');
+        cell.title = names.join(', ');
+        cell.insertAdjacentHTML('beforeend', '<span style="position:absolute;top:-3px;right:-3px;font-size:11px">🪔</span>');
+        cell.onclick = () => { info.textContent = `🎊 ${d} ${MONTH_NAMES[month]}: ${names.join(', ')}`; };
+        cell.onkeydown = (e) => { if (e.key === 'Enter') cell.onclick(); };
+      }
+      const pick = document.getElementById('monthPick');
+      if (pick) pick.value = year === 2027 ? String(month) : '';
 
       // Summary text
       const summaryEl = document.getElementById('monthActiveSummary');
@@ -455,6 +484,8 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
     async function showFestivals() {
       try {
         const list = await (await fetch(`${baseUrl}festivals.json`)).json();
+        festivals = list;
+        renderFullMonthCalendar(new Set(recordAndGetStreak().history || []));
         const next = list.filter((f) => f.date >= getTodayKey()).slice(0, 6);
         if (!next.length) return;
         const ul = document.getElementById('festList');
@@ -481,6 +512,11 @@ const baseUrl = import.meta.env.BASE_URL.endsWith('/')
       };
       document.getElementById('prevMonth').onclick = () => move(-1);
       document.getElementById('nextMonth').onclick = () => move(1);
+      document.getElementById('monthPick').onchange = (e) => {
+        const now = new Date();
+        monthOffset = (2027 - now.getFullYear()) * 12 + Number(e.target.value) - now.getMonth();
+        move(0);
+      };
     });
   </script>
 </Layout>

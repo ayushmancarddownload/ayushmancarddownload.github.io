@@ -25,7 +25,7 @@ export function promote(list) {
 
 function box(html, css) {
   const el = document.createElement('div');
-  el.style.cssText = 'margin:8px 12px;' + css;
+  el.style.cssText = 'margin:8px auto;width:calc(100% - 24px);max-width:640px;' + css;
   el.innerHTML = html;
   document.getElementById('gallery').before(el);
   return el;
