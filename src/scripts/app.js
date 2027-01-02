@@ -1389,7 +1389,7 @@ function getPosterHTML(url, category, index) {
     <div class="poster-card-wrapper ig relative">
       <div class="ig-head">
         <span class="ig-ring"><img src="${escapeAttr(SITE_LOGO_URL)}" alt=""></span>
-        <div><b>postbnao</b><small>${escapeAttr(category)}</small></div>
+        <div><b>postbnao</b><small>${escapeAttr(category)}${activeCategory !== category ? `<button type="button" class="see-more" data-cat="${escapeAttr(category)}" onclick="filterCategory(this.dataset.cat); window.scrollTo({top:0})">See more ›</button>` : ''}</small></div>
       </div>
       <div id="print-area-${index}" data-style-index="${index % SWIPE_STYLE_PRESETS.length}" class="poster-capture-area relative w-full" data-url="${escapeAttr(url)}" onclick="openEditor(this.dataset.url)">
         
