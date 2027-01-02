@@ -429,3 +429,14 @@ body.header-hidden #categoryBar {
   .pc-2col > * { break-inside: avoid; }
   .pc-2col > header { column-span: all; }
 }
+
+/* Feed ka golden ₹1 card, chalti chamak ke saath */
+.feed-offer { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 12px; padding: 24px 16px; flex-shrink: 0; text-align: center; border-radius: 22px; border: 2px solid #f5d77a; background: radial-gradient(circle at 50% 0%, #5a4310, #1c1405 72%); box-shadow: 0 10px 28px rgba(160,115,20,.45), inset 0 0 24px rgba(245,215,122,.18); }
+.feed-offer.hidden { display: none; }
+.feed-offer::after { content: ''; position: absolute; top: -50%; left: -75%; width: 45%; height: 200%; background: linear-gradient(90deg, transparent, rgba(255,245,200,.45), transparent); transform: rotate(20deg); animation: fo-shine 2.8s ease-in-out infinite; pointer-events: none; }
+@keyframes fo-shine { 0% { left: -75%; } 60%, 100% { left: 140%; } }
+.fo-crown { font-size: 40px; line-height: 1; filter: drop-shadow(0 0 10px rgba(255,210,90,.8)); }
+.fo-tag { font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #f7d77e; border: 1px solid #c99a3d; border-radius: 99px; padding: 3px 12px; }
+.fo-title { font-size: 23px; line-height: 1.35; font-weight: 800; background: linear-gradient(180deg,#fff4c2,#e0ac38); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fo-btn { width: 100%; max-width: 280px; padding: 13px; border-radius: 14px; background: linear-gradient(180deg,#ffe9a3,#d9a336); color: #2a1a02; font-size: 18px; font-weight: 800; box-shadow: 0 0 18px rgba(240,190,70,.55); }
+@media (prefers-reduced-motion: reduce) { .feed-offer::after { display: none; } }
