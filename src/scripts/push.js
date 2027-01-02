@@ -12,6 +12,13 @@ async function saveUser() {
   } catch {}
 }
 
+function streakInfo() {
+  try {
+    const d = JSON.parse(localStorage.getItem('postyStreak'));
+    return { day: d.lastActiveDate, streak: d.currentStreak };
+  } catch { return {}; }
+}
+
 async function subscribe() {
   const reg = await navigator.serviceWorker.ready;
   const key = Uint8Array.from(atob(VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -19,7 +26,7 @@ async function subscribe() {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/save_push`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
-    body: JSON.stringify({ sub: sub.toJSON() }),
+    body: JSON.stringify({ sub: { ...sub.toJSON(), ...streakInfo() } }),
   });
   if (!res.ok) throw new Error('save failed');
 }

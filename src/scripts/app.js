@@ -1,5 +1,5 @@
 import './limits.js';
-import { showWelcome } from './welcome.js';
+import { showWelcome, showStreak } from './welcome.js';
 import { isVideo, videoCard } from './video.js';
 import { reshuffle } from './rotate.js';
 import { settings, loadSettings, searchFilter, promote } from './extras.js';
@@ -31,6 +31,15 @@ function captureReferralParam() {
 captureReferralParam();
 
 // Auto record daily streak on site visit
+function maybeStreakPopup() {
+  const test = new URLSearchParams(location.search).has('streakpop'); // test: ?streakpop=1
+  const d = JSON.parse(localStorage.getItem('postyStreak')) || {};
+  const today = new Date().toDateString();
+  if (!test && (!(d.currentStreak >= 2) || localStorage.getItem('postyStreakPop') === today)) return;
+  localStorage.setItem('postyStreakPop', today);
+  showStreak(test ? 5 : d.currentStreak);
+}
+
 function recordDailyVisitStreak() {
   try {
     const now = new Date();
@@ -218,6 +227,7 @@ function safeRun(fn) {
 
 document.addEventListener('DOMContentLoaded', () => {
   safeRun(recordDailyVisitStreak);
+  safeRun(maybeStreakPopup);
   if (new URLSearchParams(location.search).has('welcome')) showWelcome(30); // test: ?welcome=1
   safeRun(setupPWA);
 

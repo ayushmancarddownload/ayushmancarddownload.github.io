@@ -2,6 +2,7 @@ name: Push Notification
 on:
   schedule: # UTC time (IST = UTC + 5:30)
     - cron: '27 1 * * *'
+    - cron: '27 8 * * *'   # dopahar 1:57 (sirf streak reminder)
     - cron: '27 12 * * *'
     - cron: '57 15 * * *'
   workflow_dispatch:
@@ -21,7 +22,7 @@ jobs:
       - run: npm install --no-save web-push@3.6.7 @supabase/supabase-js@2.120.0
       - run: node scripts/send-push.mjs
         env:
-          SLOT: ${{ github.event.schedule == '27 1 * * *' && 'morning' || github.event.schedule == '27 12 * * *' && 'evening' || 'night' }}
+          SLOT: ${{ github.event.schedule == '27 1 * * *' && 'morning' || github.event.schedule == '27 8 * * *' && 'afternoon' || github.event.schedule == '27 12 * * *' && 'evening' || 'night' }}
           TITLE: ${{ inputs.title }}
           BODY: ${{ inputs.body }}
           IMAGE: ${{ inputs.image }}
